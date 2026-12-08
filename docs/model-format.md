@@ -657,3 +657,13 @@ use the same lookup. Missing net names still produce a missing-data error.
 
 Net listing does not create schematic connectivity: `hasConnectivity`, component
 pin queries, and extended-net traversal continue to use the schematic pin graph.
+
+## Native PCB body placement
+
+Binary PcbDoc model records expose their native `componentIndex` and
+`projectionSide` in the canonical parser's native PCB extension. Their
+board-space origins and signed model offsets determine placement, including
+through-hole contacts. Local STEP tilts use the same axes on both projection
+planes. The mounting frame applies the underside flip after these rotations.
+For a complete single layer stack, the 3D board spans
+the outer faces of the top and bottom copper foils.

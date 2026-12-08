@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { AltiumPcbBodyRecordReader } from '../../src/convergence/AltiumPcbBodyRecordReader.mjs'
+import { PcbScene3dBuilder } from '../../src/convergence/PcbScene3dBuilder.mjs'
+
+/** Encodes a synthetic MODEL record, including its binary owner. */
+function record(owner, fields, vertices = [], shapeBased = false) {
+    const text = Buffer.from(fields + '\0')
+    const stride = shapeBased ? 37 : 16
+    const bytes = Buffer.alloc(27 + text.length + 4 + vertices.length * stride)
+    bytes[0] = 12
+    bytes.writeUInt32LE(bytes.length - 5, 1)
+    bytes.writeUInt16LE(owner, 12)
+    bytes.writeUInt32LE(text.length, 23)
+    text.copy(bytes, 27)
+    bytes.writeUInt32LE(vertices.length, 27 + text.length)
+    for (const [i, [x, y]] of vertices.entries()) {
+        const pos = 31 + text.length + i * stride
+        if (shapeBased) {
+            bytes.writeInt32LE(x * 10000, pos + 1)
+            bytes.writeInt32LE(y * 10000, pos + 5)
+        } else {
+            bytes.writeDoubleLE(x * 10000, pos)
+            bytes.writeDoubleLE(y * 10000, pos + 8)
+        }
+    }
+    return bytes
+}
+
+test('native contour streams retain owners, shared poses and signed geometry', () => {
+    const fields =
+        '|MODELID=F1|MODEL.MODELTYPE=0|BODYPROJECTION=1|MODEL.EXTRUDED.MAXZ=14mil|STANDOFFHEIGHT=-6mil'
+    const vertices = [
+        [7, 9],
+        [20, 5],
+        [5, 18]
+    ]
+    const plain = Buffer.concat([
+        record(7, fields, vertices),
+        record(0, fields, vertices),
+        record(0xffff, fields, vertices)
+    ])
+    const shape = record(7, fields, vertices, true)
+    const bodies = AltiumPcbBodyRecordReader.read(
+        new Map([
+            ['ComponentBodies6/Data', plain],
+            ['ShapeBasedComponentBodies6/Data', shape]
+        ])
+    )
+    assert.deepEqual(
+        bodies.map((body) => body.componentIndex),
+        [7, 0, undefined]
+    )
+    for (const body of bodies) {
+        assert.equal(body.projectionSide, 'bottom')
+        assert.equal(body.staticGeometry.standoffHeightMil, -6)
+        assert.deepEqual(
+            body.staticGeometry.verticesMil,
+            vertices.map(([x, y]) => ({ x, y }))
+        )
+    }
+    assert.equal(
+        AltiumPcbBodyRecordReader.read(
+            new Map([['ComponentBodies6/Data', plain.subarray(0, -5)]])
+        ),
+        null
+    )
+})
+
+test('native placements respect the projection plane, model anchor and foil stack', () => {
+    const body = {
+        modelId: 'F2',
+        embedded: true,
+        componentIndex: 4,
+        name: 'body.step',
+        projectionSide: 'top',
+        positionMil: { x: 52, y: 37 },
+        rotationDeg: 320,
+        modelRotationDeg: { x: 27, y: 12, z: 265 },
+        dzMil: -3
+    }
+    const pin = {
+        ...body,
+        modelId: 'F3',
+        embedded: false,
+        projectionSide: 'bottom',
+        staticGeometry: {
+            kind: 'cylinder',
+            status: 'complete',
+            radiusMil: 2,
+            heightMil: 20,
+            standoffHeightMil: -4
+        }
+    }
+    const pcb = {
+        boardOutline: { minX: 0, minY: 0, widthMil: 100, heightMil: 100 },
+        appearance3d: { boardCoreColor: 0 },
+        layers: [
+            { legacyLayerId: 1, copperThicknessMil: 2 },
+            { thicknessMil: 17 },
+            { legacyLayerId: 32, copperThicknessMil: 1 }
+        ],
+        components: [
+            {
+                componentIndex: 1,
+                designator: 'Q1',
+                x: 52,
+                y: 37,
+                layer: 'BOTTOM'
+            },
+            { componentIndex: 4, designator: 'Q2', x: 90, y: 70, layer: 'TOP' }
+        ],
+        componentBodies: [pin, body]
+    }
+    const options = {
+        modelRegistry: {
+            resolveComponentBodyModel: () => ({
+                origin: 'embedded',
+                format: 'step',
+                name: 'body.step'
+            }),
+            resolveComponentModel: () => null
+        }
+    }
+    const scene = PcbScene3dBuilder.build({ pcb }, options)
+    assert.equal(scene.board.thicknessMil, 20)
+    assert.equal(scene.board.edgeColor, 0)
+    const [external] = scene.externalPlacements
+    assert.equal(external.designator, 'Q2')
+    assert.deepEqual(external.positionMil, { x: 2, y: -13, z: 10 })
+    assert.deepEqual(external.modelTransform, {
+        rotationDeg: { x: -27, y: -12, z: -55 },
+        dzMil: -3
+    })
+    assert.equal(external.externalModel.preserveSourceOrigin, true)
+    const freeBody = {
+        ...body,
+        componentIndex: undefined,
+        identifier: 'Shell',
+        projectionSide: 'bottom'
+    }
+    const [bottom] = PcbScene3dBuilder.build(
+        { pcb: { ...pcb, componentBodies: [freeBody] } },
+        options
+    ).externalPlacements
+    assert.equal(bottom.designator, 'Shell')
+    assert.equal(bottom.mountSide, 'bottom')
+    assert.deepEqual(bottom.positionMil, { x: 2, y: -13, z: -10 })
+    assert.deepEqual(bottom.modelTransform, {
+        rotationDeg: { x: -27, y: -12, z: 585 },
+        dzMil: -3
+    })
+    const [contact] = scene.staticBodyPlacements
+    assert.equal(contact.designator, 'Q2')
+    assert.equal(contact.mountSide, 'bottom')
+    assert.equal(contact.positionMil.z, -16)
+    assert.equal(
+        PcbScene3dBuilder.build({ pcb }, { ...options, boardThicknessMil: 30 })
+            .board.thicknessMil,
+        30
+    )
+    assert.equal(
+        PcbScene3dBuilder.build(
+            { pcb: { ...pcb, layers: pcb.layers.slice(0, 2) } },
+            options
+        ).board.thicknessMil,
+        63
+    )
+})

@@ -3,7 +3,7 @@
 
 import { DocumentResult, ToolkitAsset } from 'circuitjson-toolkit/parser'
 
-import { AltiumParser } from '../core/altium/AltiumParser.mjs'
+import { AltiumPcbBodyRecordReader } from './AltiumPcbBodyRecordReader.mjs'
 import { CircuitJsonModelAdapter } from '../core/circuit-json/CircuitJsonModelAdapter.mjs'
 import { CircuitJsonSchematicImageProjection } from '../core/circuit-json/CircuitJsonSchematicImageProjection.mjs'
 import { AltiumCircuitJsonProjection } from './AltiumCircuitJsonProjection.mjs'
@@ -25,7 +25,7 @@ export class AltiumDocumentBuilder {
             ParserInput.arrayBuffer(normalized.input.data)
         )
         const native = AltiumSchematicImageNormalizer.normalize(
-            AltiumParser.parseArrayBufferToRendererModel(
+            AltiumPcbBodyRecordReader.parseDocument(
                 normalized.input.fileName,
                 buffer
             )

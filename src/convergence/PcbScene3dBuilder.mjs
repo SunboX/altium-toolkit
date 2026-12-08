@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
 import { PcbScene3dBuilder as HistoricalPcbScene3dBuilder } from '../ui/PcbScene3dBuilder.mjs'
+import { AltiumScene3dNativeBodyPlacements } from './AltiumScene3dNativeBodyPlacements.mjs'
 import { AltiumScene3dGeometricOwnerRecovery } from '../ui/AltiumScene3dGeometricOwnerRecovery.mjs'
 
 const NEGATIVE_SOURCE_Z_DOMINANCE_RATIO = 0.8
@@ -19,6 +21,20 @@ export class PcbScene3dBuilder {
      * @returns {object}
      */
     static build(documentModel, options = {}) {
+        return AltiumScene3dNativeBodyPlacements.build(
+            documentModel,
+            {
+                ...options,
+                boardThicknessMil:
+                    options.boardThicknessMil ??
+                    AltiumPcbStackThickness.fromPcb(documentModel?.pcb)
+            },
+            PcbScene3dBuilder.#buildInferredScene
+        )
+    }
+
+    /** Builds board geometry and resolves placements missing native ownership. */
+    static #buildInferredScene(documentModel, options) {
         const scene = AltiumScene3dGeometricOwnerRecovery.apply(
             HistoricalPcbScene3dBuilder.build(documentModel, options),
             documentModel
