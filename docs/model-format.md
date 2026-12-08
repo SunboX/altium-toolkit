@@ -667,3 +667,10 @@ through-hole contacts. Local STEP tilts use the same axes on both projection
 planes. The mounting frame applies the underside flip after these rotations.
 For a complete single layer stack, the 3D board spans
 the outer faces of the top and bottom copper foils.
+
+## PCB annotation visibility
+
+Framed PCB texts with extended properties use the native comment and designator
+flags to select their owner's `COMMENTON` or `NAMEON` setting. Ordinary text
+keeps its authored layer and position. The `visible` field carries this result
+to board renderers independently of the stroke font.

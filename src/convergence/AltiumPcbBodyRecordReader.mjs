@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumPcbTextRecords } from './AltiumPcbTextRecords.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
 import { AltiumParser } from '../core/altium/AltiumParser.mjs'
 import { AsciiRecordParser } from '../core/altium/AsciiRecordParser.mjs'
@@ -42,11 +43,21 @@ export class AltiumPcbBodyRecordReader {
         AltiumPcbStackThickness.normalizeLayers(extraction.records)
         const bodies = AltiumPcbBodyRecordReader.read(streams)
         if (bodies) extraction.embeddedModels.componentBodies = bodies
+        const texts = AltiumPcbTextRecords.read(streams, extraction)
+        if (texts) extraction.binaryPrimitives.texts = texts
         const document = PcbModelParser.parse(
             fileName,
             extraction.records,
             extraction
         )
+        // The compatibility parser infers visibility for older text records.
+        // For modern records the explicit role and owner flags take priority.
+        if (texts) {
+            document.pcb.texts.forEach((text, index) => {
+                if (typeof texts[index].visible === 'boolean')
+                    text.visible = texts[index].visible
+            })
+        }
         if (bodies) {
             // Framed contour vertices are absolute PCB coordinates, even when
             // the authored model origin is far from the polygon's center.

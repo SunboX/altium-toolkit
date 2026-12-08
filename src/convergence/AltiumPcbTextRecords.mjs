@@ -1,0 +1,111 @@
+// SPDX-FileCopyrightText: 2026 André Fiedler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { PcbSidecarRecordParser } from '../core/altium/PcbSidecarRecordParser.mjs'
+import { PcbTextPrimitiveParser } from '../core/altium/PcbTextPrimitiveParser.mjs'
+
+const ONE_RECORD = Uint8Array.of(1, 0, 0, 0)
+
+/** Reads explicit annotation roles from framed PCB text primitives. */
+export class AltiumPcbTextRecords {
+    /**
+     * Pairs each decoded text with its own native properties and owner. Older
+     * unframed data keeps the original decoder's interpretation.
+     * @param {Map<string, Uint8Array>} streams Native PCB streams.
+     * @param {object} extraction Decoded primitives, records and wide strings.
+     * @returns {object[] | null} Texts with authored visibility where known.
+     */
+    static read(streams, extraction) {
+        const storage = streams.has('Texts6/Data') ? 'Texts6' : 'Texts'
+        const header = streams.get(storage + '/Header')
+        const bytes = streams.get(storage + '/Data')
+        if (!bytes?.length || !header || header.length < 4) return null
+
+        const count = new DataView(
+            header.buffer,
+            header.byteOffset,
+            4
+        ).getUint32(0, true)
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
+        const decoded = extraction.binaryPrimitives.texts
+        // The text owner indexes the physical component table, including rows
+        // without footprint metadata that the display model can omit.
+        const nativeOwners = PcbSidecarRecordParser.parseLengthPrefixedRecords(
+            streams.get('Components6/Data'),
+            'Components6/Data'
+        )
+        const owners = nativeOwners.length
+            ? nativeOwners
+            : extraction.records.filter(
+                  (record) => record.sourceStream === 'Components6/Data'
+              )
+        const texts = []
+        let offset = 0
+        for (let index = 0; index < count; index++) {
+            if (offset + 5 > bytes.length || bytes[offset] !== 5) return null
+            const start = offset + 5
+            const size = view.getUint32(offset + 1, true)
+            const tail = start + size
+            if (size < 64 || tail + 4 > bytes.length) return null
+            const end = tail + 4 + view.getUint32(tail, true)
+            if (end > bytes.length) return null
+
+            let text
+            if (decoded.length === count) {
+                text = decoded[index]
+            } else {
+                // Empty strings have no decoded row. Decode their bounded
+                // frames individually so subsequent roles never shift owners.
+                const key =
+                    size >= 119 ? view.getUint32(start + 115, true) : null
+                const wideText = extraction.wideStrings?.byIndex?.[key]
+                text = PcbTextPrimitiveParser.parseTextStream(
+                    ONE_RECORD,
+                    bytes.subarray(offset, end),
+                    { wideStrings: wideText ? { [key]: wideText } : {} }
+                )[0]
+            }
+            if (text) {
+                texts.push(
+                    size < 123
+                        ? text
+                        : AltiumPcbTextRecords.#annotation(
+                              text,
+                              view,
+                              start,
+                              owners
+                          )
+                )
+            }
+            offset = end
+        }
+        return offset === bytes.length ? texts : null
+    }
+
+    /** Resolves the text role independently of the selected stroke font. */
+    static #annotation(text, view, start, owners) {
+        const { role, isComment, isDesignator, isPlaceholder, ...result } = text
+        const owner = view.getUint16(start + 7, true)
+        if (owner === 0xffff) return { ...result, visible: true }
+
+        result.ownerIndex = owner
+        result.componentIndex = owner
+        const fields = owners[owner]?.fields
+        if (view.getUint8(start + 41)) {
+            result.role = 'designator'
+            result.isDesignator = true
+            result.visible =
+                PcbSidecarRecordParser.parseBoolean(fields?.NAMEON) ?? true
+        } else if (view.getUint8(start + 40)) {
+            result.role = 'comment'
+            result.isComment = true
+            result.visible =
+                PcbSidecarRecordParser.parseBoolean(fields?.COMMENTON) ??
+                !fields
+        } else {
+            result.visible = true
+        }
+        if (isPlaceholder && role === result.role) result.isPlaceholder = true
+        return result
+    }
+}
