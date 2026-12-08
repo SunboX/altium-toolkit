@@ -15,12 +15,13 @@ function textRecord(
         comment = false,
         designator = false,
         wideIndex = 0xffffffff,
-        layer = 33
+        layer = 33,
+        payloadSize = 136
     } = {}
 ) {
-    const data = Buffer.alloc(5 + 136 + 5 + label.length)
+    const data = Buffer.alloc(5 + payloadSize + 5 + label.length)
     data[0] = 5
-    data.writeUInt32LE(136, 1)
+    data.writeUInt32LE(payloadSize, 1)
     data[5] = layer
     data.writeUInt16LE(owner, 5 + 7)
     data.writeInt32LE(1800000, 5 + 13)
@@ -28,9 +29,9 @@ function textRecord(
     data[5 + 40] = Number(comment)
     data[5 + 41] = Number(designator)
     data.writeUInt32LE(wideIndex, 5 + 115)
-    data.writeUInt32LE(1 + label.length, 141)
-    data[145] = label.length
-    data.write(label, 146, 'ascii')
+    data.writeUInt32LE(1 + label.length, 5 + payloadSize)
+    data[9 + payloadSize] = label.length
+    data.write(label, 10 + payloadSize, 'ascii')
     return data
 }
 
@@ -111,6 +112,26 @@ test('empty native records do not shift visibility onto adjacent wide-string lab
         [
             ['wide', false],
             ['note', true]
+        ]
+    )
+})
+
+test('extended string envelopes distinguish frame bounds and the selected border', () => {
+    const free = textRecord('A', { owner: 0xffff, payloadSize: 252 })
+    free.writeInt32LE(18000, 5 + 111)
+    free.writeInt32LE(23000, 5 + 133)
+    free[5 + 231] = 1
+    const frame = Buffer.from(free)
+    frame[5 + 230] = 1
+    frame[5 + 231] = 0
+    const old = textRecord('A', { owner: 0xffff })
+    const { texts } = parse([free, frame, old])
+    assert.deepEqual(
+        texts.map(({ isFrame, textBorderMil }) => [isFrame, textBorderMil]),
+        [
+            [false, 2.3],
+            [true, 1.8],
+            [undefined, undefined]
         ]
     )
 })

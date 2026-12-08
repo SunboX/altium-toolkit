@@ -73,6 +73,7 @@ export class AltiumPcbTextRecords {
                               text,
                               view,
                               start,
+                              size,
                               owners
                           )
                 )
@@ -83,8 +84,16 @@ export class AltiumPcbTextRecords {
     }
 
     /** Resolves the text role independently of the selected stroke font. */
-    static #annotation(text, view, start, owners) {
+    static #annotation(text, view, start, size, owners) {
         const { role, isComment, isDesignator, isPlaceholder, ...result } = text
+        // The extended Texts6 tail distinguishes an automatic string envelope
+        // from the user-sized rectangle of a text frame.
+        if (size >= 240) {
+            result.isFrame = view.getUint8(start + 230) !== 0
+            result.textBorderMil = view.getUint8(start + 231)
+                ? view.getInt32(start + 133, true) / 10000
+                : result.marginBorderWidth
+        }
         const owner = view.getUint16(start + 7, true)
         if (owner === 0xffff) return { ...result, visible: true }
 

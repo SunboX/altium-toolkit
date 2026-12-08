@@ -21,7 +21,7 @@ export class PcbScene3dBuilder {
      * @returns {object}
      */
     static build(documentModel, options = {}) {
-        return AltiumScene3dNativeBodyPlacements.build(
+        const scene = AltiumScene3dNativeBodyPlacements.build(
             documentModel,
             {
                 ...options,
@@ -31,6 +31,43 @@ export class PcbScene3dBuilder {
             },
             PcbScene3dBuilder.#buildInferredScene
         )
+        // Overlay angles are board-relative even when the glyphs are mirrored.
+        const silk = scene.detail?.silkscreen
+        for (const side of [silk?.top, silk?.bottom]) {
+            for (const text of side?.texts ?? []) {
+                text.rotationFrame = 'board'
+                PcbScene3dBuilder.#applyMeasuredStrokeSpan(text)
+            }
+        }
+        return scene
+    }
+
+    /**
+     * Transfers an auto-sized single-line envelope onto the stroke glyph run.
+     * Each end includes the border and one pen width outside its centerlines.
+     * @param {object} text Scene-owned overlay primitive.
+     */
+    static #applyMeasuredStrokeSpan(text) {
+        if (
+            text.isFrame !== false ||
+            text.fontType !== 0 ||
+            text.isInverted ||
+            text.useInvertedRectangle ||
+            text.isPlaceholder ||
+            !(
+                text.textboxRectWidth > 0 &&
+                text.strokeWidth > 0 &&
+                text.textBorderMil >= 0
+            ) ||
+            /^\s|\s$|[\r\n]/u.test(text.text)
+        ) {
+            return
+        }
+        const span =
+            text.textboxRectWidth - 2 * (text.strokeWidth + text.textBorderMil)
+        if (Number.isFinite(span) && span >= 0) {
+            text.strokeSpanMil = span
+        }
     }
 
     /** Builds board geometry and resolves placements missing native ownership. */

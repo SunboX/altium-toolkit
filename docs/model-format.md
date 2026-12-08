@@ -674,3 +674,8 @@ Framed PCB texts with extended properties use the native comment and designator
 flags to select their owner's `COMMENTON` or `NAMEON` setting. Ordinary text
 keeps its authored layer and position. The `visible` field carries this result
 to board renderers independently of the stroke font.
+
+Extended text records distinguish free strings from fixed-size frames and
+identify the active border. In a single-line stroke string the auto-sized width
+covers the glyph run and the pen and border on each end. Its 3D overlay carries
+the centerline span and a board-relative rotation.
