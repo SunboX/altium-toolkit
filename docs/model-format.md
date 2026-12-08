@@ -382,6 +382,11 @@ primitive keys by component index, net index, and polygon index, while
 `primitiveOwners` records the component/net/polygon owner for each decoded
 primitive where that metadata exists.
 
+The canonical PcbDoc import preserves index zero as a valid link. An unassigned
+binary link contributes no ownership or net membership. Native tracks include
+drawing strokes on overlay and mechanical layers. Those strokes remain available
+to the renderer and do not generate electrical traces in CircuitJSON.
+
 Component annotations may also include `uniqueId`, `parameters`, and
 `parameterSource` when the PCB contains `PrimitiveParameters/Data` entries keyed
 by the component primitive ID. Modern Texts6 designator records are resolved

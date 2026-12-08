@@ -4,6 +4,7 @@
 import { CircuitJsonModelAdapterPrimitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
 import { AltiumSchematicPinConnectivity } from '../core/circuit-json/AltiumSchematicPinConnectivity.mjs'
 import { CircuitJsonSchematicGraphicBuilder } from '../core/circuit-json/CircuitJsonSchematicGraphicBuilder.mjs'
+import { AltiumPcbRoutingProjection } from './AltiumPcbRoutingProjection.mjs'
 import { AltiumSchematicCoordinateProjection } from './AltiumSchematicCoordinateProjection.mjs'
 
 const Primitives = CircuitJsonModelAdapterPrimitives
@@ -25,6 +26,8 @@ export class AltiumCircuitJsonProjection {
      * @returns {object[]} Canonical CircuitJSON rows.
      */
     static project(adapted, native) {
+        if (native?.pcb)
+            adapted = AltiumPcbRoutingProjection.project(adapted, native)
         const nativeSchematic = native?.schematic
         if (!nativeSchematic) {
             return AltiumCircuitJsonProjection.#projectPcbSmtPadShapes(

@@ -45,6 +45,9 @@ export class AltiumPcbBodyRecordReader {
         if (bodies) extraction.embeddedModels.componentBodies = bodies
         const texts = AltiumPcbTextRecords.read(streams, extraction)
         if (texts) extraction.binaryPrimitives.texts = texts
+        AltiumPcbBodyRecordReader.#normalizePrimitiveOwners(
+            extraction.binaryPrimitives
+        )
         const document = PcbModelParser.parse(
             fileName,
             extraction.records,
@@ -73,6 +76,26 @@ export class AltiumPcbBodyRecordReader {
             })
         }
         return document
+    }
+
+    /**
+     * Omits absent optional links before numeric ownership and routing indexes
+     * are built. The binary decoder represents Altium's no-owner value as null.
+     * @param {Record<string, object[]>} collections Freshly decoded primitives.
+     */
+    static #normalizePrimitiveOwners(collections) {
+        for (const primitives of Object.values(collections)) {
+            for (const primitive of primitives) {
+                for (const key of [
+                    'componentIndex',
+                    'netIndex',
+                    'polygonIndex',
+                    'ownerIndex'
+                ]) {
+                    if (primitive[key] === null) delete primitive[key]
+                }
+            }
+        }
     }
 
     /**
