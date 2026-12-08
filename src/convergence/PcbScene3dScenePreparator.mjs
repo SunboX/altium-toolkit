@@ -28,6 +28,11 @@ export class PcbScene3dScenePreparator {
             ((nextDocumentModel, buildOptions) =>
                 PcbScene3dBuilder.build(nextDocumentModel, buildOptions))
 
-        return buildScene(documentModel, { modelRegistry })
+        return buildScene(
+            documentModel,
+            options.onProgress
+                ? { modelRegistry, onProgress: options.onProgress }
+                : { modelRegistry }
+        )
     }
 }

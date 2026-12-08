@@ -18,24 +18,35 @@ export class AltiumDocumentBuilder {
     /**
      * Runs the native parser and CircuitJSON adapter exactly once.
      * @param {{ input: { fileName: string, data: string | ArrayBuffer | Uint8Array } }} normalized Normalized request.
+     * @param {Function} [report] Active document phase observer.
      * @returns {{ native: Record<string, any>, model: object[], nativeSidecarCount: number }} Decoded source data.
      */
-    static decode(normalized) {
+    static decode(normalized, report) {
+        report?.('decode')
         const buffer = AltiumOleInputTailNormalizer.normalize(
             ParserInput.arrayBuffer(normalized.input.data)
         )
         const native = AltiumSchematicImageNormalizer.normalize(
             AltiumPcbBodyRecordReader.parseDocument(
                 normalized.input.fileName,
-                buffer
+                buffer,
+                report
             )
         )
+        report?.('adapt')
         const adapted = CircuitJsonModelAdapter.fromRendererModel(native)
+        report?.('project')
         const projected = AltiumCircuitJsonProjection.project(adapted, native)
-        const model = projected.filter(
-            (element) =>
-                !String(element?.type || '').startsWith('altium_toolkit_')
-        )
+        const model = []
+        const stride = Math.max(1, Math.ceil(projected.length / 100))
+        report?.('elements', 0, projected.length)
+        for (const [index, element] of projected.entries()) {
+            if (!String(element?.type || '').startsWith('altium_toolkit_'))
+                model.push(element)
+            const done = index + 1
+            if (report && (done % stride === 0 || done === projected.length))
+                report('elements', done, projected.length)
+        }
         return {
             native,
             model,
@@ -47,10 +58,13 @@ export class AltiumDocumentBuilder {
      * Parses and validates one normalized request exactly once.
      * @param {{ input: { fileName: string, data: string | ArrayBuffer | Uint8Array, assets: object[] }, sourceReference: object, options: Record<string, any> }} normalized Normalized request.
      * @param {{ native: Record<string, any>, model: object[], nativeSidecarCount: number } | null} [decoded] Previously decoded source data.
+     * @param {Function} [report] Active document phase observer.
      * @returns {Record<string, any>} Canonical immutable document.
      */
-    static build(normalized, decoded = null) {
-        const prepared = decoded || AltiumDocumentBuilder.decode(normalized)
+    static build(normalized, decoded = null, report) {
+        const prepared =
+            decoded || AltiumDocumentBuilder.decode(normalized, report)
+        report?.('validate')
         const { model, native } = prepared
         const extension = AltiumDocumentBuilder.#extension(
             native,

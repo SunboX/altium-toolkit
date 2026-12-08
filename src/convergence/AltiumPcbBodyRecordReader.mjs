@@ -21,9 +21,10 @@ export class AltiumPcbBodyRecordReader {
      * Parses a document, retaining board-body ownership before PCB indexing.
      * @param {string} fileName Source filename.
      * @param {ArrayBuffer} buffer Document bytes.
+     * @param {Function} [report] Active document phase observer.
      * @returns {object} Native document.
      */
-    static parseDocument(fileName, buffer) {
+    static parseDocument(fileName, buffer, report) {
         if (
             !/\.pcbdoc$/i.test(fileName) ||
             !PcbStreamExtractor.isCompoundDocument(buffer)
@@ -34,11 +35,14 @@ export class AltiumPcbBodyRecordReader {
             )
         }
         const compound = OleCompoundDocument.fromArrayBuffer(buffer)
-        const streams = new Map(
-            compound
-                .listStreams()
-                .map((name) => [name, compound.getStream(name)])
-        )
+        const streams = new Map()
+        const names = compound.listStreams()
+        report?.('streams', 0, names.length)
+        for (const name of names) {
+            streams.set(name, compound.getStream(name))
+            report?.('streams', streams.size, names.length)
+        }
+        report?.('decode')
         const extraction = PcbStreamExtractor.extractFromStreams(streams)
         AltiumPcbStackThickness.normalizeLayers(extraction.records)
         const bodies = AltiumPcbBodyRecordReader.read(streams)
@@ -46,8 +50,10 @@ export class AltiumPcbBodyRecordReader {
         const texts = AltiumPcbTextRecords.read(streams, extraction)
         if (texts) extraction.binaryPrimitives.texts = texts
         AltiumPcbBodyRecordReader.#normalizePrimitiveOwners(
-            extraction.binaryPrimitives
+            extraction.binaryPrimitives,
+            report
         )
+        report?.('index')
         const document = PcbModelParser.parse(
             fileName,
             extraction.records,
@@ -82,9 +88,16 @@ export class AltiumPcbBodyRecordReader {
      * Omits absent optional links before numeric ownership and routing indexes
      * are built. The binary decoder represents Altium's no-owner value as null.
      * @param {Record<string, object[]>} collections Freshly decoded primitives.
+     * @param {Function} [report] Active document phase observer.
      */
-    static #normalizePrimitiveOwners(collections) {
-        for (const primitives of Object.values(collections)) {
+    static #normalizePrimitiveOwners(collections, report) {
+        const groups = Object.values(collections)
+        const total = report
+            ? groups.reduce((sum, group) => sum + group.length, 0)
+            : 0
+        let completed = 0
+        report?.('records', 0, total)
+        for (const primitives of groups) {
             for (const primitive of primitives) {
                 for (const key of [
                     'componentIndex',
@@ -93,6 +106,12 @@ export class AltiumPcbBodyRecordReader {
                     'ownerIndex'
                 ]) {
                     if (primitive[key] === null) delete primitive[key]
+                }
+                if (
+                    report &&
+                    (++completed % 1024 === 0 || completed === total)
+                ) {
+                    report('records', completed, total)
                 }
             }
         }
@@ -131,7 +150,12 @@ export class AltiumPcbBodyRecordReader {
                 const record = PcbEmbeddedModelExtractor.extractFromStreams(
                     new Map([[BODY_STREAM, fields]])
                 ).componentBodies[0]
-                if (!record) return null
+                // A framed primitive may carry only mechanical metadata. Its
+                // validated length still locates the next body and its owner.
+                if (!record) {
+                    offset = end
+                    continue
+                }
                 const props = AsciiRecordParser.parseRecord(
                     PrintableTextDecoder.decodeBytes(fields)
                 ).fields

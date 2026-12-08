@@ -4,7 +4,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { ToolkitContractFixtures } from 'circuitjson-toolkit/testing'
+import {
+    ToolkitContractFixtures,
+    ToolkitLoopbackWorker
+} from 'circuitjson-toolkit/testing'
 
 import { AltiumWorkerClient } from '../src/convergence/AltiumWorkerClient.mjs'
 import { Parser } from '../src/convergence/Parser.mjs'
@@ -137,5 +140,28 @@ test('auto mode falls back only when worker construction is unavailable', async 
             worker: 'auto'
         })
         assert.equal(project.source.format, 'altium')
+    })
+})
+
+test('worker project parsing reports the active file and its inner progress', async () => {
+    const Worker = ToolkitLoopbackWorker.constructorFor(
+        { Parser, ProjectLoader },
+        { parse: 0, loadProject: 0 }
+    )
+    await withWorker(Worker, async () => {
+        const rows = []
+        const project = await ProjectLoader.loadAsync(FIXTURES.projectEntries, {
+            worker: true,
+            documentProgress: true,
+            onProgress: (row) => rows.push(row)
+        })
+        assert.ok(
+            rows.some(
+                (row) =>
+                    row.document?.phase === 'elements' &&
+                    row.detail === project.documents[0].source.fileName
+            )
+        )
+        assert.equal(rows.at(-1).stage, 'complete')
     })
 })

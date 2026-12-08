@@ -67,6 +67,37 @@ test('native contour streams retain owners, shared poses and signed geometry', (
     )
 })
 
+test('a framed primitive without a model keeps neighboring STEP placements on their authored faces', () => {
+    const top =
+        '|MODELID=A|MODEL.NAME=part.step|MODEL.EMBED=TRUE|BODYPROJECTION=0|MODEL.2D.X=31mil|MODEL.2D.Y=15mil'
+    const bottom =
+        '|MODELID=B|MODEL.NAME=unit.step|MODEL.EMBED=TRUE|BODYPROJECTION=1|MODEL.2D.X=-40mil|MODEL.2D.Y=85mil|MODEL.3D.ROTX=90|MODEL.3D.DZ=-7mil'
+    const metadata = '|KIND=0|BODYPROJECTION=1|OVERALLHEIGHT=16mil'
+    const streams = new Map(
+        ['ShapeBasedComponentBodies6/Data', 'ComponentBodies6/Data'].map(
+            (name, index) => [
+                name,
+                Buffer.concat([
+                    record(0, top),
+                    record(2, metadata, [[20, 10]], index === 0),
+                    record(7, bottom)
+                ])
+            ]
+        )
+    )
+    const bodies = AltiumPcbBodyRecordReader.read(streams)
+    assert.deepEqual(
+        bodies.map((body) => [body.componentIndex, body.projectionSide]),
+        [
+            [0, 'top'],
+            [7, 'bottom']
+        ]
+    )
+    assert.deepEqual(bodies[1].positionMil, { x: -40, y: 85 })
+    assert.equal(bodies[1].modelRotationDeg.x, 90)
+    assert.equal(bodies[1].dzMil, -7)
+})
+
 test('native placements respect the projection plane, model anchor and foil stack', () => {
     const body = {
         modelId: 'F2',

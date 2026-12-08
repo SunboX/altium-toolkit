@@ -668,7 +668,8 @@ pin queries, and extended-net traversal continue to use the schematic pin graph.
 Binary PcbDoc model records expose their native `componentIndex` and
 `projectionSide` in the canonical parser's native PCB extension. Their
 board-space origins and signed model offsets determine placement, including
-through-hole contacts. Local STEP tilts use the same axes on both projection
+through-hole contacts. A length-framed primitive with no model reference is
+skipped individually, preserving the placements on either side of it. Local STEP tilts use the same axes on both projection
 planes. The mounting frame applies the underside flip after these rotations.
 For a complete single layer stack, the 3D board spans
 the outer faces of the top and bottom copper foils.
@@ -684,3 +685,5 @@ Extended text records distinguish free strings from fixed-size frames and
 identify the active border. In a single-line stroke string the auto-sized width
 covers the glyph run and the pen and border on each end. Its 3D overlay carries
 the centerline span and a board-relative rotation.
+
+When calling `ProjectLoader.loadAsync`, pass `documentProgress: true` together with `onProgress` to receive intermediate project rows. The outer counts refer to completed documents. Each intermediate row identifies the active file in `detail` and reports its operation in `document.phase`. Operations with a measurable record count supply `document.completed` and `document.total`.

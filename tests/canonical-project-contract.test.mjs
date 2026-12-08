@@ -557,3 +557,29 @@ test('reference retention bypasses auto worker dispatch', async () => {
         else globalThis.Worker = original
     }
 })
+
+test('detailed project progress associates inner document work with its file', async () => {
+    const progress = []
+    const result = await ProjectLoader.loadAsync(FIXTURES.projectEntries, {
+        documentProgress: true,
+        worker: false,
+        onProgress: (row) => progress.push(row)
+    })
+    const rows = progress.filter((row) => row.document)
+    assert.ok(rows.length > 3)
+    assert.deepEqual(
+        [...new Set(rows.map((row) => row.detail))],
+        [result.documents[0].source.fileName]
+    )
+    assert.equal(rows[0].completed, 0)
+    assert.equal(rows[0].document.phase, 'decode')
+    assert.ok(
+        rows.some(
+            (row) =>
+                row.document.phase === 'elements' &&
+                row.document.completed === row.document.total
+        )
+    )
+    assert.equal(rows.at(-1).document.phase, 'validate')
+    assert.equal(progress.at(-1).stage, 'complete')
+})

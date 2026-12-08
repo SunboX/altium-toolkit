@@ -23,7 +23,16 @@ export class AltiumScene3dNativeBodyPlacements {
         )
         const native = []
         const remaining = []
+        let completed = 0
+        const report = options.onProgress
         for (const body of pcb.componentBodies) {
+            if (report && completed % 16 === 0)
+                report({
+                    stage: 'bodies',
+                    completed,
+                    total: pcb.componentBodies.length
+                })
+            ++completed
             const owner = Number.isInteger(body.componentIndex)
                 ? owners.get(body.componentIndex)
                 : null
@@ -41,6 +50,11 @@ export class AltiumScene3dNativeBodyPlacements {
             }
             remaining.push(body)
         }
+        report?.({
+            stage: 'bodies',
+            completed,
+            total: pcb.componentBodies.length
+        })
         if (!native.length) return buildScene(documentModel, options)
 
         const scene = buildScene(
@@ -50,7 +64,11 @@ export class AltiumScene3dNativeBodyPlacements {
             },
             options
         )
+        completed = 0
         for (const { body, owner, model } of native) {
+            if (report && completed % 16 === 0)
+                report({ stage: 'placements', completed, total: native.length })
+            ++completed
             const bottom = body.projectionSide === 'bottom'
             const sign = bottom ? -1 : 1
             const position = body.positionMil
@@ -122,6 +140,7 @@ export class AltiumScene3dNativeBodyPlacements {
                 })
             }
         }
+        report?.({ stage: 'placements', completed, total: native.length })
         return scene
     }
 }

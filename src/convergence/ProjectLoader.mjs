@@ -182,11 +182,23 @@ export class ProjectLoader {
             await ProjectLoader.#yieldToHost(Boolean(normalized.signal))
             ProjectLoader.#assertNotCancelled(normalized.signal)
             const entry = classified.candidates[index]
+            const report =
+                normalized.documentProgress && normalized.onProgress
+                    ? (phase, completed, total) =>
+                          normalized.onProgress({
+                              stage: 'project',
+                              completed: index,
+                              total: classified.candidates.length,
+                              detail: entry.name,
+                              document: { phase, completed, total }
+                          })
+                    : undefined
             ProjectLoader.#parseEntry(
                 entry,
                 parserOptions,
                 documents,
-                diagnostics
+                diagnostics,
+                report
             )
             progress = ProjectLoader.#progress(
                 normalized,
@@ -271,6 +283,7 @@ export class ProjectLoader {
             ProjectLoader.#assertExtensions(normalized.extensions)
             return {
                 ...normalized,
+                documentProgress: fields.documentProgress === true,
                 archiveLimits: ArchiveLimits.normalize(fields.archiveLimits)
             }
         } catch (error) {
@@ -394,9 +407,10 @@ export class ProjectLoader {
      * @param {Record<string, any>} parserOptions Normalized parser options.
      * @param {object[]} documents Successful documents.
      * @param {object[]} diagnostics Project diagnostics.
+     * @param {Function} [report] Active document phase observer.
      * @returns {void}
      */
-    static #parseEntry(entry, parserOptions, documents, diagnostics) {
+    static #parseEntry(entry, parserOptions, documents, diagnostics, report) {
         try {
             const selectedOptions = ProjectLoader.#entryParserOptions(
                 entry,
@@ -405,15 +419,19 @@ export class ProjectLoader {
             documents.push(
                 selectedOptions.reports.length
                     ? Parser.parse(entry.input, selectedOptions)
-                    : AltiumDocumentBuilder.build({
-                          input: {
-                              fileName: entry.name,
-                              data: entry.input.data,
-                              assets: entry.input.assets || []
+                    : AltiumDocumentBuilder.build(
+                          {
+                              input: {
+                                  fileName: entry.name,
+                                  data: entry.input.data,
+                                  assets: entry.input.assets || []
+                              },
+                              sourceReference: entry.input,
+                              options: selectedOptions
                           },
-                          sourceReference: entry.input,
-                          options: selectedOptions
-                      })
+                          null,
+                          report
+                      )
             )
         } catch (error) {
             const normalized = ProjectLoader.#loadError(error)
