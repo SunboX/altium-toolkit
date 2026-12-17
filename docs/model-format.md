@@ -262,6 +262,18 @@ distinguish hidden directive metadata from visible sheet text.
 nested `hierarchy` projection so consumers can inspect component, sheet-symbol,
 and directive children without reimplementing owner-index lookup rules.
 
+The canonical SchDoc import resolves every `OwnerIndex` as a native object
+number. Objects are numbered in serialization order, starting at zero with the
+record that follows the stream header, and the numbering continues through the
+auxiliary record stream. A frame without a readable record keeps its number. An
+owner number flagged with `OwnerIndexAdditionalList` counts the objects of the
+record's own stream. An owner index that addresses no earlier object links
+through the `IndexInSheet` value of an earlier record instead, so a parent
+always precedes its children. The nested `hierarchy` covers 64 levels below its
+roots. A node on the last level lists no children and reports how many it owns
+in `truncatedChildCount`; `childrenByParentKey` and `parentsByChildKey` stay
+complete.
+
 `schematic.codeSymbols` is an optional read-only sidecar for auxiliary
 code-symbol style records. It preserves block geometry, entry pins, title/source
 text rows, routine and memory metadata, and marker points without affecting
