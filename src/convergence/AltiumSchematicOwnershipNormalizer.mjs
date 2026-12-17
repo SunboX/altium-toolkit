@@ -3,8 +3,6 @@
 
 import { AltiumSchematicOwnerIndexResolver } from './AltiumSchematicOwnerIndexResolver.mjs'
 
-const PRIMARY_STREAM = 'FileHeader'
-
 /**
  * Rebuilds the parent and child links of the native schematic ownership
  * sidecar from native object numbering without changing the preserved
@@ -98,9 +96,8 @@ export class AltiumSchematicOwnershipNormalizer {
      */
     static #parentPositions(records, keys, schematic) {
         const nativeOwners =
-            AltiumSchematicOwnerIndexResolver.resolveOwnerPositions(
-                records,
-                AltiumSchematicOwnershipNormalizer.#unreadableFrames(schematic)
+            AltiumSchematicOwnerIndexResolver.resolveSchematicOwnerPositions(
+                schematic
             )
         const linkedOwners =
             AltiumSchematicOwnershipNormalizer.#linkedOwnerLookup(records)
@@ -139,39 +136,6 @@ export class AltiumSchematicOwnershipNormalizer {
         }
 
         return lookup
-    }
-
-    /**
-     * Collects, per stream in serialization order, the frame positions that
-     * the historical parser preserved as opaque frames instead of records.
-     * @param {Record<string, any>} schematic Native schematic model.
-     * @returns {number[][]} Unreadable frame positions per stream.
-     */
-    static #unreadableFrames(schematic) {
-        const opaqueRecords = Array.isArray(schematic.opaqueRecords)
-            ? schematic.opaqueRecords
-            : []
-        if (!opaqueRecords.length) return []
-
-        // The stream inventory lists the auxiliary record streams in the
-        // order in which their records follow the primary stream.
-        const streamNames = [
-            PRIMARY_STREAM,
-            ...(Array.isArray(schematic.nativeStreams?.streams)
-                ? schematic.nativeStreams.streams
-                : []
-            )
-                .filter(
-                    (row) => row?.known && row.sourceStream !== PRIMARY_STREAM
-                )
-                .map((row) => String(row.sourceStream))
-        ]
-
-        return streamNames.map((streamName) =>
-            opaqueRecords
-                .filter((frame) => frame?.sourceStream === streamName)
-                .map((frame) => frame.recordIndex)
-        )
     }
 
     /**

@@ -274,6 +274,16 @@ roots. A node on the last level lists no children and reports how many it owns
 in `truncatedChildCount`; `childrenByParentKey` and `parentsByChildKey` stay
 complete.
 
+Sheet entries follow the same numbering. When every sheet entry that carries
+an owner index addresses an earlier sheet symbol by its native object number,
+`schematic.sheetEntries` places each entry on that symbol, and every net lists
+the entries that end on its wires in `nets[].sheetEntries`. The fractional
+entry distance `DistanceFromTop_Frac1` is read without regard to letter case.
+A document in which a sheet entry addresses any other record does not number
+its objects natively and keeps the sheet entries of the historical lookup,
+which matches an owner index against record positions and `IndexInSheet`
+values. The other owner-linked read models still use that historical lookup.
+
 `schematic.codeSymbols` is an optional read-only sidecar for auxiliary
 code-symbol style records. It preserves block geometry, entry pins, title/source
 text rows, routine and memory metadata, and marker points without affecting
