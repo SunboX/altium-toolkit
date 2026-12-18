@@ -8,13 +8,28 @@ import { AltiumSchematicOwnerIndexResolver } from '../src/convergence/AltiumSche
 import { AltiumSchematicOwnershipNormalizer } from '../src/convergence/AltiumSchematicOwnershipNormalizer.mjs'
 import { Parser } from '../src/convergence/Parser.mjs'
 import { SchematicNativeStreamTestFactory } from './core/SchematicNativeStreamTestFactory.mjs'
+import { SchematicOwnedRecordTestFactory } from './core/SchematicOwnedRecordTestFactory.mjs'
 
 const Streams = SchematicNativeStreamTestFactory
+const Records = SchematicOwnedRecordTestFactory
 const SHEET_FIELDS =
     '|RECORD=31|CustomX=300|CustomY=180|VisibleGridSize=10|SnapGridSize=5' +
     '|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=10|CustomXZones=6' +
     '|CustomYZones=4|FontIdCount=1|Size1=10|FontName1=Times New Roman' +
     '|Bold1=F|Rotation1=0'
+// The auxiliary stream numbers its own objects: the connectors are objects
+// zero and one. The records of the first connector store no owner number,
+// and the last record names no owner at all.
+const AUXILIARY_RECORDS = [
+    Records.harnessConnector(220),
+    Records.harnessConnector(300),
+    Records.harnessEntry(null, 'LANE_A', 1),
+    Records.harnessEntry(1, 'LANE_B', 2),
+    Records.harnessTypeLabel(null, 'BUS_A', 230),
+    Records.harnessTypeLabel(1, 'BUS_B', 310),
+    '|RECORD=218|IndexInSheet=3|OwnerPartId=-1|LineWidth=1|Color=15254943' +
+        '|LocationCount=2|X1=280|Y1=180|X2=340|Y2=180'
+]
 
 /**
  * Parses one fake schematic through the canonical parser and returns its
@@ -53,6 +68,21 @@ function childTypes(ownership, position) {
 function parentKey(ownership, position) {
     return ownership.parentsByChildKey['schematic-record-' + position]
         ?.parentKey
+}
+
+/**
+ * Lists the last roots of the nested hierarchy with the records they own.
+ * @param {Record<string, any>} ownership Ownership sidecar.
+ * @param {number} count Number of roots to list.
+ * @returns {[string, string[]][]} Root key and child keys per root.
+ */
+function lastRoots(ownership, count) {
+    return ownership.hierarchy
+        .slice(-count)
+        .map((record) => [
+            record.key,
+            record.children.map((child) => child.key)
+        ])
 }
 
 /**
@@ -121,7 +151,8 @@ test('canonical parser keeps object numbers across frames without readable recor
 /**
  * Verifies object numbering continues into the auxiliary stream, while an
  * owner number flagged as an auxiliary-list number counts the objects of its
- * own stream.
+ * own stream, and a flagged record without an owner number belongs to the
+ * first object of that stream.
  */
 test('canonical parser resolves owner numbers of auxiliary stream records', () => {
     const ownership = parseOwnership(
@@ -150,8 +181,135 @@ test('canonical parser resolves owner numbers of auxiliary stream records', () =
 
     assert.deepEqual(childTypes(ownership, 2), ['2', '34', '44'])
     assert.equal(parentKey(ownership, 14), 'schematic-record-13')
-    assert.equal(parentKey(ownership, 15), undefined)
+    assert.equal(parentKey(ownership, 15), 'schematic-record-12')
     assert.equal(parentKey(ownership, 16), 'schematic-record-12')
+})
+
+/**
+ * Verifies a record that is flagged as owned within its own stream and
+ * stores no owner number hangs under the first object of that stream in
+ * every projection of the sidecar. Its link repeats no owner index, because
+ * the record stores none.
+ */
+test('canonical parser links a flagged record without an owner number to the first object of its stream', () => {
+    const ownership = parseOwnership(
+        'unnumbered-owners.SchDoc',
+        Records.document(Streams.partRecords(1, 'F', 100), AUXILIARY_RECORDS)
+    )
+
+    assert.deepEqual(ownership.childrenByParentKey['schematic-record-12'], [
+        {
+            key: 'schematic-record-14',
+            recordIndex: 14,
+            recordType: '216',
+            name: 'LANE_A'
+        },
+        { key: 'schematic-record-16', recordIndex: 16, recordType: '217' }
+    ])
+    assert.deepEqual(ownership.parentsByChildKey['schematic-record-14'], {
+        parentKey: 'schematic-record-12'
+    })
+    assert.deepEqual(ownership.parentsByChildKey['schematic-record-15'], {
+        parentKey: 'schematic-record-13',
+        ownerIndex: '1'
+    })
+    assert.equal('ownerIndex' in ownership.records[14], false)
+    assert.deepEqual(lastRoots(ownership, 4), [
+        ['schematic-record-11', []],
+        ['schematic-record-12', ['schematic-record-14', 'schematic-record-16']],
+        ['schematic-record-13', ['schematic-record-15', 'schematic-record-17']],
+        ['schematic-record-18', []]
+    ])
+})
+
+/**
+ * Verifies the links of flagged records without an owner number do not
+ * depend on the spelling of the field names.
+ */
+test('canonical parser links flagged records without an owner number under any field spelling', () => {
+    const primaryRecords = Streams.partRecords(1, 'F', 100)
+    const ownership = parseOwnership(
+        'unnumbered-owners.SchDoc',
+        Records.document(primaryRecords, AUXILIARY_RECORDS)
+    )
+    const upperCased = parseOwnership(
+        'unnumbered-owners.SchDoc',
+        Records.document(
+            primaryRecords.map(Records.upperCased),
+            AUXILIARY_RECORDS.map(Records.upperCased)
+        )
+    )
+
+    assert.equal(parentKey(upperCased, 14), 'schematic-record-12')
+    assert.equal(parentKey(upperCased, 16), 'schematic-record-12')
+    assert.deepEqual(upperCased.parentsByChildKey, ownership.parentsByChildKey)
+    assert.deepEqual(
+        upperCased.childrenByParentKey,
+        ownership.childrenByParentKey
+    )
+})
+
+/**
+ * Verifies records that name no owner stay roots: the first object of a
+ * stream cannot own itself, a record whose flag is not set names no owner,
+ * and neither does a record without the flag.
+ */
+test('canonical parser keeps auxiliary records that name no owner as roots', () => {
+    const ownership = parseOwnership(
+        'unowned-auxiliary.SchDoc',
+        Records.document(Streams.partRecords(1, 'G', 100), [
+            '|RECORD=215|OwnerIndexAdditionalList=T|Location.X=220' +
+                '|Location.Y=200|XSize=60|YSize=40|Color=15254943' +
+                '|AreaColor=15911604',
+            '|RECORD=216|OwnerIndexAdditionalList=F|Name=LANE_C|Side=0' +
+                '|DistanceFromTop=1|Color=8388608',
+            '|RECORD=41|IndexInSheet=-1|OwnerPartId=-1|Name=NOTE_G' +
+                '|Text=DELTA|IsHidden=T',
+            Records.harnessEntry(null, 'LANE_D', 2)
+        ])
+    )
+
+    assert.equal(parentKey(ownership, 12), undefined)
+    assert.equal(parentKey(ownership, 13), undefined)
+    assert.equal(parentKey(ownership, 14), undefined)
+    assert.equal(parentKey(ownership, 15), 'schematic-record-12')
+    assert.deepEqual(lastRoots(ownership, 4), [
+        ['schematic-record-11', []],
+        ['schematic-record-12', ['schematic-record-15']],
+        ['schematic-record-13', []],
+        ['schematic-record-14', []]
+    ])
+})
+
+/**
+ * Verifies a schematic that is not stored as a compound document keeps a
+ * flagged record without an owner number as a root. Its record text does not
+ * tell the streams apart, so the first object is the sheet and not the owner
+ * of the record. An owner number of such a record still links.
+ */
+test('canonical parser keeps flagged records without an owner number as roots outside record streams', () => {
+    const { ownership } = Records.schematic(
+        Records.recordText([
+            Records.harnessConnector(220),
+            Records.harnessEntry(1, 'LANE_B', 2),
+            Records.harnessEntry(null, 'LANE_A', 1),
+            Records.harnessTypeLabel(null, 'BUS_A', 230)
+        ])
+    )
+
+    assert.equal(ownership.records[0].recordType, '31')
+    assert.deepEqual(ownership.parentsByChildKey, {
+        'schematic-record-2': {
+            parentKey: 'schematic-record-1',
+            ownerIndex: '1'
+        }
+    })
+    assert.deepEqual(lastRoots(ownership, 4), [
+        ['schematic-record-0', []],
+        ['schematic-record-1', ['schematic-record-2']],
+        ['schematic-record-3', []],
+        ['schematic-record-4', []]
+    ])
 })
 
 /**
@@ -396,4 +554,100 @@ test('ownership normalizer shares unchanged document parts', () => {
     assert.deepEqual(normalized.schematic.ownership.hierarchy, [
         { ...records[0], children: [{ ...records[1], children: [] }] }
     ])
+})
+
+/**
+ * Verifies the normalizer places a record without an owner index only in a
+ * model whose record streams were read frame by frame, and leaves the rows
+ * of the sidecar untouched.
+ */
+test('ownership normalizer places unnumbered records only in streams read frame by frame', () => {
+    const records = [
+        {
+            key: 'schematic-record-0',
+            recordIndex: 0,
+            fields: { HEADER: 'Schematic Document' }
+        },
+        {
+            key: 'schematic-record-1',
+            recordIndex: 1,
+            recordType: '31',
+            fields: { RECORD: '31' }
+        },
+        {
+            key: 'schematic-record-2',
+            recordIndex: 2,
+            fields: { HEADER: 'Schematic Document' }
+        },
+        {
+            key: 'schematic-record-3',
+            recordIndex: 3,
+            recordType: '215',
+            fields: { RECORD: '215' }
+        },
+        {
+            key: 'schematic-record-4',
+            recordIndex: 4,
+            recordType: '216',
+            name: 'LANE_H',
+            fields: {
+                RECORD: '216',
+                OWNERINDEXADDITIONALLIST: 'T',
+                NAME: 'LANE_H'
+            }
+        }
+    ]
+    /**
+     * Normalizes the sidecar of one fake schematic model.
+     * @param {Record<string, any>} schematic Further schematic model parts.
+     * @returns {Record<string, any>} Normalized ownership sidecar.
+     */
+    const normalizedOwnership = (schematic) =>
+        AltiumSchematicOwnershipNormalizer.normalize({
+            kind: 'schematic',
+            schematic: {
+                ...schematic,
+                ownership: {
+                    schema: 'altium-toolkit.schematic.ownership.a1',
+                    records,
+                    hierarchy: [],
+                    childrenByParentKey: {},
+                    parentsByChildKey: {}
+                }
+            }
+        }).schematic.ownership
+    const streamed = normalizedOwnership({
+        nativeStreams: {
+            schema: 'altium-toolkit.native-stream-inventory.a1',
+            streams: []
+        }
+    })
+    const recovered = normalizedOwnership({})
+
+    assert.equal(streamed.records, records)
+    assert.deepEqual(streamed.parentsByChildKey, {
+        'schematic-record-4': { parentKey: 'schematic-record-3' }
+    })
+    assert.deepEqual(streamed.childrenByParentKey, {
+        'schematic-record-3': [
+            {
+                key: 'schematic-record-4',
+                recordIndex: 4,
+                recordType: '216',
+                name: 'LANE_H'
+            }
+        ]
+    })
+    assert.deepEqual(
+        streamed.hierarchy.map((record) => record.key),
+        [
+            'schematic-record-0',
+            'schematic-record-1',
+            'schematic-record-2',
+            'schematic-record-3'
+        ]
+    )
+    assert.deepEqual(recovered.parentsByChildKey, {})
+    assert.deepEqual(recovered.childrenByParentKey, {})
+    assert.equal(recovered.hierarchy.length, records.length)
 })

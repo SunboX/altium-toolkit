@@ -58,27 +58,38 @@ export class AltiumSchematicNativeOwnership {
     }
 
     /**
+     * Returns true when the parser read the record streams of one native
+     * schematic model frame by frame. The ownership rows of a compound
+     * document then open every stream with its stream header and keep every
+     * object number; records recovered from printable text can miss objects
+     * and do not tell their streams apart.
+     * @param {Record<string, any> | undefined} schematic Native schematic model.
+     * @returns {boolean}
+     */
+    static isReadFrameByFrame(schematic) {
+        const records = schematic?.ownership?.records
+
+        return (
+            Array.isArray(records) &&
+            Boolean(schematic.nativeStreams) &&
+            AltiumSchematicOwnerIndexResolver.isStreamHeader(records[0])
+        )
+    }
+
+    /**
      * Reads the ownership of one native schematic model. Object numbers are
-     * only complete where the parser read every frame of the record streams
-     * of a compound document, which then open with their stream header;
-     * records recovered from printable text can miss objects, so a model
-     * built from them has no native ownership.
+     * only complete in a model whose record streams were read frame by
+     * frame, so any other model has no native ownership.
      * @param {Record<string, any> | undefined} schematic Native schematic model.
      * @returns {AltiumSchematicNativeOwnership | null} Ownership index, or null when the object numbers of the model are not complete.
      */
     static of(schematic) {
-        const records = schematic?.ownership?.records
-
-        if (
-            !Array.isArray(records) ||
-            !schematic.nativeStreams ||
-            !AltiumSchematicOwnerIndexResolver.isStreamHeader(records[0])
-        ) {
+        if (!AltiumSchematicNativeOwnership.isReadFrameByFrame(schematic)) {
             return null
         }
 
         return new AltiumSchematicNativeOwnership(
-            records,
+            schematic.ownership.records,
             AltiumSchematicOwnerIndexResolver.resolveSchematicOwnerLinks(
                 schematic
             )

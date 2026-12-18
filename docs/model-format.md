@@ -321,8 +321,12 @@ addresses a record of that kind.
 A record that is flagged with `OwnerIndexAdditionalList` and stores no owner
 index belongs to the first object of its stream, because a field whose value
 is zero is not written. The read models above and the schematic renderer
-resolve it that way. `schematic.ownership` links a record only when it stores
-an owner index, so such a record stays a root there.
+resolve it that way. `schematic.ownership` links such a record to that object
+when the record streams of the compound document were read frame by frame.
+Its entry in `parentsByChildKey` then carries the `parentKey` alone, because
+the record stores no owner index to repeat. In any other schematic the
+records do not tell their streams apart, and the record stays a root of the
+sidecar.
 
 `schematic.codeSymbols` is an optional read-only sidecar for auxiliary
 code-symbol style records. It preserves block geometry, entry pins, title/source

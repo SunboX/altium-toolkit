@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumSchematicNativeOwnership } from './AltiumSchematicNativeOwnership.mjs'
 import { AltiumSchematicOwnerIndexResolver } from './AltiumSchematicOwnerIndexResolver.mjs'
 
 /**
@@ -21,7 +22,10 @@ export class AltiumSchematicOwnershipNormalizer {
      * links every owned record to the record its owner index addresses. An
      * owner index is resolved as a native object number first; an index that
      * addresses no native object links through the `IndexInSheet` value of
-     * an earlier record instead. A parent always precedes its children.
+     * an earlier record instead. A record that is flagged as owned within
+     * its own stream and stores no owner index links to the first object of
+     * that stream where the record streams were read frame by frame. A
+     * parent always precedes its children.
      * @param {Record<string, any>} documentModel Native renderer document.
      * @returns {Record<string, any>} Original document or normalized view.
      */
@@ -56,10 +60,11 @@ export class AltiumSchematicOwnershipNormalizer {
                     keys[position]
                 )
             )
-            parentsByChildKey[keys[position]] = {
-                parentKey: keys[parent],
-                ownerIndex: records[position].ownerIndex
-            }
+            parentsByChildKey[keys[position]] =
+                AltiumSchematicOwnershipNormalizer.#parentLink(
+                    records[position],
+                    keys[parent]
+                )
         }
 
         return {
@@ -101,12 +106,19 @@ export class AltiumSchematicOwnershipNormalizer {
             )
         const linkedOwners =
             AltiumSchematicOwnershipNormalizer.#linkedOwnerLookup(records)
+        // A record that stores no owner index is placed by its stream alone,
+        // so it is only linked where the streams of the document are told
+        // apart.
+        const placesUnnumberedRecords =
+            AltiumSchematicNativeOwnership.isReadFrameByFrame(schematic)
 
         return records.map((record, position) => {
             const ownerIndex = String(record?.ownerIndex ?? '').trim()
-            if (!ownerIndex) return -1
+            if (!ownerIndex && !placesUnnumberedRecords) return -1
 
-            const linkedOwner = linkedOwners.get(ownerIndex)
+            const linkedOwner = ownerIndex
+                ? linkedOwners.get(ownerIndex)
+                : undefined
             const parent =
                 nativeOwners[position] >= 0
                     ? nativeOwners[position]
@@ -171,23 +183,48 @@ export class AltiumSchematicOwnershipNormalizer {
     }
 
     /**
+     * Builds the parent link of one owned row. The link repeats the owner
+     * index the row stores, so the link of a row that stores none carries
+     * only the parent key.
+     * @param {Record<string, any>} record Ownership row.
+     * @param {string} parentKey Key of the row that owns the record.
+     * @returns {Record<string, any>} Parent key and, where stored, owner index.
+     */
+    static #parentLink(record, parentKey) {
+        return AltiumSchematicOwnershipNormalizer.#withoutEmptyValues({
+            parentKey,
+            ownerIndex: record?.ownerIndex
+        })
+    }
+
+    /**
      * Builds a compact child descriptor for grouped owner lists.
      * @param {Record<string, any>} record Ownership row.
      * @param {string} key Row key.
      * @returns {Record<string, any>}
      */
     static #childDescriptor(record, key) {
+        return AltiumSchematicOwnershipNormalizer.#withoutEmptyValues({
+            key,
+            recordIndex: record?.recordIndex,
+            recordType: record?.recordType,
+            ownerIndex: record?.ownerIndex,
+            indexInSheet: record?.indexInSheet,
+            name: record?.name
+        })
+    }
+
+    /**
+     * Drops the entries of one object that hold no value, as the rows of the
+     * sidecar omit the fields a record does not store.
+     * @param {Record<string, unknown>} value Candidate object.
+     * @returns {Record<string, any>}
+     */
+    static #withoutEmptyValues(value) {
         return Object.fromEntries(
-            Object.entries({
-                key,
-                recordIndex: record?.recordIndex,
-                recordType: record?.recordType,
-                ownerIndex: record?.ownerIndex,
-                indexInSheet: record?.indexInSheet,
-                name: record?.name
-            }).filter(
-                ([, value]) =>
-                    value !== null && value !== undefined && value !== ''
+            Object.entries(value).filter(
+                ([, entry]) =>
+                    entry !== null && entry !== undefined && entry !== ''
             )
         )
     }

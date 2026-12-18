@@ -166,6 +166,22 @@ test('native ownership needs the records of a native record stream', () => {
         null
     )
     assert.equal(AltiumSchematicNativeOwnership.of(undefined), null)
+    assert.equal(
+        AltiumSchematicNativeOwnership.isReadFrameByFrame(
+            Records.schematic(Records.document(records))
+        ),
+        true
+    )
+    assert.equal(
+        AltiumSchematicNativeOwnership.isReadFrameByFrame(
+            Records.schematic(Records.recordText(records))
+        ),
+        false
+    )
+    assert.equal(
+        AltiumSchematicNativeOwnership.isReadFrameByFrame(undefined),
+        false
+    )
 })
 
 /**
@@ -183,6 +199,10 @@ test('native ownership needs a record stream that opens with its header', () => 
     const schematic = Records.schematic(data)
 
     assert.equal(Boolean(schematic.nativeStreams), true)
+    assert.equal(
+        AltiumSchematicNativeOwnership.isReadFrameByFrame(schematic),
+        false
+    )
     assert.equal(AltiumSchematicNativeOwnership.of(schematic), null)
     assert.deepEqual(
         schematic.directiveSemantics,

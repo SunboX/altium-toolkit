@@ -178,6 +178,43 @@ test('canonical parser links numbered auxiliary records in the ownership sidecar
 })
 
 /**
+ * Verifies the ownership sidecar and the harness read model hand every
+ * connector the same records under any field spelling, including the
+ * records of the first connector, which store no owner number.
+ */
+test('canonical parser links harness records in the ownership sidecar as their connector owns them', () => {
+    for (const spelled of [(record) => record, Records.upperCased]) {
+        const { harnesses, ownership } = Records.schematic(
+            Records.document(
+                PRIMARY_RECORDS.map(spelled),
+                HARNESS_RECORDS.map(spelled)
+            )
+        )
+        const ownedKeys = harnesses.connectors.map((connector) =>
+            ownership.childrenByParentKey[connector.recordKey].map(
+                (child) => child.key
+            )
+        )
+
+        assert.deepEqual(ownedKeys, [
+            [
+                'schematic-record-17',
+                'schematic-record-19',
+                'schematic-record-20'
+            ],
+            ['schematic-record-18', 'schematic-record-21']
+        ])
+        assert.deepEqual(
+            ownedKeys,
+            harnesses.connectors.map((connector) => [
+                ...connector.entries.map((entry) => entry.recordKey),
+                connector.typeLabel.recordKey
+            ])
+        )
+    }
+})
+
+/**
  * Verifies the harness findings of the connectivity report describe the
  * sheet entries and harness connectors of the normalized model: a harness
  * type is known once its type label sits on a connector, and a type label
