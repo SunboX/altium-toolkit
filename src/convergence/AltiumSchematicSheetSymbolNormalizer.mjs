@@ -27,27 +27,14 @@ export class AltiumSchematicSheetSymbolNormalizer {
      * @returns {Record<string, any>} Original model or normalized view.
      */
     static normalize(schematic, ownership) {
+        const positions = AltiumSchematicSheetSymbolNormalizer.recordPositions(
+            schematic,
+            ownership
+        )
+
+        if (!positions) return schematic
+
         const sheetSymbols = schematic.sheetSymbols
-
-        if (
-            !Array.isArray(sheetSymbols) ||
-            !ownership.ownsNatively(SHEET_NAME_RECORD, SHEET_FILE_NAME_RECORD)
-        ) {
-            return schematic
-        }
-
-        // The model lists the sheet symbols that the historical parser
-        // accepts, in serialization order.
-        const positions = ownership
-            .positionsOf(SHEET_SYMBOL_RECORD)
-            .filter(
-                (position) =>
-                    SchematicSheetParser.parse([ownership.record(position)])
-                        .sheetSymbols.length
-            )
-
-        if (positions.length !== sheetSymbols.length) return schematic
-
         const named = sheetSymbols.map((sheetSymbol, index) =>
             AltiumSchematicSheetSymbolNormalizer.#named(
                 sheetSymbol,
@@ -61,6 +48,35 @@ export class AltiumSchematicSheetSymbolNormalizer {
         )
             ? { ...schematic, sheetSymbols: named }
             : schematic
+    }
+
+    /**
+     * Finds the record of every sheet symbol of the model. The model lists
+     * the sheet symbols that the historical parser accepts, in serialization
+     * order, so their records pair with them one to one.
+     * @param {Record<string, any>} schematic Native schematic model.
+     * @param {import('./AltiumSchematicNativeOwnership.mjs').AltiumSchematicNativeOwnership} ownership Native ownership of the model.
+     * @returns {number[] | null} Array position of the record of every sheet symbol, or null when a name or file name record does not address an earlier sheet symbol or the records do not pair with the model.
+     */
+    static recordPositions(schematic, ownership) {
+        const sheetSymbols = schematic.sheetSymbols
+
+        if (
+            !Array.isArray(sheetSymbols) ||
+            !ownership.ownsNatively(SHEET_NAME_RECORD, SHEET_FILE_NAME_RECORD)
+        ) {
+            return null
+        }
+
+        const positions = ownership
+            .positionsOf(SHEET_SYMBOL_RECORD)
+            .filter(
+                (position) =>
+                    SchematicSheetParser.parse([ownership.record(position)])
+                        .sheetSymbols.length
+            )
+
+        return positions.length === sheetSymbols.length ? positions : null
     }
 
     /**

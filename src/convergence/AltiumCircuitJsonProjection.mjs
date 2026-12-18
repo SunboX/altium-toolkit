@@ -6,6 +6,7 @@ import { AltiumSchematicPinConnectivity } from '../core/circuit-json/AltiumSchem
 import { CircuitJsonSchematicGraphicBuilder } from '../core/circuit-json/CircuitJsonSchematicGraphicBuilder.mjs'
 import { AltiumPcbRoutingProjection } from './AltiumPcbRoutingProjection.mjs'
 import { AltiumSchematicCoordinateProjection } from './AltiumSchematicCoordinateProjection.mjs'
+import { AltiumSchematicSheetSymbolLabelProjection } from './AltiumSchematicSheetSymbolLabelProjection.mjs'
 
 const Primitives = CircuitJsonModelAdapterPrimitives
 const LEGACY_SCHEMATIC_DRAWING_TYPES = new Set([
@@ -118,7 +119,15 @@ export class AltiumCircuitJsonProjection {
             netIds
         )
         return AltiumSchematicCoordinateProjection.project(
-            AltiumSchematicPinConnectivity.project(model, schematic, idScope),
+            AltiumSchematicPinConnectivity.project(
+                AltiumSchematicSheetSymbolLabelProjection.project(
+                    model,
+                    schematic,
+                    idScope
+                ),
+                schematic,
+                idScope
+            ),
             schematic?.sheet?.height
         )
     }

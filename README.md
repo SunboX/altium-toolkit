@@ -101,6 +101,9 @@ geometry, and stable render order are retained. Embedded schematic image bytes
 are owned once as `ToolkitAsset` records with `kind: 'schematic-image'`; their
 `schematic_image` rows reference `asset_id` and retain source path, bounds,
 aspect policy, and order without duplicating base64 data in the model.
+A child-sheet symbol whose name the sheet draws or hides through its own
+record carries `show_label: false`, so the shared renderer adds no second
+label.
 Only native wire records become canonical electrical traces; graphical lines
 remain artwork even when they carry net-like metadata, and PCB source-trace
 relations are preserved unchanged in mixed documents.

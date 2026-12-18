@@ -129,6 +129,11 @@ document `ToolkitAsset` payloads, so image bytes are decoded according to the
 same `decodeAssets` policy as every other asset and are never copied into the
 CircuitJSON row. Missing external image references retain their source metadata
 and produce a diagnostic instead of a placeholder or network request.
+A `schematic_sheet_symbol` whose name, or whose child file name where it has
+no name, is drawn or hidden by a record the symbol owns carries
+`show_label: false`. The drawn `schematic_text` rows stay the label of such a
+symbol, and the shared `SchematicSvgRenderer` of `circuitjson-toolkit` 1.4.8
+or later generates no second, centered one; earlier versions ignore the field.
 At the Altium convergence boundary, native record-27 segments receive
 `sourceType: 'wire'`. The common graphic builder emits electrical
 `schematic_trace`/`source_trace` rows only for that explicit classification;

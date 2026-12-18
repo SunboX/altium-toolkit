@@ -310,6 +310,15 @@ lookup, as does every schematic that is not stored as a compound document.
   The canonical `schematic_sheet_symbol` takes `name` and `source_file_name`
   from them and keeps the numbered fallback name only for a symbol without a
   name.
+- The canonical `schematic_sheet_symbol` carries `show_label: false` when the
+  sheet presents the label of the symbol itself, so the shared renderer does
+  not generate a second one in the center of the symbol. The label is the
+  name of the symbol, or the file name of its child sheet where the symbol has
+  no name. The record of that kind which the symbol owns presents it: drawn,
+  it is a `schematic_text` at its authored position, and hidden, the source
+  shows no label at all. A symbol that owns no such record keeps the generated
+  label, and so does every symbol of a document in which a sheet name or file
+  name record does not address an earlier sheet symbol.
 - `schematic.repeatedChannels` reads a repeat declaration from the sheet name
   record that a symbol owns, and expands the sheet entries of that symbol.
 
@@ -443,7 +452,9 @@ circles/ellipses, arcs, Beziers, polygons, text frames, optional tables, and
 hierarchical sheet symbols onto the shared `schematic_*` element contract.
 Bezier curves use 24 segments and unequal ellipses use 48 points, matching the
 KiCad projection. Child references are `schematic_sheet_symbol` elements with
-`source_file_name`, not `schematic_sheet` page selectors. Embedded image bytes
+`source_file_name`, not `schematic_sheet` page selectors. A sheet symbol whose
+name is drawn or hidden by a record it owns carries `show_label: false`, as
+described under the owner-linked read models above. Embedded image bytes
 are decoded once into document assets with `kind: 'schematic-image'`; each
 `schematic_image` carries only its `asset_id`, center/size, source name/path,
 aspect policy, opacity/rotation when authored, and integer render order.
