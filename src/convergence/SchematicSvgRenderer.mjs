@@ -126,7 +126,8 @@ export class SchematicSvgRenderer {
     }
 
     /**
-     * Inserts first-class harness markup into the preserved SVG hierarchy.
+     * Inserts first-class harness markup into the preserved SVG hierarchy,
+     * projected with the height of the rest of the sheet content.
      * @param {string} markup Historical schematic SVG markup.
      * @param {Record<string, any>} documentModel Fidelity-normalized document.
      * @returns {string} SVG markup with harness primitives.
@@ -137,15 +138,21 @@ export class SchematicSvgRenderer {
         const schematic = documentModel?.schematic
         const harnessMarkup = SchematicHarnessRenderer.buildMarkup(
             schematic?.harnesses,
-            Number(schematic?.sheet?.height || 0),
+            SchematicSvgRenderer.#contentHeight(schematic?.sheet),
             schematic?.sheet || {}
         )
         if (!harnessMarkup) return markup
 
         const marker = '<g class="schematic-images">'
+        // A replacer function keeps harness names from being read as
+        // replacement patterns.
         return markup.replace(
             marker,
-            '<g class="schematic-harnesses">' + harnessMarkup + '</g>' + marker
+            () =>
+                '<g class="schematic-harnesses">' +
+                harnessMarkup +
+                '</g>' +
+                marker
         )
     }
 

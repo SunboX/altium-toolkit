@@ -576,6 +576,13 @@ The body and the name therefore stay clear of the wire that ends on an entry
 and of a net label of that wire that lies outside the symbol. The historical
 renderer on its own keeps drawing a sheet entry outside its sheet symbol.
 
+The facade draws signal harnesses and harness connectors with their entries
+and type labels in `g.schematic-harnesses`. It projects them with the height
+the historical renderer projects the rest of the sheet content with. On a
+bordered custom-size sheet, whose content the historical renderer draws one
+margin lower, the harness parts therefore stay attached to the wires and the
+sheet entries they connect.
+
 PCB SVG output includes stable semantic `data-*` attributes on recovered board,
 copper, pad, via, component, text, and dimension elements. The embedded
 `pcb-semantic-metadata` JSON sidecar uses schema

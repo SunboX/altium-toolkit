@@ -73,6 +73,9 @@ The tests cover:
 - Sheet entries drawn inside their sheet symbol on all four sides: body
   shape by signal direction, arrow style, and harness type, name placement,
   record fonts, negated names, and alignment on bordered custom-size sheets
+- Signal harnesses and harness connectors attached to the wires and the
+  sheet entries they connect on plain and bordered custom-size sheets and in
+  hand-built models, and harness names that hold replacement patterns
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request
 - Large native-extension ownership, worker round trips, and bounded rejection
