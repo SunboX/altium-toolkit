@@ -136,7 +136,9 @@ test('canonical parser hands parts the models they own', () => {
 
 /**
  * Verifies a model keeps every field the historical parser reads from its
- * own record, in the same order, next to its native part.
+ * own record, in the same order, next to its native part. Its key names
+ * that model alone, where the historical parser names every model that
+ * stores no drawing order alike.
  */
 test('canonical parser keeps the fields of an owned model', () => {
     const data = Records.document(MODEL_RECORDS)
@@ -165,15 +167,19 @@ test('canonical parser keeps the fields of an owned model', () => {
             implementationDesignators: ['A1']
         }
     ])
+    assert.equal(implementation.key, 'schematic-implementation-4')
+    assert.equal(historical.key, 'schematic-implementation--1')
     assert.deepEqual(
         {
             ...implementation,
+            key: undefined,
             ownerComponentKey: undefined,
             mapDefiners: undefined,
             parameters: undefined
         },
         {
             ...historical,
+            key: undefined,
             ownerComponentKey: undefined,
             mapDefiners: undefined,
             parameters: undefined

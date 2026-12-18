@@ -11,6 +11,7 @@ import { AltiumOleInputTailNormalizer } from './AltiumOleInputTailNormalizer.mjs
 import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer.mjs'
 import { AltiumSchematicOwnedReadModelNormalizer } from './AltiumSchematicOwnedReadModelNormalizer.mjs'
 import { AltiumSchematicOwnershipNormalizer } from './AltiumSchematicOwnershipNormalizer.mjs'
+import { AltiumSchematicReadModelKeyNormalizer } from './AltiumSchematicReadModelKeyNormalizer.mjs'
 import { AltiumSchematicSheetEntryNormalizer } from './AltiumSchematicSheetEntryNormalizer.mjs'
 import { ParserInput } from './ParserInput.mjs'
 
@@ -29,14 +30,16 @@ export class AltiumDocumentBuilder {
         const buffer = AltiumOleInputTailNormalizer.normalize(
             ParserInput.arrayBuffer(normalized.input.data)
         )
-        const native = AltiumSchematicOwnedReadModelNormalizer.normalize(
-            AltiumSchematicSheetEntryNormalizer.normalize(
-                AltiumSchematicOwnershipNormalizer.normalize(
-                    AltiumSchematicImageNormalizer.normalize(
-                        AltiumPcbBodyRecordReader.parseDocument(
-                            normalized.input.fileName,
-                            buffer,
-                            report
+        const native = AltiumSchematicReadModelKeyNormalizer.normalize(
+            AltiumSchematicOwnedReadModelNormalizer.normalize(
+                AltiumSchematicSheetEntryNormalizer.normalize(
+                    AltiumSchematicOwnershipNormalizer.normalize(
+                        AltiumSchematicImageNormalizer.normalize(
+                            AltiumPcbBodyRecordReader.parseDocument(
+                                normalized.input.fileName,
+                                buffer,
+                                report
+                            )
                         )
                     )
                 )

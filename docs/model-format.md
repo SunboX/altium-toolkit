@@ -328,6 +328,62 @@ the record stores no owner index to repeat. In any other schematic the
 records do not tell their streams apart, and the record stays a root of the
 sidecar.
 
+The schematic read models name their rows by keys that the historical parsers
+build from the `IndexInSheet` value of a record or else from its record index,
+such as `schematic-implementation-6` or `record-9`. The canonical SchDoc
+import makes every such key name one row. The records whose rows carry a key
+with one prefix are numbered among themselves, and the key keeps its form,
+the prefix followed by the number of the record:
+
+- A record that stores no `IndexInSheet`, or a negative value in its place,
+  has no drawing order and is named by its record index. Native streams store
+  `-1` for most owned records, so the models of a part are named
+  `schematic-implementation-<record index>`.
+- A drawing order names the first record in serialization order that carries
+  it. A later record with the same drawing order is named by its record
+  index.
+- A number names one record only. A record whose drawing order is the record
+  index that names another record is named by its own record index instead.
+
+The rule covers these keys:
+
+- `schematic-component-`: `componentKey` in `schematic.bindings.components`,
+  `schematic.implementations.components` and
+  `schematic.displayModes.components`.
+- `schematic-implementation-`: `key` in
+  `schematic.implementations.implementations`.
+- `schematic-implementation-list-`: the model list a model names in
+  `ownerListKey`.
+- `schematic-code-symbol-`, `schematic-code-entry-`, `schematic-code-text-`
+  and `schematic-code-marker-`: `key` in the lists of `schematic.codeSymbols`.
+- `repeated-channel-`: `key` in `schematic.repeatedChannels.rooms`.
+- `schematic-hyperlink-`: `key` in `schematic.hyperlinks`.
+- `cross-sheet-connector-`: `key` in
+  `schematic.crossSheetConnectors.connectors`.
+- `harness-connector-`: `key` in `schematic.harnesses.connectors`.
+- `record-`: every `recordId` of the lists in `schematic.directiveSemantics`,
+  of `schematic.template.identity`, and of the code symbols, code markers,
+  cross-sheet connectors and harness connectors. A `recordId` names one record
+  of the whole document, so these lists share their numbers.
+
+Every reference follows the row it names: `ownerComponentKey`, `ownerListKey`
+and `ownerSymbolKey`, the key lists `implementationKeys`, `entryKeys` and
+`textKeys`, `connectorKey` in `schematic.harnesses.bundleLinks` and in the
+harness findings of `schematic.connectivityQa`, and the connector keys in
+`nets[].crossSheetConnectors`. Where several records carried the key a row
+stores for its owner, the row stays with the one of them that lists it among
+the rows it owns, or else with the one that owns its record by native object
+number, or else with the one that keeps the key, or else with the first of
+them. `schematic.bindings` then classifies each part by the models that name
+it alone, and `schematic.implementations.components` lists the parts that a
+model names.
+
+A document in which every key names one row already, and no keyed record
+stores a negative `IndexInSheet`, keeps its keys. The stored values stay
+readable: `schematic.ownership.records[].indexInSheet` and the `indexInSheet`
+field of a row are not changed, and `recordKey` names the record of a row as
+before.
+
 `schematic.codeSymbols` is an optional read-only sidecar for auxiliary
 code-symbol style records. It preserves block geometry, entry pins, title/source
 text rows, routine and memory metadata, and marker points without affecting
