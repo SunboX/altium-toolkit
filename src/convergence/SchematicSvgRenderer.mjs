@@ -6,6 +6,8 @@ import { SchematicProjectParameterResolver } from '../core/altium/SchematicProje
 import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer.mjs'
 import { AltiumSchematicNativeFooterOwnerAligner } from './AltiumSchematicNativeFooterOwnerAligner.mjs'
 import { AltiumSchematicFidelityNormalizer } from './AltiumSchematicFidelityNormalizer.mjs'
+import { AltiumSchematicSheetEntryFonts } from './AltiumSchematicSheetEntryFonts.mjs'
+import { SchematicSheetEntryRenderer } from './SchematicSheetEntryRenderer.mjs'
 import { SchematicHarnessRenderer } from '../ui/SchematicHarnessRenderer.mjs'
 
 /**
@@ -46,11 +48,81 @@ export class SchematicSvgRenderer {
               )
             : options
         const markup = LegacySchematicSvgRenderer.render(
-            renderDocument,
+            SchematicSvgRenderer.#withoutSheetEntries(renderDocument),
             legacyOptions
         )
 
-        return SchematicSvgRenderer.#injectHarnessMarkup(markup, renderDocument)
+        return SchematicSvgRenderer.#injectSheetEntryMarkup(
+            SchematicSvgRenderer.#injectHarnessMarkup(markup, renderDocument),
+            renderDocument
+        )
+    }
+
+    /**
+     * Builds a shallow render view without sheet entries. The historical
+     * renderer draws a sheet entry outside its sheet symbol, so it leaves
+     * their group empty for the entries drawn inside the symbol.
+     * @param {Record<string, any>} documentModel Native renderer document.
+     * @returns {Record<string, any>} Original document or view without sheet entries.
+     */
+    static #withoutSheetEntries(documentModel) {
+        const schematic = documentModel?.schematic
+        if (!schematic?.sheetEntries?.length) return documentModel
+
+        return {
+            ...documentModel,
+            schematic: { ...schematic, sheetEntries: [] }
+        }
+    }
+
+    /**
+     * Fills the sheet entry group of the preserved SVG hierarchy with the
+     * entries drawn inside their sheet symbol.
+     * @param {string} markup Historical schematic SVG markup.
+     * @param {Record<string, any>} documentModel Fidelity-normalized document.
+     * @returns {string} SVG markup with sheet entries.
+     */
+    static #injectSheetEntryMarkup(markup, documentModel) {
+        const schematic = documentModel?.schematic
+        const entryMarkup = SchematicSheetEntryRenderer.buildMarkup(
+            schematic?.sheetEntries,
+            SchematicSvgRenderer.#contentHeight(schematic?.sheet),
+            {
+                sheet: schematic?.sheet,
+                fonts: AltiumSchematicSheetEntryFonts.byEntry(schematic)
+            }
+        )
+        if (!entryMarkup) return markup
+
+        const group = '<g class="schematic-sheet-entries">'
+        // A replacer function keeps entry names from being read as
+        // replacement patterns.
+        return markup.replace(
+            group + '</g>',
+            () => group + entryMarkup + '</g>'
+        )
+    }
+
+    /**
+     * Resolves the height the historical renderer projects the Y
+     * coordinates of sheet content with. A bordered custom-size sheet
+     * stores the extent of its inner drawing frame, so the historical
+     * renderer draws its content one margin lower to add the top zone band.
+     * @param {Record<string, any> | undefined} sheet Sheet metadata.
+     * @returns {number} Projection height of sheet content.
+     */
+    static #contentHeight(sheet) {
+        const width = Math.max(Number(sheet?.width || 1000), 100)
+        const height = Math.max(Number(sheet?.height || 700), 100)
+        const margin = Math.max(Number(sheet?.marginWidth || 20), 10)
+        const storesInnerFrame =
+            Boolean(sheet?.borderOn) &&
+            !sheet?.paperSize &&
+            width === Number(sheet?.sourceWidth || 0) &&
+            height === Number(sheet?.sourceHeight || 0) &&
+            height > margin * 2
+
+        return storesInnerFrame ? height + margin : height
     }
 
     /**

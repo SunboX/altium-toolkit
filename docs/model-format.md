@@ -284,6 +284,16 @@ other record does not number its objects natively and keeps the sheet entries
 of the historical lookup, which matches an owner index against record
 positions and `IndexInSheet` values.
 
+A sheet entry row carries the connection point on the outline of its sheet
+symbol in `x` and `y`, the `side` of the symbol it sits on, the signal
+`direction`, the stored arrow `style`, and a `harnessType` when it belongs to
+a signal harness. The schematic renderer draws the body and the name of the
+entry from these fields inside the sheet symbol; `docs/api.md` describes the
+shapes. The row does not keep the font of the name. The renderer reads it from
+the `TextFontID` field of the sheet entry record in `schematic.ownership` and
+pairs that record with the row through the owner index, the name, and the
+drawing order both carry.
+
 The other owner-linked read models follow the same numbering when the record
 streams of the compound document were read frame by frame. Each of them
 changes only where the records of its own family all address an earlier record
@@ -410,7 +420,8 @@ extension before either is returned.
 Native component records retain `schematicDesignatorVisible`. The
 `SchematicSvgRenderer` convergence facade uses that structural field to
 suppress only hidden fallback labels while preserving the caller-owned native
-model and delegating all SVG generation to the pinned historical renderer.
+model. It delegates SVG generation to the pinned historical renderer, apart
+from signal harnesses and sheet entries, which it draws itself.
 
 `schematic.renderDiagnostics` is an optional structured sidecar for rendering
 fallback decisions. Font-family fallbacks are emitted with code

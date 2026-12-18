@@ -89,9 +89,10 @@ const nativeModel = AltiumExtensionResolver.nativeModel(document)
 `schematic` and `pcb` fields are never copied onto it.
 
 `SchematicSvgRenderer` from `altium-toolkit/extensions` is the native
-convergence renderer. It honors recovered component-designator visibility and
-delegates to the provenance-pinned historical renderer without requiring a
-host to clone or rewrite the native model.
+convergence renderer. It honors recovered component-designator visibility,
+draws signal harnesses and sheet entries itself, and otherwise delegates to
+the provenance-pinned historical renderer without requiring a host to clone
+or rewrite the native model.
 
 The common parser now projects native schematic rectangles, rounded
 rectangles, circles and ellipses, arcs, Beziers, polygons, text frames, tables

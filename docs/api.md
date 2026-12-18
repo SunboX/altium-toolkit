@@ -519,9 +519,10 @@ import {
 - `SchematicSvgRenderer.render(documentModel, options)` returns schematic SVG
   markup. The extension entrypoint exports a convergence facade that applies
   recovered `schematicDesignatorVisible` semantics without mutating the input,
-  then delegates to the byte-identical historical renderer. Pass
-  `options.projectParameters` to resolve schematic special strings in visible
-  text and title-block fields during rendering.
+  then delegates to the byte-identical historical renderer. The facade adds
+  signal harnesses and draws the sheet entries itself, as described below.
+  Pass `options.projectParameters` to resolve schematic special strings in
+  visible text and title-block fields during rendering.
 - `PcbSvgRenderer.render(documentModel)` returns PCB SVG markup.
 - `PcbSvgRenderer.renderLayerSvgs(documentModel)` returns deterministic
   per-layer PCB SVG entries with layer descriptors and layer-filtered SVG
@@ -544,6 +545,36 @@ wire, label, pin, and fallback component elements when source metadata is
 available. The embedded `schematic-semantic-metadata` JSON sidecar uses schema
 `altium-toolkit.schematic.svg.semantics.a1` and links element keys to nets,
 components, and pins for downstream highlighting.
+
+The convergence facade draws every sheet entry inside its sheet symbol, the
+way the native editor does. An entry is one `g.schematic-sheet-entry` in
+`g.schematic-sheet-entries` and holds a `polygon.schematic-sheet-entry-shape`
+followed by a `text.schematic-sheet-entry-label`.
+
+- The body is 15 units deep and 8 units wide and has one end on the symbol
+  outline. Its first polygon point is the connection point on the outline,
+  the point a wire ends on.
+- The signal direction shapes the body. An input is blunt on the outline and
+  points into the symbol. An output points out of the symbol with its tip on
+  the outline. A bidirectional entry points both ways.
+- An entry without a direction points both ways when it has a `harnessType`.
+  Otherwise it follows its stored arrow `style`: the first bit points the
+  left or top end, the second bit the right or bottom end, and the side of
+  the entry settles which of them lies on the outline.
+- An entry without a finite `x` and `y` is not drawn.
+- The name begins 20 units inside the outline, behind the body, and extends
+  into the symbol. It reads from left to right on the left and right side and
+  from bottom to top on the top and bottom side, centred on the axis of the
+  entry.
+- The name uses the font its sheet entry record names in `TextFontID`, which
+  the facade reads from `schematic.ownership`, and the first font of the
+  sheet otherwise. Like other viewer text it is drawn one unit smaller.
+- A backslash in front of a name overlines the whole name and a backslash
+  behind a character overlines that character; neither is drawn as text.
+
+The body and the name therefore stay clear of the wire that ends on an entry
+and of a net label of that wire that lies outside the symbol. The historical
+renderer on its own keeps drawing a sheet entry outside its sheet symbol.
 
 PCB SVG output includes stable semantic `data-*` attributes on recovered board,
 copper, pad, via, component, text, and dimension elements. The embedded

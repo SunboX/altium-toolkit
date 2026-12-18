@@ -70,6 +70,9 @@ The tests cover:
 - Explicit native-model resolution without legacy fields on canonical results
 - Canonical/native project-string parity, hidden-designator rendering without
   input mutation, renderer parity, and the exact historical renderer hash
+- Sheet entries drawn inside their sheet symbol on all four sides: body
+  shape by signal direction, arrow style, and harness type, name placement,
+  record fonts, negated names, and alignment on bordered custom-size sheets
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request
 - Large native-extension ownership, worker round trips, and bounded rejection
