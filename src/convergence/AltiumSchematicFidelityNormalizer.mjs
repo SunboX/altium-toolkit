@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumSchematicHarnessNormalizer } from './AltiumSchematicHarnessNormalizer.mjs'
 import { ParserUtils } from '../core/altium/ParserUtils.mjs'
 import { SchematicTypography } from '../ui/SchematicTypography.mjs'
 import { SchematicRotatedOwnerTextPlacement } from '../ui/SchematicRotatedOwnerTextPlacement.mjs'
@@ -47,7 +48,7 @@ export class AltiumSchematicFidelityNormalizer {
             ownerBounds
         ).filter((text) => String(text?.recordType || '') !== '217')
         const harnesses = AltiumSchematicFidelityNormalizer.#normalizeHarnesses(
-            schematic.harnesses,
+            schematic,
             records
         )
         const symbolPrimitives =
@@ -439,13 +440,19 @@ export class AltiumSchematicFidelityNormalizer {
 
     /**
      * Completes harness child ownership from explicit and additional-list rows.
-     * @param {Record<string, any> | null | undefined} harnesses Harness model.
+     * @param {Record<string, any>} schematic Native schematic model.
      * @param {Record<string, any>[]} records Ownership records.
      * @returns {Record<string, any> | null | undefined} Completed harness model.
      */
-    static #normalizeHarnesses(harnesses, records) {
+    static #normalizeHarnesses(schematic, records) {
+        const harnesses = schematic.harnesses
         if (!harnesses?.connectors?.length) return harnesses
 
+        // Harness records that name their owner by native object number
+        // settle which connector owns them; any other model keeps the
+        // tolerant owner lookup.
+        const ownedRows =
+            AltiumSchematicHarnessNormalizer.ownedRowLookup(schematic)
         let changed = false
         const connectors = harnesses.connectors.map((connector) => {
             const connectorRecord = records.find(
@@ -456,10 +463,12 @@ export class AltiumSchematicFidelityNormalizer {
             )
             if (!connectorRecord) return connector
 
-            const children = AltiumSchematicFidelityNormalizer.#harnessChildren(
-                connectorRecord,
-                records
-            )
+            const children = ownedRows
+                ? ownedRows(connectorRecord)
+                : AltiumSchematicFidelityNormalizer.#harnessChildren(
+                      connectorRecord,
+                      records
+                  )
             const entryRecords = children.filter(
                 (record) =>
                     AltiumSchematicFidelityNormalizer.#recordType(record) ===
@@ -470,11 +479,22 @@ export class AltiumSchematicFidelityNormalizer {
                     AltiumSchematicFidelityNormalizer.#recordType(record) ===
                     '217'
             )
-            if (!entryRecords.length && !typeRecord) return connector
+            if (!entryRecords.length && !typeRecord) {
+                // A connector that owns nothing natively drops the entries
+                // and the type label a tolerant lookup may have handed it.
+                if (!ownedRows || !(connector.entries || connector.typeLabel)) {
+                    return connector
+                }
 
+                const { entries, typeLabel, ...bare } = connector
+                changed = true
+                return bare
+            }
+
+            const { typeLabel, ...unlabeled } = connector
             changed = true
             return {
-                ...connector,
+                ...(ownedRows ? unlabeled : connector),
                 entries: entryRecords.map((record) =>
                     AltiumSchematicFidelityNormalizer.#harnessEntry(record)
                 ),
@@ -510,7 +530,8 @@ export class AltiumSchematicFidelityNormalizer {
     }
 
     /**
-     * Collects connector children using native explicit and list ownership.
+     * Collects connector children by tolerant owner keys and by adjacency
+     * for models whose harness records are not numbered natively.
      * @param {Record<string, any>} connectorRecord Connector ownership row.
      * @param {Record<string, any>[]} records Ownership records.
      * @returns {Record<string, any>[]} Child rows.

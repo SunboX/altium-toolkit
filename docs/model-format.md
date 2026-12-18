@@ -267,22 +267,62 @@ number. Objects are numbered in serialization order, starting at zero with the
 record that follows the stream header, and the numbering continues through the
 auxiliary record stream. A frame without a readable record keeps its number. An
 owner number flagged with `OwnerIndexAdditionalList` counts the objects of the
-record's own stream. An owner index that addresses no earlier object links
-through the `IndexInSheet` value of an earlier record instead, so a parent
-always precedes its children. The nested `hierarchy` covers 64 levels below its
-roots. A node on the last level lists no children and reports how many it owns
-in `truncatedChildCount`; `childrenByParentKey` and `parentsByChildKey` stay
-complete.
+record's own stream; the flag is read without regard to letter case. An owner
+index that addresses no earlier object links through the `IndexInSheet` value
+of an earlier record instead, so a parent always precedes its children. The
+nested `hierarchy` covers 64 levels below its roots. A node on the last level
+lists no children and reports how many it owns in `truncatedChildCount`;
+`childrenByParentKey` and `parentsByChildKey` stay complete.
 
 Sheet entries follow the same numbering. When every sheet entry that carries
 an owner index addresses an earlier sheet symbol by its native object number,
 `schematic.sheetEntries` places each entry on that symbol, and every net lists
-the entries that end on its wires in `nets[].sheetEntries`. The fractional
-entry distance `DistanceFromTop_Frac1` is read without regard to letter case.
-A document in which a sheet entry addresses any other record does not number
-its objects natively and keeps the sheet entries of the historical lookup,
-which matches an owner index against record positions and `IndexInSheet`
-values. The other owner-linked read models still use that historical lookup.
+the entries that end on its wires in `nets[].sheetEntries`. Native field names
+are read without regard to letter case, so a stream that spells them in upper
+case resolves the same way. A document in which a sheet entry addresses any
+other record does not number its objects natively and keeps the sheet entries
+of the historical lookup, which matches an owner index against record
+positions and `IndexInSheet` values.
+
+The other owner-linked read models follow the same numbering when the record
+streams of the compound document were read frame by frame. Each of them
+changes only where the records of its own family all address an earlier record
+of the kind that owns them. Otherwise it keeps the result of the historical
+lookup, as does every schematic that is not stored as a compound document.
+
+- `schematic.directiveSemantics.parameterSets` carry the parameters that
+  address the set, and `differentialPairs` follows from them.
+- `schematic.template.ownedRecordKeys` and `ownedGraphics` list the records
+  that address the first template record.
+- `schematic.harnesses.connectors` carry the entries and the type label that
+  address the connector, and `bundleLinks` repeat their names. The harness
+  findings of `schematic.connectivityQa` are derived from these connectors and
+  from the placed sheet entries.
+- `schematic.codeSymbols` links every entry and text to the code symbol it
+  addresses.
+- `schematic.implementations` names the part of every model in
+  `ownerComponentKey` through the model list between them, and lists the map
+  definers and parameters of the lists the model owns. `schematic.bindings`
+  classifies each part by the models linked that way.
+- `schematic.sheetSymbols[].name` and `fileName` come from the sheet name and
+  file name records that the symbol owns, unless the symbol record carries its
+  own. Both records stay in `schematic.texts` as the labels the sheet draws.
+  The canonical `schematic_sheet_symbol` takes `name` and `source_file_name`
+  from them and keeps the numbered fallback name only for a symbol without a
+  name.
+- `schematic.repeatedChannels` reads a repeat declaration from the sheet name
+  record that a symbol owns, and expands the sheet entries of that symbol.
+
+A parameter set or a template can own records of any kind. These two read
+models therefore only change in a document in which every owner index
+addresses an earlier object and every record with a single kind of owner
+addresses a record of that kind.
+
+A record that is flagged with `OwnerIndexAdditionalList` and stores no owner
+index belongs to the first object of its stream, because a field whose value
+is zero is not written. The read models above and the schematic renderer
+resolve it that way. `schematic.ownership` links a record only when it stores
+an owner index, so such a record stays a root there.
 
 `schematic.codeSymbols` is an optional read-only sidecar for auxiliary
 code-symbol style records. It preserves block geometry, entry pins, title/source

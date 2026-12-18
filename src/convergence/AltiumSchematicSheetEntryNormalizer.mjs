@@ -2,16 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { AltiumSchematicOwnerIndexResolver } from './AltiumSchematicOwnerIndexResolver.mjs'
-import { ParserUtils } from '../core/altium/ParserUtils.mjs'
+import { AltiumSchematicRecordFields } from './AltiumSchematicRecordFields.mjs'
 import { SchematicNetlistBuilder } from '../core/altium/SchematicNetlistBuilder.mjs'
 import { SchematicSheetParser } from '../core/altium/SchematicSheetParser.mjs'
 
-const { getField } = ParserUtils
+const { read, view } = AltiumSchematicRecordFields
 const SHEET_SYMBOL_RECORD = '15'
 const SHEET_ENTRY_RECORD = '16'
-// Spelling under which the historical sheet parser reads the fractional part
-// of an entry distance.
-const DISTANCE_FRACTION_FIELD = 'DistanceFromTop_FRAC1'
 
 /**
  * Places the sheet entries of natively numbered schematics on the sheet
@@ -70,7 +67,8 @@ export class AltiumSchematicSheetEntryNormalizer {
 
         const entryPositions = records.flatMap((record, position) =>
             AltiumSchematicSheetEntryNormalizer.#recordType(record) ===
-                SHEET_ENTRY_RECORD && getField(record.fields, 'OwnerIndex')
+                SHEET_ENTRY_RECORD &&
+            AltiumSchematicSheetEntryNormalizer.#ownerIndex(record)
                 ? [position]
                 : []
         )
@@ -109,47 +107,24 @@ export class AltiumSchematicSheetEntryNormalizer {
      * @returns {Record<string, any>[]} The normalized entry, or nothing when the historical parser rejects the entry or its symbol.
      */
     static #sheetEntries({ entry, symbol }) {
+        // Native field names are not case sensitive, so the historical
+        // parser reads both records through views that answer any spelling.
         const { sheetEntries } = SchematicSheetParser.parse([
-            symbol,
+            { recordIndex: symbol.recordIndex, fields: view(symbol.fields) },
             {
                 recordIndex: entry.recordIndex,
-                fields: {
-                    ...entry.fields,
-                    ...AltiumSchematicSheetEntryNormalizer.#distanceFraction(
-                        entry.fields
-                    ),
-                    // The historical symbol lookup resolves the record index
-                    // of a sheet symbol to that symbol.
+                // The historical symbol lookup resolves the record index of
+                // a sheet symbol to that symbol.
+                fields: view(entry.fields, {
                     OwnerIndex: String(symbol.recordIndex)
-                }
+                })
             }
         ])
 
         return sheetEntries.map((sheetEntry) => ({
             ...sheetEntry,
-            ownerIndex: getField(entry.fields, 'OwnerIndex')
+            ownerIndex: AltiumSchematicSheetEntryNormalizer.#ownerIndex(entry)
         }))
-    }
-
-    /**
-     * Returns the fractional entry distance under the spelling the
-     * historical sheet parser reads. Native field names are not case
-     * sensitive, and native streams spell this one in mixed case.
-     * @param {Record<string, string | string[]>} fields Sheet entry fields.
-     * @returns {Record<string, string | string[]>} The fraction field, or nothing when the fields already carry that spelling or no fraction.
-     */
-    static #distanceFraction(fields) {
-        if (DISTANCE_FRACTION_FIELD in fields) return {}
-
-        const name = Object.keys(fields).find(
-            (candidate) =>
-                candidate.toLowerCase() ===
-                DISTANCE_FRACTION_FIELD.toLowerCase()
-        )
-
-        return name === undefined
-            ? {}
-            : { [DISTANCE_FRACTION_FIELD]: fields[name] }
     }
 
     /**
@@ -179,7 +154,16 @@ export class AltiumSchematicSheetEntryNormalizer {
      * @returns {string}
      */
     static #recordType(record) {
-        return getField(record?.fields, 'RECORD')
+        return String(record?.recordType || read(record?.fields, 'RECORD'))
+    }
+
+    /**
+     * Reads the owner index one ownership row stores.
+     * @param {Record<string, any> | undefined} record Ownership row.
+     * @returns {string} Stored owner index, or an empty string.
+     */
+    static #ownerIndex(record) {
+        return String(record?.ownerIndex ?? read(record?.fields, 'OwnerIndex'))
     }
 }
 

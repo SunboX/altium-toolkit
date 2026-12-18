@@ -9,6 +9,7 @@ import { CircuitJsonSchematicImageProjection } from '../core/circuit-json/Circui
 import { AltiumCircuitJsonProjection } from './AltiumCircuitJsonProjection.mjs'
 import { AltiumOleInputTailNormalizer } from './AltiumOleInputTailNormalizer.mjs'
 import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer.mjs'
+import { AltiumSchematicOwnedReadModelNormalizer } from './AltiumSchematicOwnedReadModelNormalizer.mjs'
 import { AltiumSchematicOwnershipNormalizer } from './AltiumSchematicOwnershipNormalizer.mjs'
 import { AltiumSchematicSheetEntryNormalizer } from './AltiumSchematicSheetEntryNormalizer.mjs'
 import { ParserInput } from './ParserInput.mjs'
@@ -28,13 +29,15 @@ export class AltiumDocumentBuilder {
         const buffer = AltiumOleInputTailNormalizer.normalize(
             ParserInput.arrayBuffer(normalized.input.data)
         )
-        const native = AltiumSchematicSheetEntryNormalizer.normalize(
-            AltiumSchematicOwnershipNormalizer.normalize(
-                AltiumSchematicImageNormalizer.normalize(
-                    AltiumPcbBodyRecordReader.parseDocument(
-                        normalized.input.fileName,
-                        buffer,
-                        report
+        const native = AltiumSchematicOwnedReadModelNormalizer.normalize(
+            AltiumSchematicSheetEntryNormalizer.normalize(
+                AltiumSchematicOwnershipNormalizer.normalize(
+                    AltiumSchematicImageNormalizer.normalize(
+                        AltiumPcbBodyRecordReader.parseDocument(
+                            normalized.input.fileName,
+                            buffer,
+                            report
+                        )
                     )
                 )
             )
