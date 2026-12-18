@@ -8,6 +8,7 @@ import { CircuitJsonModelAdapter } from '../core/circuit-json/CircuitJsonModelAd
 import { CircuitJsonSchematicImageProjection } from '../core/circuit-json/CircuitJsonSchematicImageProjection.mjs'
 import { AltiumCircuitJsonProjection } from './AltiumCircuitJsonProjection.mjs'
 import { AltiumOleInputTailNormalizer } from './AltiumOleInputTailNormalizer.mjs'
+import { AltiumSchematicFractionInput } from './AltiumSchematicFractionInput.mjs'
 import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer.mjs'
 import { AltiumSchematicOwnedReadModelNormalizer } from './AltiumSchematicOwnedReadModelNormalizer.mjs'
 import { AltiumSchematicOwnershipNormalizer } from './AltiumSchematicOwnershipNormalizer.mjs'
@@ -35,10 +36,15 @@ export class AltiumDocumentBuilder {
                 AltiumSchematicSheetEntryNormalizer.normalize(
                     AltiumSchematicOwnershipNormalizer.normalize(
                         AltiumSchematicImageNormalizer.normalize(
-                            AltiumPcbBodyRecordReader.parseDocument(
+                            AltiumSchematicFractionInput.parse(
                                 normalized.input.fileName,
                                 buffer,
-                                report
+                                (bytes) =>
+                                    AltiumPcbBodyRecordReader.parseDocument(
+                                        normalized.input.fileName,
+                                        bytes,
+                                        report
+                                    )
                             )
                         )
                     )

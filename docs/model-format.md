@@ -224,6 +224,52 @@ primitives, wires, labels, power ports, sheet symbols, images, net metadata, and
 component ownership hints. Coordinates remain in recovered document units until
 the SVG renderer maps them into SVG space.
 
+A native schematic record stores a number as a whole count of
+hundred-thousandths of a document unit. It writes the whole units in the named
+field and the remainder in a companion field whose name ends in `_Frac`, such
+as `Location.X` and `Location.X_Frac`. Both parts carry the sign of the
+number, and a part that is zero is not written, so a number below one unit
+consists of its companion alone. The canonical SchDoc import reads every
+number of every record together with its companion, without regard to the
+letter case of the field names: positions, corners, sizes, radii, polyline
+and polygon vertices, pin lengths, port widths, text margins, grids, margins,
+and the custom sheet size. A sheet that is drawn off the grid of whole units
+therefore lies at its true place in `schematic`, in the canonical
+`document.model`, and in the SVG drawing, and a sheet entry ends on the end
+of its wire.
+
+The number read is the exact decimal that the two fields state, for example
+`285.43307` for `285` and `43307`. It is neither rounded nor moved onto a
+grid, so records that state the same number yield the same value. A point
+that a read model derives by arithmetic, such as the end of a pin, of a port,
+or of a sheet entry, can miss the stated number by the rounding error of that
+sum. The net builder bridges that error with the tolerance it has always
+used. Two points are one point when they differ by at most 0.01 document
+units on each axis, which is a thousand times the resolution of a document
+and a tenth of a mil. A point lies on a wire segment when the cross product
+of the segment and the offset of the point is at most 0.01, which allows a
+sideways offset of 0.01 divided by the length of the segment. Points that
+coincide in the document therefore share a net, and points that the document
+places apart stay apart, also when their whole units agree. A wire end that
+is shorter than one unit keeps its stored length; read in whole units it had
+no length and was drawn on to the next aligned pin or wire.
+
+The companions are joined in a working copy of the record text before the
+historical parser reads it. A field that a record carries more than once
+keeps its companion, a pair whose values are not both integers is left alone,
+and `DistanceFromTop_Frac1` is no such companion and keeps its own meaning.
+The copy only counts when the parser read it record by record as the document
+with its numbers joined. In any other case, and for a document without
+fraction companions, the stored bytes are parsed as before and yield the same
+model and the same drawing as before. The sidecars that describe the document
+keep describing it: `schematic.ownership.records[].fields` holds the fields
+of each record as the record writes them, whole field and companion apart,
+and `schematic.nativeStreams` holds the checksums of the stored streams.
+Schematic libraries and the historical `AltiumParser` of the extension entry
+point are unchanged: that parser completes only the positions and radii of
+arcs, ellipses, pies, and IEEE symbols and the distances of sheet entries, and
+reads every other number in whole units.
+
 `schematic.recordTypes` summarizes the native schematic `RECORD` ids seen in
 the document. Each entry includes the numeric `recordType`, stable `name`,
 semantic `family`, parser `supported` flag, and observed `count`. Bezier and
@@ -242,7 +288,8 @@ additive native fields that are not in the toolkit's current schematic field
 catalog. It groups unrecognized field names by record type and stable record
 keys without emitting top-level diagnostics. Known schematic fields are matched
 case-insensitively, so uppercase native keys do not inflate the unrecognized
-field counts.
+field counts. A fraction companion that was joined into its number is part of
+that field and is not listed.
 
 Record-28 text frames are preserved both as drawable note text and as a
 read-only `schematic.textFrames` contract with frame rectangle, alignment,

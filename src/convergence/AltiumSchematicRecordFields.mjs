@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { ParserUtils } from '../core/altium/ParserUtils.mjs'
+import { AltiumSchematicFractionCompanions } from './AltiumSchematicFractionCompanions.mjs'
 
 const { getField } = ParserUtils
 // Prefix under which a record keeps the recovered UTF-8 value of a field.
@@ -31,6 +32,8 @@ export class AltiumSchematicRecordFields {
     /**
      * Returns a view of the fields that answers every spelling of a field
      * name, the way the historical parser reads the records of a stream.
+     * Every number stands in one field there: a fraction companion is
+     * joined into the field it completes.
      * @param {Record<string, string | string[]> | undefined} fields Record fields.
      * @param {Record<string, string | undefined>} [replacements] Fields to set in place of every spelling they have; an undefined value removes the field.
      * @returns {Record<string, string | string[]>} Field view.
@@ -41,7 +44,9 @@ export class AltiumSchematicRecordFields {
         )
         const target = {}
 
-        for (const [key, value] of Object.entries(fields || {})) {
+        for (const [key, value] of Object.entries(
+            AltiumSchematicFractionCompanions.merge(fields || {})
+        )) {
             if (!replaced.has(AltiumSchematicRecordFields.#plainName(key))) {
                 target[key] = value
             }

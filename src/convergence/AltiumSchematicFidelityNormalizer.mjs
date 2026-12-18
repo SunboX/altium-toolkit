@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumSchematicFractionCompanions } from './AltiumSchematicFractionCompanions.mjs'
 import { AltiumSchematicHarnessNormalizer } from './AltiumSchematicHarnessNormalizer.mjs'
 import { ParserUtils } from '../core/altium/ParserUtils.mjs'
 import { SchematicTypography } from '../ui/SchematicTypography.mjs'
@@ -392,13 +393,13 @@ export class AltiumSchematicFidelityNormalizer {
         }
 
         const x = Number(
-            AltiumSchematicFidelityNormalizer.#field(
+            AltiumSchematicFidelityNormalizer.#decimal(
                 record.fields,
                 'Location.X'
             )
         )
         const y = Number(
-            AltiumSchematicFidelityNormalizer.#field(
+            AltiumSchematicFidelityNormalizer.#decimal(
                 record.fields,
                 'Location.Y'
             )
@@ -644,13 +645,13 @@ export class AltiumSchematicFidelityNormalizer {
             recordKey: record.key,
             text: AltiumSchematicFidelityNormalizer.#field(fields, 'Text'),
             x: Number(
-                AltiumSchematicFidelityNormalizer.#field(
+                AltiumSchematicFidelityNormalizer.#decimal(
                     fields,
                     'Location.X'
                 ) || 0
             ),
             y: Number(
-                AltiumSchematicFidelityNormalizer.#field(
+                AltiumSchematicFidelityNormalizer.#decimal(
                     fields,
                     'Location.Y'
                 ) || 0
@@ -801,6 +802,20 @@ export class AltiumSchematicFidelityNormalizer {
         )
         const value = key ? fields[key] : ''
         return String(Array.isArray(value) ? value.at(-1) || '' : value || '')
+    }
+
+    /**
+     * Reads one number of a record with the decimals that its fraction
+     * companion stores.
+     * @param {Record<string, any> | undefined} fields Record fields.
+     * @param {string} name Field name.
+     * @returns {string} Decimal text of the number, or an empty string.
+     */
+    static #decimal(fields, name) {
+        return AltiumSchematicFidelityNormalizer.#field(
+            fields ? AltiumSchematicFractionCompanions.merge(fields) : fields,
+            name
+        )
     }
 
     /**
