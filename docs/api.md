@@ -636,6 +636,21 @@ move nothing. The facade settles the place for the drawing too, so a model of
 the historical parser, which moves and turns texts by those objects, is drawn
 the same way.
 
+The native editor lays an edge or the middle of the text cell on the stored
+point, not the baseline, so a net label stands clear of its wire with its
+descenders as well. The facade therefore draws free texts, net labels,
+designators, parameters, sheet names, and sheet file names from the baseline
+that follows from `verticalAnchor` and the measures of their font. The baseline
+of a Times New Roman runs 0.216 times the drawn size above the lower edge of
+the cell; a font without known measures uses those of Times New Roman. A turned
+text stands beside its point in the same way. The type label of a harness
+connector stands on its stored point as well. Only the drawing changes: the
+rows of `schematic.texts` keep the stored point, while the text geometry and
+render operation sidecars name the drawn baseline. Power ports, notes, and a
+mirrored symbol text that is laid on the pin it names keep the place the
+historical renderer gives them. That renderer on its own keeps drawing the
+baseline of every text through its stored point.
+
 PCB SVG output includes stable semantic `data-*` attributes on recovered board,
 copper, pad, via, component, text, and dimension elements. The embedded
 `pcb-semantic-metadata` JSON sidecar uses schema

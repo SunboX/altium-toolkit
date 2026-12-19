@@ -286,13 +286,16 @@ test('canonical parser anchors texts by their justification and orientation', ()
 
 /**
  * Verifies a turned text reads upwards or downwards by its orientation
- * alone, and starts at its stored point in both cases.
+ * alone, starts at the height of its stored point in both cases, and stands
+ * beside the point with the descent of its font.
  */
 test('convergence renderer turns texts about their stored point', () => {
+    const upwards = { fields: '|Orientation=1', turn: -90 }
+    const downwards = { fields: '|Orientation=3', turn: 90 }
     const cases = [
-        [DESIGNATOR, 'UPWARDS', 200, '|OwnerIndex=1|Orientation=1', -90],
-        [PARAMETER, 'DOWNWARDS', 240, '|OwnerIndex=1|Orientation=3', 90],
-        [NET_LABEL, 'ALONG', 280, '|Orientation=3', 90]
+        [DESIGNATOR, 'UPWARDS', 200, '|OwnerIndex=1', upwards, 198.06],
+        [PARAMETER, 'DOWNWARDS', 240, '|OwnerIndex=1', downwards, 241.94],
+        [NET_LABEL, 'ALONG', 280, '', downwards, 281.94]
     ]
 
     for (const mirrored of ['', '|IsMirrored=T']) {
@@ -300,21 +303,27 @@ test('convergence renderer turns texts about their stored point', () => {
             schematic: Records.schematic(
                 Records.document([
                     ...part(1, 60, 200),
-                    ...cases.map(([recordType, text, x, fields]) =>
-                        textRecord(recordType, text, x, 150, fields + mirrored)
+                    ...cases.map(([recordType, text, x, owner, { fields }]) =>
+                        textRecord(
+                            recordType,
+                            text,
+                            x,
+                            150,
+                            owner + fields + mirrored
+                        )
                     )
                 ])
             )
         })
 
-        for (const [, text, x, , rotation] of cases) {
+        for (const [, text, , , { turn }, x] of cases) {
             const [drawn] = drawnTexts(markup).filter((row) =>
                 row.includes('>' + text + '<')
             )
 
             assert.ok(drawn.includes(`x="${x}" y="150"`), drawn)
             assert.ok(drawn.includes('text-anchor="start"'), drawn)
-            assert.ok(drawn.includes(`rotate(${rotation} ${x} 150)`), drawn)
+            assert.ok(drawn.includes(`rotate(${turn} ${x} 150)`), drawn)
         }
     }
 })
@@ -437,10 +446,10 @@ test('convergence renderer places the texts of historical models as stored', () 
             SchematicSvgRenderer.render({ schematic: Records.schematic(data) })
         )
     )
-    assert.match(drawn.join('\n'), /x="80" y="59"[^>]*>BOX1</u)
+    assert.match(drawn.join('\n'), /x="80" y="57.06"[^>]*>BOX1</u)
     assert.match(
         drawn.join('\n'),
-        /x="180" y="170"[^>]*text-anchor="start"[^>]*>BEFORE_BOX</u
+        /x="180" y="168.06"[^>]*text-anchor="start"[^>]*>BEFORE_BOX</u
     )
     assert.deepEqual(historical.schematic.texts, before)
 })

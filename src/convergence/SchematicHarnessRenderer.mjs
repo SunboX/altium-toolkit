@@ -4,6 +4,7 @@
 import { SchematicHarnessRenderer as LegacySchematicHarnessRenderer } from '../ui/SchematicHarnessRenderer.mjs'
 import { SchematicSvgUtils } from '../ui/SchematicSvgUtils.mjs'
 import { SchematicTypography } from '../ui/SchematicTypography.mjs'
+import { SchematicFontMetrics } from './SchematicFontMetrics.mjs'
 
 const { createSvgText, projectSchematicY } = SchematicSvgUtils
 
@@ -192,7 +193,8 @@ export class SchematicHarnessRenderer {
     }
 
     /**
-     * Builds the type label of one connector.
+     * Builds the type label of one connector. Its text cell stands on the
+     * stored point, so the baseline runs the descent of the font above it.
      * @param {{ text?: string, x: number, y: number } | null | undefined} typeLabel Harness type label.
      * @param {number} sheetHeight Height that projects schematic Y coordinates.
      * @param {{ sheet?: object, fonts?: Map<object, object> }} options Font sources.
@@ -201,14 +203,21 @@ export class SchematicHarnessRenderer {
     static #typeLabelMarkup(typeLabel, sheetHeight, options) {
         if (!typeLabel) return ''
 
+        const textOptions = SchematicHarnessRenderer.#textOptions(
+            typeLabel,
+            options
+        )
+        const { descent } = SchematicFontMetrics.cell(textOptions.fontFamily)
+
         return createSvgText(
             'schematic-harness-type',
             typeLabel.x,
-            projectSchematicY(sheetHeight, typeLabel.y),
+            projectSchematicY(sheetHeight, typeLabel.y) -
+                Number(textOptions.fontSize || 0) * descent,
             typeLabel.text || '',
             TEXT_COLOR,
             'start',
-            SchematicHarnessRenderer.#textOptions(typeLabel, options)
+            textOptions
         )
     }
 

@@ -385,8 +385,8 @@ test('schematic renderer draws harness texts in the font of their record', () =>
  * Verifies the harness renderer leaves every shape to the preserved
  * renderer: the signal harnesses, the connectors, and the dots of their
  * entries. Every text keeps its content, its color, and the first font of
- * the sheet and is drawn one unit smaller; the type labels also keep their
- * place.
+ * the sheet and is drawn one unit smaller; the type labels stand on their
+ * stored point, so their baseline runs the descent of the font above it.
  */
 test('harness renderer takes every shape from the preserved renderer', () => {
     const signalHarnesses = [
@@ -411,15 +411,19 @@ test('harness renderer takes every shape from the preserved renderer', () => {
             distanceFromTop: 50
         }))
     ]
+    // Each sheet with the height of the type labels in its font.
     const sheets = [
-        {
-            fonts: {
-                1: { size: 12, family: 'Arial', bold: true, italic: true }
-            }
-        },
+        [
+            {
+                fonts: {
+                    1: { size: 12, family: 'Arial', bold: true, italic: true }
+                }
+            },
+            '77.67'
+        ],
         // A sheet without a font table has the default font.
-        {},
-        undefined
+        [{}, '78.06'],
+        [undefined, '78.06']
     ]
 
     for (const harnesses of [
@@ -442,7 +446,7 @@ test('harness renderer takes every shape from the preserved renderer', () => {
     ]) {
         const snapshot = structuredClone(harnesses)
 
-        for (const sheet of sheets) {
+        for (const [sheet, typeLabelY] of sheets) {
             const markup = SchematicHarnessRenderer.buildMarkup(
                 harnesses,
                 200,
@@ -485,7 +489,7 @@ test('harness renderer takes every shape from the preserved renderer', () => {
                 ),
                 (harnesses?.connectors || [])
                     .filter((connector) => connector.typeLabel)
-                    .map(() => ['60', '80', 'start'])
+                    .map(() => ['60', typeLabelY, 'start'])
             )
         }
 
@@ -569,7 +573,11 @@ test('harness renderer draws every text with its own entry or connector', () => 
             }
             assert.equal(labelText, escaped[index])
             if (labelText) {
-                assert.equal(Number(attributes(label).y), 200 - 10 * index)
+                // The default font reaches 1.944 units below its baseline.
+                assert.equal(
+                    attributes(label).y,
+                    (200 - 10 * index - 1.944).toFixed(2)
+                )
             }
         }
     }

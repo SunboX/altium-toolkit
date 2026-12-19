@@ -492,9 +492,10 @@ test('convergence schematic renderer emits complete harness geometry in the exis
     assert.match(markup, /stroke="var\(--schematic-accent-ink-color\)"/u)
     assert.match(markup, /fill="var\(--schematic-pin-marker-fill\)"/u)
     assert.doesNotMatch(markup, /#9fc5e8/iu)
-    assert.match(markup, /class="schematic-label" x="99"[^>]*>R42</u)
-    assert.match(markup, /class="schematic-label" x="109"[^>]*>62R</u)
-    assert.match(markup, /class="schematic-label" x="119"[^>]*>0\.5W</u)
+    // Texts that read upwards stand to the left of their stored point.
+    assert.match(markup, /class="schematic-label" x="97.06"[^>]*>R42</u)
+    assert.match(markup, /class="schematic-label" x="107.06"[^>]*>62R</u)
+    assert.match(markup, /class="schematic-label" x="117.06"[^>]*>0\.5W</u)
     assert.doesNotMatch(markup, /style="[^";]*color:/u)
 })
 

@@ -52,15 +52,32 @@ test('native convergence renderer suppresses hidden fallback designators without
     assert.equal(hiddenComponent.designator, 'HID1')
 })
 
-test('native convergence renderer is byte-for-byte legacy-compatible when visibility needs no adaptation', () => {
+test('native convergence renderer is byte-for-byte legacy-compatible but for the height of texts', () => {
     const documentModel = createFixture()
-    documentModel.schematic.components[0].schematicDesignatorVisible = true
+    const { schematic } = documentModel
+    schematic.components[0].schematicDesignatorVisible = true
+    const snapshot = structuredClone(documentModel)
+    const withTexts = (texts) => ({
+        ...documentModel,
+        schematic: { ...schematic, texts }
+    })
+    // The native editor stands a text on its stored point, so the baseline
+    // of a Times New Roman drawn 9 units high runs 1.944 units above it.
+    const raised = schematic.texts.map((text) => ({
+        ...text,
+        y: text.y + 1.944
+    }))
 
     assert.equal(SchematicSvgRenderer.render.length, 1)
     assert.equal(
         SchematicSvgRenderer.render(documentModel),
-        LegacySchematicSvgRenderer.render(documentModel)
+        LegacySchematicSvgRenderer.render(withTexts(raised))
     )
+    assert.equal(
+        SchematicSvgRenderer.render(withTexts([])),
+        LegacySchematicSvgRenderer.render(withTexts([]))
+    )
+    assert.deepEqual(documentModel, snapshot)
 })
 
 test('native convergence renderer never caches mutable rows behind shallow-frozen containers', () => {

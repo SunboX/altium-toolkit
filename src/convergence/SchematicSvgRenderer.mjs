@@ -8,6 +8,7 @@ import { AltiumSchematicNativeFooterOwnerAligner } from './AltiumSchematicNative
 import { AltiumSchematicFidelityNormalizer } from './AltiumSchematicFidelityNormalizer.mjs'
 import { AltiumSchematicHarnessFonts } from './AltiumSchematicHarnessFonts.mjs'
 import { AltiumSchematicSheetEntryFonts } from './AltiumSchematicSheetEntryFonts.mjs'
+import { AltiumSchematicTextBaselineNormalizer } from './AltiumSchematicTextBaselineNormalizer.mjs'
 import { AltiumSchematicTextPlacementNormalizer } from './AltiumSchematicTextPlacementNormalizer.mjs'
 import { SchematicSheetEntryRenderer } from './SchematicSheetEntryRenderer.mjs'
 import { SchematicHarnessRenderer } from './SchematicHarnessRenderer.mjs'
@@ -56,7 +57,9 @@ export class SchematicSvgRenderer {
             : options
         const markup = SchematicSheetBorderRenderer.apply(
             LegacySchematicSvgRenderer.render(
-                SchematicSvgRenderer.#withoutSheetEntries(renderDocument),
+                AltiumSchematicTextBaselineNormalizer.normalize(
+                    SchematicSvgRenderer.#withoutSheetEntries(renderDocument)
+                ),
                 legacyOptions
             ),
             renderDocument?.schematic

@@ -195,10 +195,10 @@ function drawnParts(markup) {
  * margin lower.
  */
 test('schematic renderer projects harnesses like the rest of a bordered sheet', () => {
-    for (const [sheet, shift] of [
-        [SHEET, 0],
-        [BORDERED_SHEET, 0],
-        [UNKNOWN_SHEET, 20]
+    for (const [sheet, shift, typeLabelY] of [
+        [SHEET, 0, 73.06],
+        [BORDERED_SHEET, 0, 73.06],
+        [UNKNOWN_SHEET, 20, 93.06]
     ]) {
         const drawn = drawnParts(draw(sheet))
 
@@ -215,7 +215,8 @@ test('schematic renderer projects harnesses like the rest of a bordered sheet', 
         ])
         assert.deepEqual(drawn.entryPoint, drawn.rail[1])
         assert.equal(drawn.connectorTop, 80 + shift)
-        assert.equal(drawn.typeLabelY, 75 + shift)
+        // The type label stands on the point 5 units above the connector.
+        assert.equal(drawn.typeLabelY, typeLabelY)
     }
 })
 

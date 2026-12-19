@@ -97,6 +97,9 @@ The tests cover:
   their record stores, by justification, orientation, and mirror flag, among
   records that look alike, for texts that differ from their record, and in
   models of the historical parser
+- Texts and harness type labels standing on, hanging from, or centred on their
+  stored point by the measures of their font, level and turned, while the rows
+  of the model and texts with a place of their own stay as they are
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request
 - Large native-extension ownership, worker round trips, and bounded rejection
