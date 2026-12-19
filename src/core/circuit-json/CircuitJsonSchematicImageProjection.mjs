@@ -15,7 +15,7 @@ export class CircuitJsonSchematicImageProjection {
      * @param {Record<string, unknown>} image Native image placement.
      * @param {number} index Native image index.
      * @param {string} idScope Deterministic document id scope.
-     * @param {Map<string, string>} ownerIds Owner-to-component lookup.
+     * @param {{ of: (row: object) => string | undefined }} ownerIds Component id by owned row.
      * @returns {Record<string, unknown> | null}
      */
     static element(image, index, idScope, ownerIds) {
@@ -55,7 +55,7 @@ export class CircuitJsonSchematicImageProjection {
         if (opacity !== null && opacity >= 0 && opacity <= 1) {
             row.opacity = opacity
         }
-        const ownerId = ownerIds.get(String(image?.ownerIndex || ''))
+        const ownerId = ownerIds.of(image)
         if (ownerId) row.schematic_component_id = ownerId
         return row
     }

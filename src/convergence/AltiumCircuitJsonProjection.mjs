@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { CircuitJsonDistinctIds } from '../core/circuit-json/CircuitJsonDistinctIds.mjs'
 import { CircuitJsonModelAdapterPrimitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
 import { AltiumSchematicPinConnectivity } from '../core/circuit-json/AltiumSchematicPinConnectivity.mjs'
 import { CircuitJsonSchematicGraphicBuilder } from '../core/circuit-json/CircuitJsonSchematicGraphicBuilder.mjs'
 import { AltiumPcbRoutingProjection } from './AltiumPcbRoutingProjection.mjs'
 import { AltiumSchematicCoordinateProjection } from './AltiumSchematicCoordinateProjection.mjs'
-import { AltiumSchematicPinOwners } from './AltiumSchematicPinOwners.mjs'
+import { AltiumSchematicNetIdentity } from './AltiumSchematicNetIdentity.mjs'
+import { AltiumSchematicPartIdentity } from './AltiumSchematicPartIdentity.mjs'
 import { AltiumSchematicSheetSymbolLabelProjection } from './AltiumSchematicSheetSymbolLabelProjection.mjs'
 
 const Primitives = CircuitJsonModelAdapterPrimitives
@@ -49,25 +51,12 @@ export class AltiumCircuitJsonProjection {
 
         const sourceFormat = Primitives.sourceFormat(native)
         const idScope = Primitives.idScope(native, sourceFormat)
-        const componentIds = AltiumCircuitJsonProjection.#componentIds(
+        const partIdentity = new AltiumSchematicPartIdentity(
+            elementsWithProjectedPadShapes,
             schematic,
             idScope
         )
-        const hiddenComponentIds = new Set(
-            Primitives.array(schematic.components)
-                .filter(
-                    (component) =>
-                        component?.schematicDesignatorVisible === false
-                )
-                .map((component) => componentIds.get(component))
-                .filter(Boolean)
-        )
-        const nativeComponentsById = new Map(
-            Primitives.array(schematic.components).map((component) => [
-                componentIds.get(component),
-                component
-            ])
-        )
+        const netIdentity = new AltiumSchematicNetIdentity(schematic, idScope)
         const legacySchematicSourceTraceIds = new Set(
             elementsWithProjectedPadShapes
                 .filter((element) => element?.type === 'schematic_trace')
@@ -80,56 +69,44 @@ export class AltiumCircuitJsonProjection {
                 .map((element) => String(element.source_trace_id || ''))
                 .filter(Boolean)
         )
-        const model = elementsWithProjectedPadShapes
-            .filter((element) =>
+        const adaptedRows = AltiumCircuitJsonProjection.#placedParts(
+            elementsWithProjectedPadShapes.filter((element) =>
                 AltiumCircuitJsonProjection.#preservesAdaptedElement(
                     element,
                     legacySchematicSourceTraceIds,
                     protectedPcbSourceTraceIds
                 )
-            )
-            .map((element) => {
-                if (element?.type !== 'schematic_component') return element
-                const component = nativeComponentsById.get(
-                    element.schematic_component_id
-                )
-                return {
-                    ...element,
-                    rotation: -(
-                        Primitives.number(
-                            component?.rotation,
-                            element.rotation
-                        ) || 0
-                    ),
-                    ...(hiddenComponentIds.has(element.schematic_component_id)
-                        ? { show_label: false }
-                        : {})
-                }
-            })
-        const netIds = AltiumCircuitJsonProjection.#netIds(model)
+            ),
+            schematic
+        )
+        const model = netIdentity.project(partIdentity.project(adaptedRows))
 
         model.push(
             AltiumCircuitJsonProjection.#rootSheet(schematic, native, idScope)
         )
 
-        CircuitJsonSchematicGraphicBuilder.append(
+        const sheetSymbolIds = CircuitJsonSchematicGraphicBuilder.append(
             model,
             schematic,
             idScope,
-            componentIds,
-            netIds
+            partIdentity.ownerIds,
+            netIdentity
         )
+        const labelled = AltiumSchematicSheetSymbolLabelProjection.project(
+            model,
+            schematic,
+            sheetSymbolIds
+        )
+        const connected = AltiumSchematicPinConnectivity.project(
+            labelled,
+            schematic,
+            idScope,
+            partIdentity,
+            netIdentity
+        )
+
         return AltiumSchematicCoordinateProjection.project(
-            AltiumSchematicPinConnectivity.project(
-                AltiumSchematicSheetSymbolLabelProjection.project(
-                    model,
-                    schematic,
-                    idScope
-                ),
-                schematic,
-                idScope,
-                AltiumSchematicPinOwners.componentsByOwnerIndex(schematic)
-            ),
+            CircuitJsonDistinctIds.project(connected),
             schematic?.sheet?.height
         )
     }
@@ -285,42 +262,32 @@ export class AltiumCircuitJsonProjection {
     }
 
     /**
-     * Reconstructs historical deterministic component ids without mutation.
+     * Adds the placement of every part to its drawn component. The adapter
+     * lists the drawn components in part order.
+     * @param {object[]} adapted Historical adapter rows.
      * @param {Record<string, any>} schematic Native schematic.
-     * @param {string} idScope Document id scope.
-     * @returns {Map<object, string>} Native component id lookup.
+     * @returns {object[]} Rows with the rotation and label state of every part.
      */
-    static #componentIds(schematic, idScope) {
-        const ids = new Map()
-        for (const [index, component] of Primitives.array(
-            schematic?.components
-        ).entries()) {
-            ids.set(
-                component,
-                Primitives.id(idScope, [
-                    'schematic_component',
-                    component?.designator || component?.name || index
-                ])
-            )
-        }
-        return ids
-    }
+    static #placedParts(adapted, schematic) {
+        const parts = Primitives.array(schematic.components)
+        let index = 0
 
-    /**
-     * Indexes canonical source nets by their native names.
-     * @param {object[]} model Canonical rows.
-     * @returns {Map<string, string>} Source-net id lookup.
-     */
-    static #netIds(model) {
-        return new Map(
-            model
-                .filter((element) => element?.type === 'source_net')
-                .map((element) => [
-                    String(element.name || ''),
-                    String(element.source_net_id || '')
-                ])
-                .filter(([name, id]) => name && id)
-        )
+        return adapted.map((element) => {
+            if (element?.type !== 'schematic_component') return element
+
+            const part = parts[index]
+            index += 1
+
+            return {
+                ...element,
+                rotation: -(
+                    Primitives.number(part?.rotation, element.rotation) || 0
+                ),
+                ...(part?.schematicDesignatorVisible === false
+                    ? { show_label: false }
+                    : {})
+            }
+        })
     }
 }
 

@@ -401,6 +401,51 @@ artwork even if they contain net-like metadata. Replacing the historical
 schematic trace projection does not remove `source_trace` rows referenced by
 PCB traces in mixed models.
 
+## Canonical Ids
+
+Every id in the canonical model of a `.SchDoc` names one element of its type,
+and every reference between the elements names exactly one element. An id
+starts with the scope of its document, which the examples here leave out, and
+follows from the records of the source:
+
+- A drawn primitive or text of the sheet is named by its drawing order, such
+  as `schematic_line_12`. `IndexInSheet` counts within the owner of a record
+  and starts again in every part, so an owned record is named together with
+  its native owner index, such as `schematic_line_owner_40_12`. A row that
+  carries a unique id of its own, like a sheet symbol, is named by that id
+  instead.
+- An owned record that stores `-1` takes no part in the drawing order. It goes
+  by its parameter name, such as `schematic_text_owner_40_designator`, and
+  without one by its record type, such as `schematic_text_owner_3_record_32`
+  for the name of a sheet symbol.
+- Every placed part is a `schematic_component` of its own, named after its
+  designator. Parts that share a designator are told apart by the unique id
+  of their record, such as `schematic_component_u1_abcdefgh`, and the first
+  one keeps the plain id. Each carries its own rotation, and its own
+  `show_label: false` where its designator is hidden.
+- The parts of one multi-part component share their `source_component`. They
+  carry the same annotated designator, come from the same library component
+  with the same number of parts, and each shows another part of it. A part
+  that the component shows already belongs to the next component with that
+  designator. Parts whose designator still holds a `?` stay on their own.
+  `source_component` takes its value and metadata from the first part.
+- The `source_component_id` of a pin names the component of the part that owns
+  the pin, whether or not the pin is on a net and also where several parts
+  share the designator. A pin whose part is not known stays on the sheet and
+  names no component.
+- Conductors with the same net name are one `source_net`. Names that differ
+  only in characters an id does not keep, such as `+5V` and `-5V`, are
+  separate nets.
+- `source_trace.connected_source_net_ids` names the net that runs through the
+  wire segment. A wire outside every net, such as one drawn inside a part,
+  names none.
+- Where elements of one type still ask for the same id, the first one keeps it
+  and the later ones take an ordinal, such as `source_net_5v_2`.
+
+Importing the same source again yields the same ids. They are no lasting
+identity across edits of the source, because native owner indexes and drawing
+orders move when records are added or removed.
+
 ## Previews And Opaque Records
 
 When a schematic OLE container exposes preview metadata, `schematic.thumbnails`

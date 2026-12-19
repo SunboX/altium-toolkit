@@ -8,13 +8,13 @@ export class AltiumSchematicPinConnectivity {
     /**
      * Indexes the annotated copies of pins in native net groups.
      * @param {object[]} nets Native schematic nets.
-     * @param {string} idScope CircuitJSON document identifier scope.
+     * @param {{ idAt: (index: number) => string }} netIdentity Source net id by net position.
      */
-    constructor(nets, idScope) {
+    constructor(nets, netIdentity) {
         for (const [index, net] of nets.entries()) {
-            const netId = Primitives.sourceNetId(idScope, net.name || index)
+            const netId = netIdentity.idAt(index)
             for (const pin of Primitives.array(net.pins)) {
-                const ownerIndex = String(pin.ownerIndex ?? '').trim()
+                const ownerIndex = String(pin.ownerIndex ?? '')
                 if (ownerIndex && pin.componentDesignator) {
                     this.#ownersByIndex.set(ownerIndex, pin.componentDesignator)
                 }
@@ -29,39 +29,21 @@ export class AltiumSchematicPinConnectivity {
 
     /**
      * Projects the ordered source-port and schematic-port pairs emitted by the adapter.
-     * The adapter names the owner of a pin after the pin number, so that owner
-     * is always replaced: by the component that owns the pin, or by none.
+     * The adapter takes the pin number for the designator of the owner, so its
+     * owner is always replaced: by the component that owns the pin, or by none.
      * @param {object[]} model Canonical document elements.
      * @param {object} schematic Native schematic facts.
      * @param {string} idScope Document identifier scope.
-     * @param {Map<string, object>} [componentsByOwnerIndex] Native components by the owner index of their pins.
+     * @param {{ sourceIds: Set<string>, sourceIdOfPin: (ownerIndex: unknown, designator: unknown) => string | undefined }} partIdentity Source component id lookup.
+     * @param {{ idAt: (index: number) => string }} netIdentity Source net id by net position.
      * @returns {object[]} Model with explicit pin ownership and membership.
      */
-    static project(
-        model,
-        schematic,
-        idScope,
-        componentsByOwnerIndex = new Map()
-    ) {
+    static project(model, schematic, idScope, partIdentity, netIdentity) {
         const connectivity = new AltiumSchematicPinConnectivity(
             Primitives.array(schematic.nets),
-            idScope
+            netIdentity
         )
         const pins = Primitives.array(schematic.pins)
-        const idsByComponent = new Map(
-            Primitives.array(schematic.components).map((component, index) => [
-                component,
-                Primitives.id(idScope, [
-                    'source_component',
-                    component.designator || component.name || index
-                ])
-            ])
-        )
-        const idsByDesignator = new Map(
-            [...idsByComponent]
-                .filter(([component]) => component.designator)
-                .map(([component, id]) => [component.designator, id])
-        )
         const replacedOwnerIds = new Set()
         const result = [...model]
         let pinIndex = 0
@@ -75,13 +57,12 @@ export class AltiumSchematicPinConnectivity {
             )
                 continue
             const pin = pins[pinIndex]
-            const ownerIndex = String(pin.ownerIndex ?? '').trim()
-            const ownerId =
-                idsByDesignator.get(
-                    pin.componentDesignator || pin.ownerDesignator
-                ) ??
-                idsByComponent.get(componentsByOwnerIndex.get(ownerIndex)) ??
-                idsByDesignator.get(connectivity.#ownersByIndex.get(ownerIndex))
+            const owner =
+                pin.componentDesignator ||
+                pin.ownerDesignator ||
+                pin.owner ||
+                connectivity.#ownersByIndex.get(String(pin.ownerIndex ?? ''))
+            const ownerId = partIdentity.sourceIdOfPin(pin.ownerIndex, owner)
             const portId = Primitives.id(idScope, [
                 'source_port',
                 ownerId ?? 'unassigned',
@@ -113,7 +94,7 @@ export class AltiumSchematicPinConnectivity {
             pinIndex += 1
         }
 
-        const usedOwnerIds = new Set(idsByComponent.values())
+        const usedOwnerIds = new Set(partIdentity.sourceIds)
         for (const element of result) {
             if (
                 element.type !== 'source_component' &&
@@ -122,18 +103,12 @@ export class AltiumSchematicPinConnectivity {
                 usedOwnerIds.add(element.source_component_id)
             }
         }
-        const netNames = new Set()
-        return result.filter((element) => {
-            if (element.type === 'source_net') {
-                if (netNames.has(element.name)) return false
-                netNames.add(element.name)
-            }
-            return (
+        return result.filter(
+            (element) =>
                 element.type !== 'source_component' ||
                 !replacedOwnerIds.has(element.source_component_id) ||
                 usedOwnerIds.has(element.source_component_id)
-            )
-        })
+        )
     }
 
     /**

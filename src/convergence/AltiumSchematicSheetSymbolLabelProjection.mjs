@@ -33,13 +33,13 @@ export class AltiumSchematicSheetSymbolLabelProjection {
      * label.
      * @param {object[]} model Canonical rows.
      * @param {Record<string, any> | undefined} schematic Native schematic.
-     * @param {string} idScope Document id scope.
+     * @param {Map<object, string>} sheetSymbolIds Canonical id of every native sheet symbol.
      * @returns {object[]} Original rows, or rows with marked sheet symbols.
      */
-    static project(model, schematic, idScope) {
+    static project(model, schematic, sheetSymbolIds) {
         const presented = AltiumSchematicSheetSymbolLabelProjection.#presented(
             schematic,
-            idScope
+            sheetSymbolIds
         )
 
         if (!presented.size) return model
@@ -54,14 +54,12 @@ export class AltiumSchematicSheetSymbolLabelProjection {
 
     /**
      * Collects the canonical ids of the sheet symbols that present their
-     * label. Sheet symbols that share one canonical id cannot be told apart
-     * in the canonical model, so their id only counts when all of them
-     * present their label.
+     * label.
      * @param {Record<string, any> | undefined} schematic Native schematic.
-     * @param {string} idScope Document id scope.
+     * @param {Map<object, string>} sheetSymbolIds Canonical id of every native sheet symbol.
      * @returns {Set<string>} Canonical sheet symbol ids.
      */
-    static #presented(schematic, idScope) {
+    static #presented(schematic, sheetSymbolIds) {
         const sheetSymbols = Primitives.array(schematic?.sheetSymbols)
         const ownership = sheetSymbols.length
             ? AltiumSchematicNativeOwnership.of(schematic)
@@ -80,29 +78,18 @@ export class AltiumSchematicSheetSymbolLabelProjection {
             schematic,
             ownership
         )
-        const votes = new Map()
 
         for (const [index, sheetSymbol] of sheetSymbols.entries()) {
-            const id = AltiumSchematicSheetSymbolLabelProjection.#id(
-                sheetSymbol,
-                index,
-                idScope
-            )
-
-            votes.set(
-                id,
-                votes.get(id) !== false &&
-                    AltiumSchematicSheetSymbolLabelProjection.#presentsLabel(
-                        sheetSymbol,
-                        ownership,
-                        positions[index],
-                        drawn
-                    )
-            )
-        }
-
-        for (const [id, presents] of votes) {
-            if (presents) presented.add(id)
+            if (
+                AltiumSchematicSheetSymbolLabelProjection.#presentsLabel(
+                    sheetSymbol,
+                    ownership,
+                    positions[index],
+                    drawn
+                )
+            ) {
+                presented.add(sheetSymbolIds.get(sheetSymbol))
+            }
         }
 
         return presented
@@ -205,26 +192,6 @@ export class AltiumSchematicSheetSymbolLabelProjection {
         }
 
         return owners
-    }
-
-    /**
-     * Rebuilds the canonical id that the graphic projection gives one sheet
-     * symbol.
-     * @param {Record<string, any>} sheetSymbol Sheet symbol of the model.
-     * @param {number} index Position of the symbol among the sheet symbols.
-     * @param {string} idScope Document id scope.
-     * @returns {string} Canonical sheet symbol id.
-     */
-    static #id(sheetSymbol, index, idScope) {
-        return Primitives.id(idScope, [
-            SHEET_SYMBOL_ROW,
-            sheetSymbol?.recordId ||
-                sheetSymbol?.uniqueId ||
-                sheetSymbol?.uuid ||
-                sheetSymbol?.id ||
-                sheetSymbol?.renderOrder ||
-                index
-        ])
     }
 }
 

@@ -140,6 +140,13 @@ At the Altium convergence boundary, native record-27 segments receive
 net-like fields on artwork do not reclassify it. Existing PCB source-trace
 relations remain unchanged when schematic graphics are rebuilt.
 
+Every canonical `.SchDoc` id names one element of its type, and every reference
+names exactly one element. The parts of a multi-part component are separate
+`schematic_component` rows with one `source_component`, and a `source_trace`
+names the `source_net` its wire belongs to.
+[`schematic-model-format.md`](schematic-model-format.md) describes how the ids
+are formed.
+
 Public failures are `ToolkitError` instances with stable `code`, `category`,
 `format`, `source`, `details`, and `cause` fields. Worker and direct execution
 return the same serialized result. `worker: 'auto'` falls back only when worker

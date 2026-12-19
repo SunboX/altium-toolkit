@@ -2,8 +2,10 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { CircuitJsonDistinctIds } from './CircuitJsonDistinctIds.mjs'
 import { CircuitJsonModelAdapterPrimitives } from './CircuitJsonModelAdapterPrimitives.mjs'
 import { CircuitJsonSchematicImageProjection } from './CircuitJsonSchematicImageProjection.mjs'
+import { CircuitJsonSchematicRowIdentity } from './CircuitJsonSchematicRowIdentity.mjs'
 import { CircuitJsonSchematicStrokeStyle } from './CircuitJsonSchematicStrokeStyle.mjs'
 
 const Primitives = CircuitJsonModelAdapterPrimitives
@@ -22,12 +24,14 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
     /**
      * Appends text boxes, tables, hierarchical sheets, and ordinary text.
      * @param {object[]} groups Destination render groups.
+     * @param {object[]} circuitJson CircuitJSON model the groups are added to.
      * @param {Record<string, unknown>} schematic Native schematic read model.
      * @param {string} idScope Deterministic document id scope.
-     * @param {Map<string, string>} ownerIds Owner-to-component lookup.
-     * @returns {void}
+     * @param {{ of: (row: object) => string | undefined }} ownerIds Component id by owned row.
+     * @param {{ idOfName: (name: unknown) => string | undefined }} nets Source net id lookup.
+     * @returns {Map<object, string>} Canonical id of every native sheet symbol.
      */
-    static append(groups, schematic, idScope, ownerIds) {
+    static append(groups, circuitJson, schematic, idScope, ownerIds, nets) {
         CircuitJsonSchematicDocumentGraphicBuilder.#appendTextFrames(
             groups,
             schematic,
@@ -40,12 +44,14 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
             idScope,
             ownerIds
         )
-        CircuitJsonSchematicDocumentGraphicBuilder.#appendSheets(
-            groups,
-            schematic,
-            idScope,
-            ownerIds
-        )
+        const sheetSymbolIds =
+            CircuitJsonSchematicDocumentGraphicBuilder.#appendSheets(
+                groups,
+                circuitJson,
+                schematic,
+                idScope,
+                ownerIds
+            )
         CircuitJsonSchematicDocumentGraphicBuilder.#appendImages(
             groups,
             schematic,
@@ -56,8 +62,11 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
             groups,
             schematic,
             idScope,
-            ownerIds
+            ownerIds,
+            nets
         )
+
+        return sheetSymbolIds
     }
 
     /**
@@ -65,7 +74,7 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
      * @param {object[]} groups Render groups.
      * @param {Record<string, unknown>} schematic Native schematic.
      * @param {string} idScope Document id scope.
-     * @param {Map<string, string>} ownerIds Owner-to-component lookup.
+     * @param {{ of: (row: object) => string | undefined }} ownerIds Component id by owned row.
      * @returns {void}
      */
     static #appendTextFrames(groups, schematic, idScope, ownerIds) {
@@ -94,11 +103,10 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
                 Primitives.number(frame?.textMargin, 0) || 0,
                 0
             )
-            const identity =
-                CircuitJsonSchematicDocumentGraphicBuilder.#identity(
-                    frame,
-                    index
-                )
+            const identity = CircuitJsonSchematicRowIdentity.withinSheet(
+                frame,
+                index
+            )
             const owner =
                 CircuitJsonSchematicDocumentGraphicBuilder.#ownerField(
                     frame,
@@ -115,7 +123,7 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
                         schematic_rect_id: Primitives.id(idScope, [
                             'schematic_rect',
                             'text_box',
-                            identity
+                            ...identity
                         ]),
                         center: Primitives.point(
                             left + width / 2,
@@ -144,7 +152,7 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
                         schematic_text_id: Primitives.id(idScope, [
                             'schematic_text',
                             'text_box',
-                            identity
+                            ...identity
                         ]),
                         text: Primitives.string(frame?.text, ''),
                         position: Primitives.point(left + margin, top - margin),
@@ -167,20 +175,21 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
      * @param {object[]} groups Render groups.
      * @param {Record<string, unknown>} schematic Native schematic.
      * @param {string} idScope Document id scope.
-     * @param {Map<string, string>} ownerIds Owner-to-component lookup.
+     * @param {{ of: (row: object) => string | undefined }} ownerIds Component id by owned row.
      * @returns {void}
      */
     static #appendTables(groups, schematic, idScope, ownerIds) {
-        for (const [index, table] of Primitives.array(
-            schematic.tables
-        ).entries()) {
-            const tableId = Primitives.id(idScope, [
-                'schematic_table',
-                CircuitJsonSchematicDocumentGraphicBuilder.#identity(
-                    table,
-                    index
-                )
+        const tables = Primitives.array(schematic.tables)
+        const tableIds = CircuitJsonDistinctIds.assign(
+            tables.map((table, index) => [
+                Primitives.id(idScope, [
+                    'schematic_table',
+                    ...CircuitJsonSchematicRowIdentity.withinSheet(table, index)
+                ])
             ])
+        )
+        for (const [index, table] of tables.entries()) {
+            const tableId = tableIds[index]
             const rows = [
                 {
                     type: 'schematic_table',
@@ -234,34 +243,26 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
     /**
      * Appends hierarchical sheet boxes and entry ports.
      * @param {object[]} groups Render groups.
+     * @param {object[]} circuitJson CircuitJSON model the groups are added to.
      * @param {Record<string, unknown>} schematic Native schematic.
      * @param {string} idScope Document id scope.
-     * @param {Map<string, string>} ownerIds Owner-to-component lookup.
-     * @returns {void}
+     * @param {{ of: (row: object) => string | undefined }} ownerIds Component id by owned row.
+     * @returns {Map<object, string>} Canonical id of every native sheet symbol.
      */
-    static #appendSheets(groups, schematic, idScope, ownerIds) {
+    static #appendSheets(groups, circuitJson, schematic, idScope, ownerIds) {
         const sheets = Primitives.array(schematic.sheetSymbols)
-        const sheetRows = new Map()
+        const sheetRows =
+            CircuitJsonSchematicDocumentGraphicBuilder.#sheetRowIds(
+                sheets,
+                circuitJson,
+                idScope
+            )
         for (const [index, sheet] of sheets.entries()) {
-            const identity =
-                CircuitJsonSchematicDocumentGraphicBuilder.#identity(
-                    sheet,
-                    index
-                )
-            const sheetSymbolId = Primitives.id(idScope, [
-                'schematic_sheet_symbol',
-                identity
-            ])
-            const sourceComponentId = Primitives.id(idScope, [
-                'source_component',
-                'sheet',
-                identity
-            ])
+            const { sheetSymbolId, sourceComponentId } = sheetRows.get(sheet)
             const height = Math.abs(Primitives.number(sheet?.height, 0) || 0)
             const y = Primitives.number(sheet?.y, 0) || 0
             const width = Math.abs(Primitives.number(sheet?.width, 0) || 0)
             const x = Primitives.number(sheet?.x, 0) || 0
-            sheetRows.set(sheet, { sheetSymbolId, sourceComponentId })
             CircuitJsonSchematicDocumentGraphicBuilder.#group(
                 groups,
                 sheet,
@@ -314,27 +315,36 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
             )
         }
 
-        for (const [index, entry] of Primitives.array(
-            schematic.sheetEntries
-        ).entries()) {
-            const sheet =
-                CircuitJsonSchematicDocumentGraphicBuilder.#sheetForEntry(
-                    entry,
-                    sheets
+        const entries = Primitives.array(schematic.sheetEntries)
+            .map((entry, index) => ({
+                entry,
+                index,
+                parent: sheetRows.get(
+                    CircuitJsonSchematicDocumentGraphicBuilder.#sheetForEntry(
+                        entry,
+                        sheets
+                    )
                 )
-            const parent = sheetRows.get(sheet)
-            if (!parent) continue
-            const identity =
-                CircuitJsonSchematicDocumentGraphicBuilder.#identity(
-                    entry,
-                    index
+            }))
+            .filter(({ parent }) => parent)
+        const [sourcePortIds, portIds] = ['source_port', 'schematic_port'].map(
+            (type) =>
+                CircuitJsonDistinctIds.assign(
+                    entries.map(({ entry, index, parent }) => [
+                        Primitives.id(idScope, [
+                            type,
+                            'sheet',
+                            parent.sheetSymbolId,
+                            ...CircuitJsonSchematicRowIdentity.withinOwner(
+                                entry,
+                                index
+                            )
+                        ])
+                    ])
                 )
-            const sourcePortId = Primitives.id(idScope, [
-                'source_port',
-                'sheet',
-                parent.sheetSymbolId,
-                identity
-            ])
+        )
+        for (const [position, { entry, index, parent }] of entries.entries()) {
+            const sourcePortId = sourcePortIds[position]
             const side = CircuitJsonSchematicDocumentGraphicBuilder.#sheetSide(
                 entry?.side
             )
@@ -355,12 +365,7 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
                     },
                     {
                         type: 'schematic_port',
-                        schematic_port_id: Primitives.id(idScope, [
-                            'schematic_port',
-                            'sheet',
-                            parent.sheetSymbolId,
-                            identity
-                        ]),
+                        schematic_port_id: portIds[position],
                         source_port_id: sourcePortId,
                         schematic_sheet_symbol_id: parent.sheetSymbolId,
                         display_pin_label: Primitives.string(entry?.name, ''),
@@ -382,6 +387,51 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
                 ]
             )
         }
+
+        return new Map(
+            sheets.map((sheet) => [sheet, sheetRows.get(sheet).sheetSymbolId])
+        )
+    }
+
+    /**
+     * Names the two rows of every sheet symbol before its entries refer to
+     * them.
+     * @param {Record<string, unknown>[]} sheets Native sheet symbols.
+     * @param {object[]} circuitJson CircuitJSON model the rows are added to.
+     * @param {string} idScope Document id scope.
+     * @returns {Map<object, { sheetSymbolId: string, sourceComponentId: string }>}
+     */
+    static #sheetRowIds(sheets, circuitJson, idScope) {
+        const identities = sheets.map((sheet, index) =>
+            CircuitJsonSchematicRowIdentity.withinSheet(sheet, index)
+        )
+        const sheetSymbolIds = CircuitJsonDistinctIds.assign(
+            identities.map((identity) => [
+                Primitives.id(idScope, ['schematic_sheet_symbol', ...identity])
+            ])
+        )
+        const sourceComponentIds = CircuitJsonDistinctIds.assign(
+            identities.map((identity) => [
+                Primitives.id(idScope, [
+                    'source_component',
+                    'sheet',
+                    ...identity
+                ])
+            ]),
+            circuitJson
+                .filter((element) => element?.type === 'source_component')
+                .map((element) => element.source_component_id)
+        )
+
+        return new Map(
+            sheets.map((sheet, index) => [
+                sheet,
+                {
+                    sheetSymbolId: sheetSymbolIds[index],
+                    sourceComponentId: sourceComponentIds[index]
+                }
+            ])
+        )
     }
 
     /**
@@ -389,7 +439,7 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
      * @param {object[]} groups Render groups.
      * @param {Record<string, unknown>} schematic Native schematic.
      * @param {string} idScope Document id scope.
-     * @param {Map<string, string>} ownerIds Owner-to-component lookup.
+     * @param {{ of: (row: object) => string | undefined }} ownerIds Component id by owned row.
      * @returns {void}
      */
     static #appendImages(groups, schematic, idScope, ownerIds) {
@@ -418,10 +468,11 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
      * @param {object[]} groups Render groups.
      * @param {Record<string, unknown>} schematic Native schematic.
      * @param {string} idScope Document id scope.
-     * @param {Map<string, string>} ownerIds Owner-to-component lookup.
+     * @param {{ of: (row: object) => string | undefined }} ownerIds Component id by owned row.
+     * @param {{ idOfName: (name: unknown) => string | undefined }} nets Source net id lookup.
      * @returns {void}
      */
-    static #appendTexts(groups, schematic, idScope, ownerIds) {
+    static #appendTexts(groups, schematic, idScope, ownerIds, nets) {
         const hasTextFrames = Primitives.array(schematic.textFrames).length > 0
         for (const [index, text] of Primitives.array(
             schematic.texts
@@ -439,15 +490,14 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
                       type: 'schematic_net_label',
                       schematic_net_label_id: Primitives.id(idScope, [
                           'schematic_net_label',
-                          CircuitJsonSchematicDocumentGraphicBuilder.#identity(
+                          ...CircuitJsonSchematicRowIdentity.withinSheet(
                               text,
                               index
                           )
                       ]),
-                      source_net_id: Primitives.sourceNetId(
-                          idScope,
-                          textValue || index
-                      ),
+                      source_net_id:
+                          nets.idOfName(textValue) ??
+                          Primitives.sourceNetId(idScope, textValue || index),
                       text: textValue,
                       center,
                       anchor_position: center,
@@ -461,7 +511,7 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
                       type: 'schematic_text',
                       schematic_text_id: Primitives.id(idScope, [
                           'schematic_text',
-                          CircuitJsonSchematicDocumentGraphicBuilder.#identity(
+                          ...CircuitJsonSchematicRowIdentity.withinSheet(
                               text,
                               index
                           )
@@ -570,10 +620,7 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
             schematic_table_cell_id: Primitives.id(idScope, [
                 'schematic_table_cell',
                 tableId,
-                CircuitJsonSchematicDocumentGraphicBuilder.#identity(
-                    cell,
-                    index
-                )
+                ...CircuitJsonSchematicRowIdentity.withinOwner(cell, index)
             ]),
             schematic_table_id: tableId,
             text: Primitives.string(cell?.text, ''),
@@ -630,23 +677,6 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
     }
 
     /**
-     * Returns a deterministic native identity.
-     * @param {Record<string, unknown>} source Native row.
-     * @param {number} index Family-local index.
-     * @returns {unknown}
-     */
-    static #identity(source, index) {
-        return (
-            source?.recordId ||
-            source?.uniqueId ||
-            source?.uuid ||
-            source?.id ||
-            source?.renderOrder ||
-            index
-        )
-    }
-
-    /**
      * Resolves one safe authored render order.
      * @param {Record<string, unknown>} source Native row.
      * @param {number} fallback Fallback order.
@@ -660,11 +690,11 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
     /**
      * Returns optional component ownership.
      * @param {Record<string, unknown>} source Native row.
-     * @param {Map<string, string>} ownerIds Owner lookup.
+     * @param {{ of: (row: object) => string | undefined }} ownerIds Component id by owned row.
      * @returns {{ schematic_component_id?: string }}
      */
     static #ownerField(source, ownerIds) {
-        const ownerId = ownerIds.get(String(source?.ownerIndex || ''))
+        const ownerId = ownerIds.of(source)
         return ownerId ? { schematic_component_id: ownerId } : {}
     }
 

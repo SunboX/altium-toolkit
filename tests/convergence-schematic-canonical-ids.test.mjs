@@ -1,0 +1,415 @@
+// SPDX-FileCopyrightText: 2026 André Fiedler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { CanonicalModelTestProbe } from './core/CanonicalModelTestProbe.mjs'
+import { SchematicOwnedRecordTestFactory } from './core/SchematicOwnedRecordTestFactory.mjs'
+
+const Probe = CanonicalModelTestProbe
+const Records = SchematicOwnedRecordTestFactory
+const FREE = '|OwnerPartId=-1'
+
+/**
+ * Builds the ownership fields of a drawn record.
+ * @param {number} owner Owner index of the record.
+ * @param {number | null} indexInSheet Drawing order within the owner; null stores none.
+ * @returns {string}
+ */
+function owned(owner, indexInSheet) {
+    return (
+        '|OwnerIndex=' +
+        owner +
+        (indexInSheet === null ? '' : '|IndexInSheet=' + indexInSheet) +
+        '|OwnerPartId=1'
+    )
+}
+
+/**
+ * Parses fake records and asserts that every id names one element and every
+ * reference finds exactly one.
+ * @param {string[]} records Records after the sheet, which is object zero.
+ * @param {string[]} [auxiliaryRecords] Records of the auxiliary stream.
+ * @returns {Record<string, any>} Canonical document.
+ */
+function parseDistinct(records, auxiliaryRecords) {
+    const document = Records.parse(Records.document(records, auxiliaryRecords))
+
+    assert.deepEqual(Probe.sharedIds(document.model), [])
+    assert.deepEqual(Probe.looseReferences(document), [])
+
+    return document
+}
+
+/**
+ * Lists the net names every wire trace refers to, in wire order.
+ * @param {object[]} model Canonical rows.
+ * @returns {string[][]}
+ */
+function tracedNets(model) {
+    const names = new Map(
+        Probe.rows(model, 'source_net').map((net) => [
+            net.source_net_id,
+            net.name
+        ])
+    )
+
+    return Probe.rows(model, 'source_trace').map((trace) =>
+        trace.connected_source_net_ids.map((id) => names.get(id))
+    )
+}
+
+/**
+ * Verifies primitives of different parts that store the same drawing order
+ * are named by their owner, and that sheet-level primitives keep the drawing
+ * order alone.
+ */
+test('drawn primitives are named by their drawing order within their owner', () => {
+    const { model } = parseDistinct([
+        ...Records.designatedPart(1, 'R1', 60),
+        Records.path(
+            '6',
+            [
+                [60, 100],
+                [70, 100]
+            ],
+            owned(1, 4)
+        ),
+        '|RECORD=12' +
+            owned(1, 4) +
+            '|Location.X=60|Location.Y=100|Radius=5|StartAngle=0|EndAngle=90|LineWidth=1|Color=255',
+        ...Records.designatedPart(5, 'R2', 200),
+        Records.path(
+            '6',
+            [
+                [200, 100],
+                [210, 100]
+            ],
+            owned(5, 4)
+        ),
+        '|RECORD=12' +
+            owned(5, 4) +
+            '|Location.X=200|Location.Y=100|Radius=5|StartAngle=0|EndAngle=90|LineWidth=1|Color=255',
+        Records.path(
+            '6',
+            [
+                [20, 40],
+                [40, 40]
+            ],
+            '|IndexInSheet=4' + FREE
+        )
+    ])
+
+    assert.deepEqual(Probe.ids(model, 'schematic_line'), [
+        'owner_1_4',
+        'owner_5_4',
+        '4'
+    ])
+    assert.deepEqual(Probe.ids(model, 'schematic_arc'), [
+        'owner_1_4',
+        'owner_5_4'
+    ])
+    assert.deepEqual(Probe.ids(model, 'schematic_text'), [
+        'owner_1_designator',
+        'owner_5_designator'
+    ])
+})
+
+/**
+ * Verifies rows that still ask for one id are told apart: a record without
+ * a stored drawing order whose stand-in order is the one of its neighbour,
+ * and the segments of a polyline that run into the order of the next record.
+ */
+test('drawn primitives with the same order keep ids of their own', () => {
+    const { model } = parseDistinct([
+        ...Records.designatedPart(1, 'R1', 60),
+        Records.path(
+            '6',
+            [
+                [60, 100],
+                [70, 100]
+            ],
+            owned(1, 1)
+        ),
+        Records.path(
+            '6',
+            [
+                [60, 90],
+                [70, 90]
+            ],
+            owned(1, null)
+        )
+    ])
+    const long = parseDistinct([
+        Records.path(
+            '6',
+            Array.from({ length: 103 }, (_, index) => [
+                20 + index,
+                60 + (index % 2)
+            ]),
+            '|IndexInSheet=1' + FREE
+        ),
+        Records.path(
+            '6',
+            [
+                [10, 10],
+                [20, 10]
+            ],
+            '|IndexInSheet=2' + FREE
+        )
+    ]).model
+
+    assert.deepEqual(Probe.ids(model, 'schematic_line'), [
+        'owner_1_1',
+        'owner_1_1_2'
+    ])
+    assert.equal(Probe.rows(long, 'schematic_line').length, 103)
+    assert.deepEqual(Probe.ids(long, 'schematic_line').slice(-4), [
+        '1_99',
+        '2',
+        '2_2',
+        '2_01'
+    ])
+})
+
+/**
+ * Verifies a text keeps its owner apart from a part that has the same object
+ * number in another stream of the document.
+ */
+test('objects of the auxiliary stream do not join a part of the primary stream', () => {
+    const { model } = parseDistinct(
+        [
+            ...Records.designatedPart(1, 'R1', 60),
+            Records.path(
+                '6',
+                [
+                    [60, 100],
+                    [70, 100]
+                ],
+                owned(1, 1)
+            )
+        ],
+        [
+            Records.harnessConnector(200),
+            Records.harnessConnector(300),
+            Records.harnessTypeLabel(1, 'BUNDLE', 300)
+        ]
+    )
+    const owners = Object.fromEntries(
+        Probe.rows(model, 'schematic_text').map((row) => [
+            row.text,
+            row.schematic_component_id
+        ])
+    )
+    const [part] = Probe.rows(model, 'schematic_component')
+
+    assert.deepEqual(owners, {
+        R1: part.schematic_component_id,
+        BUNDLE: undefined
+    })
+    assert.equal(
+        Probe.rows(model, 'schematic_line')[0].schematic_component_id,
+        part.schematic_component_id
+    )
+})
+
+/**
+ * Verifies every wire refers to its net, conductors with one name share a
+ * net, and names that only differ in characters an id does not keep are
+ * separate nets.
+ */
+test('wires refer to the net they belong to', () => {
+    const { model } = parseDistinct([
+        Records.path(
+            '27',
+            [
+                [20, 200],
+                [80, 200]
+            ],
+            '|IndexInSheet=1' + FREE
+        ),
+        Records.netLabel(2, '+5V', 30, 200),
+        Records.path(
+            '27',
+            [
+                [20, 180],
+                [80, 180]
+            ],
+            '|IndexInSheet=3' + FREE
+        ),
+        Records.netLabel(4, '-5V', 30, 180),
+        Records.path(
+            '27',
+            [
+                [20, 160],
+                [80, 160],
+                [80, 150]
+            ],
+            '|IndexInSheet=5' + FREE
+        ),
+        Records.netLabel(6, '+5V', 30, 160),
+        Records.path(
+            '27',
+            [
+                [20, 140],
+                [80, 140]
+            ],
+            '|IndexInSheet=7' + FREE
+        ),
+        Records.netLabel(8, '5V_2', 30, 140)
+    ])
+    const names = Probe.rows(model, 'source_net').map((net) => net.name)
+
+    assert.deepEqual([...names].sort(), ['+5V', '-5V', '5V_2'])
+    assert.equal(Probe.ids(model, 'source_net')[names.indexOf('5V_2')], '5v_2')
+    assert.deepEqual(tracedNets(model), [
+        ['+5V'],
+        ['-5V'],
+        ['+5V'],
+        ['+5V'],
+        ['5V_2']
+    ])
+})
+
+/**
+ * Verifies a wire that belongs to a part takes no part in the nets and
+ * therefore names none, instead of a net that does not exist.
+ */
+test('wires outside every net refer to none', () => {
+    const { model } = parseDistinct([
+        ...Records.designatedPart(1, 'R1', 60),
+        Records.path(
+            '27',
+            [
+                [60, 100],
+                [70, 100]
+            ],
+            owned(1, 1)
+        )
+    ])
+
+    assert.deepEqual(tracedNets(model), [[]])
+})
+
+/**
+ * Verifies pins refer to the nets by the same ids as the wires.
+ */
+test('pins and wires of one net refer to the same element', () => {
+    const { model } = parseDistinct([
+        ...Records.designatedPart(1, 'J1', 60),
+        Records.pin(1, '1', 60, 200),
+        Records.pin(1, '2', 60, 180),
+        Records.path(
+            '27',
+            [
+                [80, 200],
+                [140, 200]
+            ],
+            '|IndexInSheet=1' + FREE
+        ),
+        Records.netLabel(2, '+5V', 100, 200),
+        Records.path(
+            '27',
+            [
+                [80, 180],
+                [140, 180]
+            ],
+            '|IndexInSheet=3' + FREE
+        ),
+        Records.netLabel(4, '-5V', 100, 180)
+    ])
+    const traces = Probe.rows(model, 'source_trace')
+    const ports = Probe.rows(model, 'source_port')
+
+    assert.equal(ports.length, 2)
+    assert.deepEqual(
+        ports.map((port) => port.connected_source_net_ids),
+        traces.map((trace) => trace.connected_source_net_ids)
+    )
+    assert.notDeepEqual(
+        ports[0].connected_source_net_ids,
+        ports[1].connected_source_net_ids
+    )
+})
+
+/**
+ * Verifies the ports of sheet entries with one drawing order are told apart,
+ * the rows of a sheet symbol avoid the id of a part, and the labels of the
+ * symbol are named by their record type.
+ */
+test('sheet symbols and their entries have ids of their own', () => {
+    const { model } = parseDistinct([
+        Records.sheetSymbol(1, 20, 280),
+        Records.sheetEntry(1, 'A', 1, '|IndexInSheet=4'),
+        Records.sheetEntry(1, 'B', 2, '|IndexInSheet=4'),
+        Records.sheetName(1, 'ALPHA', 20, 285),
+        Records.sheetFileName(1, 'alpha.SchDoc', 20, 215),
+        ...Records.designatedPart(6, 'SHEET BOX1', 200)
+    ])
+    const [symbol] = Probe.rows(model, 'schematic_sheet_symbol')
+    const components = new Map(
+        Probe.rows(model, 'source_component').map((component) => [
+            component.source_component_id,
+            component.name
+        ])
+    )
+    const ports = Probe.rows(model, 'source_port')
+
+    assert.deepEqual([...components.values()], ['SHEET BOX1', 'ALPHA'])
+    assert.deepEqual(
+        ports.map((port) => [
+            port.name,
+            components.get(port.source_component_id)
+        ]),
+        [
+            ['A', 'ALPHA'],
+            ['B', 'ALPHA']
+        ]
+    )
+    assert.deepEqual(
+        Probe.rows(model, 'schematic_port').map((port) => [
+            port.display_pin_label,
+            port.schematic_sheet_symbol_id,
+            port.source_port_id
+        ]),
+        ports.map((port) => [
+            port.name,
+            symbol.schematic_sheet_symbol_id,
+            port.source_port_id
+        ])
+    )
+    assert.deepEqual(Probe.ids(model, 'schematic_text'), [
+        'owner_1_record_32',
+        'owner_1_record_33',
+        'owner_6_designator'
+    ])
+})
+
+/**
+ * Verifies the ids do not depend on how a stream spells its field names.
+ */
+test('canonical ids do not depend on the spelling of the field names', () => {
+    const records = [
+        ...Records.designatedPart(1, 'U1', 60, { partCount: 3 }),
+        Records.path(
+            '6',
+            [
+                [60, 100],
+                [70, 100]
+            ],
+            owned(1, 4)
+        ),
+        ...Records.designatedPart(4, 'U1', 200, { partCount: 3, partId: 2 }),
+        Records.pin(4, '1', 200, 100, 2),
+        Records.sheetSymbol(1, 20, 280),
+        Records.sheetEntry(7, 'A', 1)
+    ]
+    const ids = (document) =>
+        document.model.map((element) => element[element.type + '_id'])
+
+    assert.deepEqual(
+        ids(parseDistinct(records.map(Records.upperCased))),
+        ids(parseDistinct(records))
+    )
+})

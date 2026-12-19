@@ -131,6 +131,120 @@ export class SchematicOwnedRecordTestFactory {
     }
 
     /**
+     * Builds one fake placed part followed by the designator it owns.
+     * @param {number} objectNumber Native object number of the part record.
+     * @param {string} designator Designator text.
+     * @param {number} x Part x position.
+     * @param {{ library?: string, uniqueId?: string, partCount?: number, partId?: number }} [options] Library component, unique id, stated part count and number of the placed part.
+     * @returns {string[]}
+     */
+    static designatedPart(objectNumber, designator, x, options = {}) {
+        const {
+            library = 'BOX',
+            uniqueId = 'UID' + objectNumber,
+            partCount = 2,
+            partId = 1
+        } = options
+
+        return [
+            '|RECORD=1|LibReference=' +
+                library +
+                '|PartCount=' +
+                partCount +
+                '|DisplayModeCount=1|OwnerPartId=-1|Location.X=' +
+                x +
+                '|Location.Y=120|CurrentPartId=' +
+                partId +
+                (uniqueId ? '|UniqueID=' + uniqueId : ''),
+            '|RECORD=34|OwnerIndex=' +
+                objectNumber +
+                '|IndexInSheet=-1|OwnerPartId=-1|Location.X=' +
+                x +
+                '|Location.Y=140|Color=8388608|FontID=1|Text=' +
+                designator +
+                '|Name=Designator'
+        ]
+    }
+
+    /**
+     * Builds one fake pin record with its electrical end 20 units right of
+     * the given position.
+     * @param {number} owner Owner index of the pin.
+     * @param {string} number Pin number.
+     * @param {number} x Pin x position.
+     * @param {number} y Pin y position.
+     * @param {number} [partId] Number of the part that shows the pin.
+     * @returns {string}
+     */
+    static pin(owner, number, x, y, partId = 1) {
+        return (
+            '|RECORD=2|OwnerIndex=' +
+            owner +
+            '|OwnerPartId=' +
+            partId +
+            '|PinConglomerate=56|PinLength=20|Location.X=' +
+            x +
+            '|Location.Y=' +
+            y +
+            '|Name=SIG_' +
+            number +
+            '|Designator=' +
+            number
+        )
+    }
+
+    /**
+     * Builds one fake line record through the given points.
+     * @param {string} recordType Record type: `6` draws a polyline, `27` a wire.
+     * @param {number[][]} points Points as pairs of coordinates.
+     * @param {string} [fields] Further fields, such as the owner and the drawing order.
+     * @returns {string}
+     */
+    static path(recordType, points, fields = '') {
+        return (
+            '|RECORD=' +
+            recordType +
+            fields +
+            '|LineWidth=1|Color=255|LocationCount=' +
+            points.length +
+            points
+                .map(
+                    ([x, y], index) =>
+                        '|X' +
+                        (index + 1) +
+                        '=' +
+                        x +
+                        '|Y' +
+                        (index + 1) +
+                        '=' +
+                        y
+                )
+                .join('')
+        )
+    }
+
+    /**
+     * Builds one fake net label record.
+     * @param {number} indexInSheet Drawing order of the label.
+     * @param {string} name Net name.
+     * @param {number} x Label x position.
+     * @param {number} y Label y position.
+     * @returns {string}
+     */
+    static netLabel(indexInSheet, name, x, y) {
+        return (
+            '|RECORD=25|IndexInSheet=' +
+            indexInSheet +
+            '|OwnerPartId=-1|Location.X=' +
+            x +
+            '|Location.Y=' +
+            y +
+            '|Color=128|FontID=1|Text=' +
+            name
+        )
+    }
+
+    /**
      * Builds one fake parameter record.
      * @param {number} owner Owner index of the parameter.
      * @param {string} name Parameter name.

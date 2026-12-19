@@ -108,6 +108,8 @@ label.
 Only native wire records become canonical electrical traces; graphical lines
 remain artwork even when they carry net-like metadata, and PCB source-trace
 relations are preserved unchanged in mixed documents.
+Every id in a canonical schematic names one element, so components, pins,
+wires, and nets refer to each other without ambiguity.
 
 ## Features
 

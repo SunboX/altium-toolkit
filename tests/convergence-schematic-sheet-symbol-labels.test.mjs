@@ -192,11 +192,11 @@ test('sheet symbols are marked under every kind of canonical id', () => {
 })
 
 /**
- * Verifies sheet symbols that share a canonical id are only marked when
- * every one of them presents its label, because the rows cannot be told
- * apart.
+ * Verifies sheet symbols that store the same unique id still have canonical
+ * ids of their own, so each of them is marked for the label it presents
+ * itself.
  */
-test('sheet symbols with a shared canonical id are marked only together', () => {
+test('sheet symbols with a repeated unique id are marked one by one', () => {
     const shared = (indexInSheet, x) =>
         Records.sheetSymbol(indexInSheet, x, 280).replace(
             'BOX' + indexInSheet,
@@ -218,9 +218,9 @@ test('sheet symbols with a shared canonical id are marked only together', () => 
         ])
     )
 
-    assert.equal(new Set(sheetSymbolIds(mixed)).size, 1)
-    assert.equal(new Set(sheetSymbolIds(unanimous)).size, 1)
-    assert.deepEqual(labels(mixed), { ALPHA: GENERATED, 'Sheet 2': GENERATED })
+    assert.equal(new Set(sheetSymbolIds(mixed)).size, 2)
+    assert.equal(new Set(sheetSymbolIds(unanimous)).size, 2)
+    assert.deepEqual(labels(mixed), { ALPHA: false, 'Sheet 2': GENERATED })
     assert.deepEqual(labels(unanimous), { ALPHA: false, BETA: false })
 })
 
