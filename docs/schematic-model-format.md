@@ -347,14 +347,6 @@ of the extension entry point is unchanged: it forms nets from wires alone,
 joins wires at a junction only when one of them ends there, and takes one end
 of a port, chosen by its arrow, for the only connection point.
 
-In the canonical SchDoc import, every CircuitJSON `source_port` of a pin names
-the component that owns the pin record as its `source_component_id`, whether or
-not the pin is on a net. The owner index of the pin is read as a native object
-number. Documents whose pins are not numbered that way, and records recovered
-from text, use the historical owner lookup. A pin whose owner cannot be
-resolved has no `source_component_id`. It stays on the sheet with its
-`schematic_port`, and no component is created for it.
-
 `schematic.connectivityQa` reports read-only connectivity findings, including
 implicit generated net names, dangling labels, orphan ports, unconnected pins,
 ambiguous junctions, and un-junctioned tee contacts where one wire endpoint
@@ -431,8 +423,13 @@ follows from the records of the source:
   `source_component` takes its value and metadata from the first part.
 - The `source_component_id` of a pin names the component of the part that owns
   the pin, whether or not the pin is on a net and also where several parts
-  share the designator. A pin whose part is not known stays on the sheet and
-  names no component.
+  share the designator. The owner index of the pin is read as a native object
+  number. Only parts own pins, so a pin that addresses another object shows
+  that the owner indexes of the document have another meaning. Such a
+  document, and records recovered from text, use the historical owner lookup.
+  An owner index that addresses nothing does not count against the others. A
+  pin whose part is not known stays on the sheet with its `schematic_port` and
+  names no component, and none is created for it.
 - Conductors with the same net name are one `source_net`. Names that differ
   only in characters an id does not keep, such as `+5V` and `-5V`, are
   separate nets.

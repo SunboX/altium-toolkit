@@ -8,6 +8,7 @@ import { AltiumSchematicRecordFields } from './AltiumSchematicRecordFields.mjs'
 
 const Primitives = CircuitJsonModelAdapterPrimitives
 const PART_RECORD = '1'
+const PIN_RECORD = '2'
 // Record types that recovered text can hold a placed part under.
 const RECOVERED_PART_RECORDS = Object.freeze([PART_RECORD, '45'])
 
@@ -50,9 +51,10 @@ export class AltiumSchematicPartOwners {
         const ownership = parts.length
             ? AltiumSchematicNativeOwnership.of(schematic)
             : null
-        const positions = ownership?.numbersNatively
-            ? ownership.positionsOf(PART_RECORD)
-            : []
+        const positions =
+            ownership && AltiumSchematicPartOwners.#addressesParts(ownership)
+                ? ownership.positionsOf(PART_RECORD)
+                : []
 
         return parts.length && positions.length === parts.length
             ? AltiumSchematicPartOwners.#native(ownership, positions)
@@ -100,6 +102,28 @@ export class AltiumSchematicPartOwners {
             this.#records[part]?.fields,
             name
         )
+    }
+
+    /**
+     * Returns true when the owner indexes of a schematic lead to its parts
+     * as native object numbers. The pins tell, because only a part owns
+     * pins: at least one of them addresses a part, and none addresses
+     * another object. An owner index that addresses nothing leaves its own
+     * record without an owner and says nothing about the others. In a
+     * schematic without such a pin, all owner indexes have to agree with
+     * native object numbers.
+     * @param {AltiumSchematicNativeOwnership} ownership Native ownership.
+     * @returns {boolean}
+     */
+    static #addressesParts(ownership) {
+        const owners = ownership
+            .positionsOf(PIN_RECORD)
+            .map((pin) => ownership.ownerOf(pin))
+            .filter((owner) => owner >= 0)
+
+        return owners.length
+            ? owners.every((owner) => ownership.typeOf(owner) === PART_RECORD)
+            : ownership.numbersNatively
     }
 
     /**

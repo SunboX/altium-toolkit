@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { AltiumSchematicPinOwners } from '../src/convergence/AltiumSchematicPinOwners.mjs'
 import { SchematicOwnedRecordTestFactory } from './core/SchematicOwnedRecordTestFactory.mjs'
 
 const Records = SchematicOwnedRecordTestFactory
@@ -195,6 +194,31 @@ test('a component named like a pin number owns its own pins only', () => {
 })
 
 /**
+ * Verifies one stray owner index does not change the owner of other pins.
+ */
+test('an owner index that leads nowhere says nothing about other pins', () => {
+    // The drawing order of the first part is next to the object number of
+    // the second, which the historical lookup takes for the first part.
+    const records = [Records.part(4, 'A', 100), ...twoParts('Q2').slice(1)]
+    const strays = {
+        'pin without an owner': pin(900, '7', 350, 220),
+        'designator without an owner': designator(900, 'Q3', 500),
+        'sheet entry that a part owns':
+            '|RECORD=16|OwnerIndex=1|Side=0|DistanceFromTop=1|Name=IN'
+    }
+
+    for (const [name, stray] of Object.entries(strays)) {
+        const { model } = Records.parse(Records.document([...records, stray]))
+
+        assert.deepEqual(
+            pinsByComponent(model),
+            { Q1: [1, 2], Q2: [1, 2] },
+            name
+        )
+    }
+})
+
+/**
  * Verifies records recovered from text, which carry no object numbers, find
  * their component through the historical owner lookup.
  */
@@ -205,35 +229,23 @@ test('pins of recovered text records find their component without a net', () => 
 })
 
 /**
- * Verifies pins that address other records than components are not read as
- * natively numbered, and that a model without records names no owner.
+ * Verifies a pin that addresses another record than a part shows that the
+ * owner indexes of the document are no native object numbers.
  */
 test('owner indexes with another identity go through the historical lookup', () => {
     // These owner indexes repeat the drawing order of the parts. The second
     // one is also the object number of the first designator.
-    const schematic = Records.schematic(
+    const { model } = Records.parse(
         Records.document([
             Records.part(1, 'A', 100),
             pin(1, '1', 110, 120),
             designator(1, 'Q1', 100),
             Records.part(3, 'B', 300),
-            pin(3, '1', 310, 120),
+            pin(3, '2', 310, 120),
             designator(3, 'Q2', 300)
         ])
     )
-    const owners = AltiumSchematicPinOwners.componentsByOwnerIndex(schematic)
 
-    assert.equal(owners.get('1').designator, 'Q1')
-    assert.equal(owners.get('3').designator, 'Q2')
-    assert.equal(
-        AltiumSchematicPinOwners.componentsByOwnerIndex(undefined).size,
-        0
-    )
-    assert.equal(
-        AltiumSchematicPinOwners.componentsByOwnerIndex({
-            components: [{ designator: 'Q1' }],
-            pins: [{ ownerIndex: '1' }]
-        }).size,
-        0
-    )
+    assert.deepEqual(pinsByComponent(model), { Q1: [1], Q2: [2] })
+    assert.deepEqual(unownedPorts(model), [])
 })
