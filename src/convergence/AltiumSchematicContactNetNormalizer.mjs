@@ -40,15 +40,15 @@ const NET_FINDING_COUNTERS = Object.freeze({
 /**
  * Connects the objects of a schematic that the preserved historical net
  * builder leaves out, without changing it: it forms nets from wires alone,
- * looks at one end of a port, misses objects that lie a rounding beside a
- * long wire, and keeps wires apart that cross at a junction.
+ * looks at one end of a port, misses objects that lie a hair beside a wire,
+ * and keeps wires apart that cross at a junction.
  */
 export class AltiumSchematicContactNetNormalizer {
     /**
      * Returns a structurally shared document view whose nets hold all the
      * objects that are connected by their place. An object on a wire belongs
      * to the net of the wire, and wires that cross at a junction are one
-     * net. Two objects that touch without a wire are one net when at least
+     * net. Two objects that meet without a wire are one net when at least
      * one of them carries a signal: a pin, a power port, an off-sheet
      * connector, a port or a sheet entry. A net label names that net, and
      * junctions and bus entries at the place are listed with it, but none of

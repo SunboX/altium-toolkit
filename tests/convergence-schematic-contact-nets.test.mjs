@@ -412,11 +412,12 @@ test('a port on the crossing of two wires joins neither of them', () => {
 })
 
 /**
- * Verifies the contact rule calls two points the same place exactly when
- * the historical net builder connects two wire ends there.
+ * Verifies two objects connect up to 0.16 units apart on each axis and no
+ * further, and in any case where the historical net builder connects two
+ * wire ends.
  */
-test('contacts use the tolerance of the nets of wires', () => {
-    const shifts = [0, 0.00001, 0.005, 0.0099, 0.0101, 0.02, 0.5, 2]
+test('objects connect within their reach', () => {
+    const shifts = [0, 0.00001, 0.0099, 0.0394, 0.1575, 0.1599, 0.1601, 0.5, 2]
     const connected = (schematic) => schematic.nets.length === 1
 
     for (const [dx, dy] of shifts.flatMap((shift) => [
@@ -434,14 +435,13 @@ test('contacts use the tolerance of the nets of wires', () => {
             ]
         })
 
-        assert.equal(
-            connected(contact),
-            connected(wires),
+        assert.ok(
+            connected(contact) || !connected(wires),
             `shift ${dx} / ${dy}`
         )
         assert.equal(
             connected(contact),
-            Math.max(Math.abs(dx), Math.abs(dy)) <= 0.01,
+            Math.max(Math.abs(dx), Math.abs(dy)) <= 0.16,
             `shift ${dx} / ${dy}`
         )
         assert.equal(openEnds(contact).pins, connected(contact) ? 0 : 1)

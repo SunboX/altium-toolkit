@@ -37,19 +37,23 @@ grid, so records that state the same number yield the same value. A point
 that a read model derives by arithmetic, such as the end of a pin, of a port,
 or of a sheet entry, can miss the stated number by the rounding error of that
 sum. The net builder bridges that error with the tolerance it has always
-used. Two points are one point when they differ by at most 0.01 document
-units on each axis, which is a thousand times the resolution of a document
-and a tenth of a mil. An object lies on a wire when some point of the wire is
-one point with it in this sense, however long the wire is. Points that
-coincide in the document therefore share a net, and points that the document
-places apart stay apart, also when their whole units agree. The historical
-net builder is stricter beside a long wire: it compares the cross product of
-the wire segment and the offset of the point with 0.01, which allows a
-sideways offset of 0.01 divided by the length of the segment. The canonical
-import adds the objects that this leaves out, and joins a wire that ends at a
-junction with the wire under it by the same rule. A wire end that is shorter
-than one unit keeps its stored length; read in whole units it had no length
-and was drawn on to the next aligned pin or wire.
+used. Two points touch when they differ by at most 0.01 document units on each
+axis, which is a thousand times the resolution of a document and a tenth of a
+mil. Without a junction, the ends of wires meet only when they touch. A wire
+end that is shorter than one unit keeps its stored length; read in whole units
+it had no length and was drawn on to the next aligned pin or wire.
+
+Objects reach further than the ends of wires. A position that was converted
+between a metric and an inch grid can end up some hundredths of a millimetre
+beside the wire it belongs to, and Altium connects the two all the same. The
+canonical import therefore connects an object to what lies at most 0.16
+document units from it on each axis, which is 0.04 mm. Positions further apart
+stay apart, also when their whole units agree. The limit is the same beside a
+wire of any length. The historical net builder is stricter there: it compares
+the cross product of the wire segment and the offset of the point with 0.01,
+which allows a sideways offset of 0.01 divided by the length of the segment.
+The canonical import adds the objects that this leaves out, and joins a wire
+that ends at a junction with the wire beside it by the same rule.
 
 The companions are joined in a working copy of the record text before the
 historical parser reads it. A field that a record carries more than once
@@ -390,10 +394,9 @@ place of a power port, off-sheet connector, net label, or sheet entry, and
 either end of a port. The rule looks at the place and not at the kinds that
 meet there, so a power port on a pin end, two pin ends of different parts, and
 a port on a sheet entry are connected alike. Two points are one place when
-they differ by at most 0.01 document units on each axis, the tolerance with
-which wire ends meet, and a wire runs through a place when some point of the
-wire is that place. Objects that are merely close to one another or to a wire
-stay apart.
+they differ by at most 0.16 document units on each axis, which is 0.04 mm, and
+a wire runs through a place when some point of the wire is that close to it.
+Objects that are further from one another or from a wire stay apart.
 
 - A net without a wire takes at least two such objects, and one of them must be
   something other than a net label. A net label names the net of the object it
@@ -402,6 +405,11 @@ stay apart.
   one net, and the objects at the crossing belong to it. Wires that cross
   without a junction stay different nets, and nothing is added where they
   cross.
+- A wire that an object touches, within 0.01 units, decides over another wire
+  or a bus close by. Only a junction takes in both wires. An object that touches
+  no wire and has wires of several nets close by joins none of them, and nothing
+  is added where objects on the wires of different nets are that close to one
+  another.
 - A junction or a bus entry on an object without a wire is listed with the net
   but makes none by itself, and neither does a No ERC marker.
 - A port is one object with two ends and carries its net from one to the other,

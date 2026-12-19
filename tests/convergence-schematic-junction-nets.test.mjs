@@ -158,17 +158,18 @@ test('a junction makes crossing wires one net', () => {
 })
 
 /**
- * Verifies the junction has to lie on both wires, up to the tolerance of one
- * place, whatever the length of the wires.
+ * Verifies the junction has to lie on both wires or within its reach of them,
+ * whatever the length of the wires.
  */
 test('a junction joins only the wires at its place', () => {
     for (const length of [20, 400, 3000]) {
         for (const [dx, dy, nets] of [
             [0, 0, 1],
             [0.0099, 0, 1],
-            [-0.005, 0.0099, 1],
-            [0.0101, 0, 2],
-            [0, -0.02, 2],
+            [-0.1, 0.1575, 1],
+            [0.1599, 0, 1],
+            [0.1601, 0, 2],
+            [0, -0.2, 2],
             [5, 0, 2]
         ]) {
             const schematic = newSheet()
@@ -187,14 +188,15 @@ test('a junction joins only the wires at its place', () => {
 })
 
 /**
- * Verifies a wire that ends at a junction meets the wire under it within the
- * same tolerance.
+ * Verifies a junction that touches the end of one wire takes in the other
+ * wire within its reach.
  */
 test('a junction joins a wire that ends beside a long wire', () => {
     for (const [shift, nets] of [
         [0, 1],
-        [0.008, 1],
-        [0.012, 2]
+        [0.053, 1],
+        [0.1599, 1],
+        [0.1601, 2]
     ]) {
         const schematic = newSheet()
             .wire(500, 100, 500, 900)

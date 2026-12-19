@@ -1,15 +1,17 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Two points are the same place when they differ by at most this much on
-// each axis. The historical net builder joins wire ends with this tolerance,
-// and the connectivity report matches its findings with it, so every reader
-// of the net model agrees on what the same place is. It absorbs the rounding
-// of a stored coordinate and of a pin end computed from one; points that are
-// merely close stay apart.
-const TOLERANCE = 0.01
+// Two points touch when they differ by at most this much on each axis. The
+// historical net builder joins wire ends with this tolerance. It absorbs the
+// rounding of a stored coordinate and of a pin end computed from one.
+const TOUCH = 0.01
+// How far on each axis an object connects to what it does not touch, in
+// document units: 0.04 mm. A position that was converted between a metric and
+// an inch grid can end up this far from the wire it belongs to, and Altium
+// connects the two all the same.
+const REACH = 0.16
 // Edge length of the grid cells that hold the points for the search. Any
-// length above the tolerance keeps two points of one place in neighbouring
+// length above the reach keeps two points of one place in neighbouring
 // cells.
 const CELL = 1
 // Record types of a wire, of a net label and of a power port.
@@ -37,8 +39,8 @@ const MEMBER_LISTS = Object.freeze([
  */
 
 /**
- * One line of the model with its net, its start, its way to the end, and the
- * bounds that a point on it keeps.
+ * One line of the model with its net, its start, its way to the end, and its
+ * bounds. The net of a bus is not given.
  * @typedef {{ net?: Record<string, any>, recordType?: string, x: number, y: number, dx: number, dy: number, left: number, right: number, bottom: number, top: number }} LineSpan
  */
 
@@ -52,25 +54,26 @@ const MEMBER_LISTS = Object.freeze([
 
 /**
  * Finds the objects of a schematic that are connected by their place alone:
- * because their connection points lie on one another, or because they lie on
- * a wire whose net misses them. A junction connects the wires at its place
- * in the same way.
+ * because their connection points lie on one another or a hair apart, or
+ * because they lie on or beside a wire whose net misses them. A junction
+ * connects the wires at its place in the same way.
  */
 export class AltiumSchematicContactNodes {
     /**
      * Lists the contact nodes of one schematic. The connection points are
      * the electrical end of a pin, the place of a power port, net label,
      * off-sheet connector, junction and sheet entry, and both ends of a port
-     * and of a bus entry. The objects at one place are connected, and a wire
-     * that runs through the place connects them to its net, however long the
-     * wire is. A port carries its net from one end to the other, so the
-     * objects and wires at its two ends are one node. Wires that cross are
-     * different nets unless a junction at the crossing connects them, and
-     * nothing is connected at a crossing without one. A bus entry carries
-     * nothing on, because the wires that leave a bus are different nets. For
-     * the same reason nothing is connected at a place on a bus. A line that
-     * is not a wire connects nothing either; the objects that the historical
-     * net builder has found on one are left as they are.
+     * and of a bus entry. Objects whose points are within reach of one
+     * another are at one place and connected, and a wire that runs through
+     * the place connects them to its net, however long the wire is. A port
+     * carries its net from one end to the other, so the objects and wires at
+     * its two ends are one node. Wires that cross are different nets unless
+     * a junction at the crossing connects them, and nothing is connected at
+     * a crossing without one. A bus entry carries nothing on, because the
+     * wires that leave a bus are different nets. For the same reason nothing
+     * is connected at a place on a bus. A line that is not a wire connects
+     * nothing either; the objects that the historical net builder has found
+     * on one are left as they are.
      * @param {Record<string, any>} schematic Native schematic model.
      * @returns {ContactNode[]} Nodes that add an object to a net, make a net or join nets, ordered by their place, lowest first.
      */
@@ -81,11 +84,13 @@ export class AltiumSchematicContactNodes {
                 AltiumSchematicContactNodes.#span(line, net)
             )
         )
-        const wires = segments.filter((span) => span.recordType === WIRE)
         const drawings = segments.filter((span) => span.recordType !== WIRE)
-        const buses = (schematic.lines || [])
-            .filter((line) => line.isBus === true)
-            .map((line) => AltiumSchematicContactNodes.#span(line))
+        const wiresAndBuses = [
+            ...segments.filter((span) => span.recordType === WIRE),
+            ...(schematic.lines || [])
+                .filter((line) => line.isBus === true)
+                .map((line) => AltiumSchematicContactNodes.#span(line))
+        ]
         const netsOf = new Map()
 
         for (const place of AltiumSchematicContactNodes.#groups(
@@ -94,27 +99,23 @@ export class AltiumSchematicContactNodes {
             ),
             () => []
         )) {
-            const at = (spans, rule) =>
-                place.flatMap((point) =>
-                    spans.filter((span) => rule(span, point))
-                )
-            const meeting = [
-                ...new Set(
-                    at(wires, AltiumSchematicContactNodes.#runsThrough).map(
-                        (wire) => wire.net
-                    )
-                )
-            ]
+            const lines = place.flatMap((point) =>
+                AltiumSchematicContactNodes.#linesAt(point, wiresAndBuses)
+            )
+            const bus = lines.some((line) => !line.net)
+            const meeting = [...new Set(lines.map((line) => line.net))]
             const crossing =
                 meeting.length > 1 &&
                 !place.some((point) => point.list === 'junctions')
-            const bus =
-                at(buses, AltiumSchematicContactNodes.#runsThrough).length > 0
             const contact =
                 new Set(place.map((point) => point.object)).size > 1 &&
-                at(drawings, AltiumSchematicContactNodes.#holds).length === 0
+                !place.some((point) =>
+                    drawings.some((line) =>
+                        AltiumSchematicContactNodes.#holds(line, point)
+                    )
+                )
 
-            if (crossing || bus || (!meeting.length && !contact)) continue
+            if (bus || crossing || (!meeting.length && !contact)) continue
 
             for (const point of place) netsOf.set(point, meeting)
         }
@@ -370,21 +371,41 @@ export class AltiumSchematicContactNodes {
     }
 
     /**
-     * Returns true when two points are the same place.
+     * Lists the wires and buses that one connection point belongs to: the
+     * ones it touches, or else the ones within its reach. A line that is
+     * merely close does not count beside one that the point touches. Only a
+     * junction, which is there to connect, takes in both.
+     * @param {ContactPoint} point Connection point.
+     * @param {LineSpan[]} lines Wires and buses of the schematic.
+     * @returns {LineSpan[]}
+     */
+    static #linesAt(point, lines) {
+        const near = lines.filter((line) =>
+            AltiumSchematicContactNodes.#runsThrough(line, point, REACH)
+        )
+        const touching = near.filter((line) =>
+            AltiumSchematicContactNodes.#runsThrough(line, point, TOUCH)
+        )
+
+        return touching.length && point.list !== 'junctions' ? touching : near
+    }
+
+    /**
+     * Returns true when two connection points are the same place.
      * @param {{ x: number, y: number }} left First point.
      * @param {{ x: number, y: number }} right Second point.
      * @returns {boolean}
      */
     static #samePlace(left, right) {
         return (
-            Math.abs(left.x - right.x) <= TOLERANCE &&
-            Math.abs(left.y - right.y) <= TOLERANCE
+            Math.abs(left.x - right.x) <= REACH &&
+            Math.abs(left.y - right.y) <= REACH
         )
     }
 
     /**
      * Prepares one line for the search: its start, its way to the end, and
-     * the bounds that a point on it keeps.
+     * its bounds.
      * @param {{ x1: number, y1: number, x2: number, y2: number, recordType?: string }} line Line of the model.
      * @param {Record<string, any>} [net] Net that the line belongs to.
      * @returns {LineSpan}
@@ -397,31 +418,35 @@ export class AltiumSchematicContactNodes {
             y: y1,
             dx: x2 - x1,
             dy: y2 - y1,
-            left: Math.min(x1, x2) - TOLERANCE,
-            right: Math.max(x1, x2) + TOLERANCE,
-            bottom: Math.min(y1, y2) - TOLERANCE,
-            top: Math.max(y1, y2) + TOLERANCE
+            left: Math.min(x1, x2),
+            right: Math.max(x1, x2),
+            bottom: Math.min(y1, y2),
+            top: Math.max(y1, y2)
         }
     }
 
     /**
-     * Returns true when some point of a line, ends included, is the same
-     * place as the given point.
+     * Returns true when some point of a line, ends included, differs from
+     * the given point by at most the given distance on each axis.
      * @param {LineSpan} span Line to test.
      * @param {{ x: number, y: number }} point Point to test.
+     * @param {number} distance Largest difference on one axis.
      * @returns {boolean}
      */
-    static #runsThrough(span, point) {
+    static #runsThrough(span, point, distance) {
         return (
-            point.x >= span.left &&
-            point.x <= span.right &&
-            point.y >= span.bottom &&
-            point.y <= span.top &&
+            point.x >= span.left - distance &&
+            point.x <= span.right + distance &&
+            point.y >= span.bottom - distance &&
+            point.y <= span.top + distance &&
             // The cross product grows with the length of the line. A line
-            // shorter than one unit keeps the wider reach it has for the
+            // shorter than one unit keeps the wider limit it has for the
             // historical net builder.
             AltiumSchematicContactNodes.#cross(span, point) <=
-                TOLERANCE * Math.max(1, Math.abs(span.dx) + Math.abs(span.dy))
+                Math.max(
+                    TOUCH,
+                    distance * (Math.abs(span.dx) + Math.abs(span.dy))
+                )
         )
     }
 
@@ -435,8 +460,8 @@ export class AltiumSchematicContactNodes {
      */
     static #holds(span, point) {
         return (
-            AltiumSchematicContactNodes.#runsThrough(span, point) &&
-            AltiumSchematicContactNodes.#cross(span, point) <= TOLERANCE
+            AltiumSchematicContactNodes.#runsThrough(span, point, TOUCH) &&
+            AltiumSchematicContactNodes.#cross(span, point) <= TOUCH
         )
     }
 

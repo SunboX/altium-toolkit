@@ -112,13 +112,13 @@ test('a port joins the wires at its two ends', () => {
 })
 
 /**
- * Verifies a wire holds the objects on it whatever its length, up to the
- * tolerance of one place beside it and no further.
+ * Verifies a wire holds the objects on it and within their reach beside it,
+ * whatever its length, and none further away.
  */
 for (const [list, place] of Object.entries(OBJECTS)) {
     test(`a wire of any length holds the ${list} on it`, () => {
         for (const length of [20, 400, 3000]) {
-            for (const shift of [0, 0.00001, 0.005, -0.0099, 0.0101, -0.02]) {
+            for (const shift of [0, 0.00001, -0.0394, 0.1599, -0.1601, 0.2]) {
                 const schematic = place(
                     newSheet().wire(100, 200, 100 + length, 200),
                     100 + length / 2,
@@ -128,7 +128,7 @@ for (const [list, place] of Object.entries(OBJECTS)) {
                 assert.equal(schematic.nets.length, 1)
                 assert.equal(
                     schematic.nets[0][list].length,
-                    Math.abs(shift) <= 0.01 ? 1 : 0,
+                    Math.abs(shift) <= 0.16 ? 1 : 0,
                     `length ${length}, shift ${shift}`
                 )
             }
@@ -137,17 +137,17 @@ for (const [list, place] of Object.entries(OBJECTS)) {
 }
 
 /**
- * Verifies the reach beside a slanted wire is the one of two places: some
- * point of the wire is within the tolerance on each axis.
+ * Verifies the reach beside a slanted wire is the one between two objects:
+ * some point of the wire is within it on each axis.
  */
-test('a slanted wire holds what is within the tolerance on each axis', () => {
+test('a slanted wire holds what is within the reach on each axis', () => {
     for (const [dx, dy, connected] of [
-        [0.0174, 0, true],
-        [-0.0174, 0, true],
-        [0.0099, -0.0099, true],
-        [0.0176, 0, false],
-        [0, 0.0234, false],
-        [0.0101, -0.0101, false]
+        [0.2799, 0, true],
+        [-0.2799, 0, true],
+        [0.1599, -0.1599, true],
+        [0.2801, 0, false],
+        [0, 0.3734, false],
+        [0.1601, -0.1601, false]
     ]) {
         const schematic = newSheet()
             .wire(100, 100, 400, 500)
@@ -209,6 +209,127 @@ test('objects beside a long wire complete its net', () => {
 })
 
 /**
+ * Verifies a label and pins that miss a wire by a hair reach its name, the
+ * connectivity report and the canonical elements.
+ */
+test('objects a hair beside a wire complete its net', () => {
+    const document = newSheet()
+        .wire(100, 200, 300, 200)
+        .pins('N1', [99.8425, 200], [300, 200.0394])
+        .netLabel('LINE_A', 200, 200.1575)
+        .parse()
+    const { schematic } = document.extensions.altium.native
+    const ofType = (type) =>
+        document.model.filter((element) => element.type === type)
+
+    assert.deepEqual(schematic.nets.map(outline), [
+        { name: 'LINE_A', labels: ['LINE_A'], pins: ['N1.1', 'N1.2'] }
+    ])
+    assert.deepEqual(openEnds(schematic), {
+        unnamed: 0,
+        labels: 0,
+        ports: 0,
+        pins: 0,
+        junctions: 0
+    })
+    assert.deepEqual(
+        ofType('source_net').map((net) => net.name),
+        ['LINE_A']
+    )
+    assert.deepEqual(
+        ofType('source_port').map((port) => port.connected_source_net_ids),
+        ofType('source_port').map(() => [ofType('source_net')[0].source_net_id])
+    )
+})
+
+/**
+ * Verifies a wire that an object touches decides over a wire close by, and
+ * an object that touches neither of two wires close by joins neither. The
+ * wires are so long that the historical net builder finds none of these
+ * objects.
+ */
+for (const [list, place] of Object.entries(OBJECTS)) {
+    if (list === 'junctions') continue
+
+    test(`the ${list} follow the wire they touch`, () => {
+        const members = (y) =>
+            place(
+                newSheet()
+                    .wire(100, 100, 900, 100)
+                    .wire(100, 100.15, 900, 100.15),
+                500,
+                y
+            )
+                .schematic()
+                .nets.map((net) => net[list].length)
+
+        assert.deepEqual(members(100.005), [1, 0])
+        assert.deepEqual(members(100.145), [0, 1])
+        assert.deepEqual(members(100.075), [0, 0])
+        assert.deepEqual(members(99.9), [1, 0])
+    })
+}
+
+/**
+ * Verifies objects on the wires of different nets connect these nets neither
+ * by lying close to one another nor by an open object between them. Only a
+ * junction there does.
+ */
+test('objects on two wires close by keep the nets apart', () => {
+    const members = (sheet) =>
+        sheet
+            .schematic()
+            .nets.map((net) => [net.name, net.pins.length, net.ports.length])
+
+    for (const gap of [0.0394, 0.0787, 0.1575]) {
+        const sheet = () =>
+            newSheet()
+                .wire(100, 100, 200, 100)
+                .wire(200 + gap, 100, 300, 100)
+                .pins('N1', [200, 100], [300, 100])
+                .netLabel('LINE_A', 200 + gap, 100)
+        const between = 200 + gap / 2
+
+        assert.deepEqual(
+            members(sheet()),
+            [
+                ['UnknownNet0', 1, 0],
+                ['LINE_A', 1, 0]
+            ],
+            `gap ${gap}`
+        )
+        assert.deepEqual(
+            members(sheet().port('GATE_A', between, 100, { vertical: true })),
+            members(sheet()),
+            `gap ${gap} with a port`
+        )
+        assert.deepEqual(
+            members(sheet().junction(between, 100)),
+            [['LINE_A', 2, 0]],
+            `gap ${gap} with a junction`
+        )
+    }
+})
+
+/**
+ * Verifies a bus close by keeps an object open that touches no wire, and does
+ * not take an object from the wire it touches.
+ */
+test('a bus close by connects nothing and parts nothing', () => {
+    const openPins = (y) =>
+        openEnds(
+            newSheet()
+                .wire(100, 100, 900, 100)
+                .bus(100, 100.15, 900, 100.15)
+                .pins('N1', [500, y])
+                .schematic()
+        ).pins
+
+    assert.equal(openPins(100.005), 0)
+    assert.equal(openPins(100.075), 1)
+})
+
+/**
  * Verifies objects that touch one another beside a long wire join its net
  * together, and a supply name they bring joins it to the net of that name.
  */
@@ -255,6 +376,32 @@ test('a drawn line connects nothing', () => {
     assert.deepEqual(open.nets.map(outline), [{ name: 'UnknownNet0' }])
     assert.deepEqual([openEnds(open).ports, openEnds(open).pins], [1, 1])
     assert.deepEqual([openEnds(wired).ports, openEnds(wired).pins], [0, 0])
+})
+
+/**
+ * Verifies objects that meet beside a drawn line are one net like anywhere
+ * else. Only those that the historical net builder has found on the line stay
+ * as they are.
+ */
+test('objects that meet beside a drawn line are connected', () => {
+    const nets = (y) =>
+        newSheet()
+            .pins('N1', [500, y])
+            .powerPort('RAIL_A', 500, y)
+            .drawnLine(100, 200, 900, 200)
+            .schematic()
+            .nets.map((net) => [
+                net.name,
+                net.segments.length,
+                net.pins.length,
+                net.powerPorts.length
+            ])
+
+    assert.deepEqual(nets(200), [['RAIL_A', 1, 1, 1]])
+    assert.deepEqual(nets(200.1), [
+        ['UnknownNet0', 1, 0, 0],
+        ['RAIL_A', 0, 1, 1]
+    ])
 })
 
 /**
