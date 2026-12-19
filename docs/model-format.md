@@ -253,10 +253,10 @@ places apart stay apart, also when their whole units agree. The historical
 net builder is stricter beside a long wire: it compares the cross product of
 the wire segment and the offset of the point with 0.01, which allows a
 sideways offset of 0.01 divided by the length of the segment. The canonical
-import adds the objects that this leaves out, and the historical rule still
-decides whether a wire that ends at a junction meets the wire under it. A
-wire end that is shorter than one unit keeps its stored length; read in whole
-units it had no length and was drawn on to the next aligned pin or wire.
+import adds the objects that this leaves out, and joins a wire that ends at a
+junction with the wire under it by the same rule. A wire end that is shorter
+than one unit keeps its stored length; read in whole units it had no length
+and was drawn on to the next aligned pin or wire.
 
 The companions are joined in a working copy of the record text before the
 historical parser reads it. A field that a record carries more than once
@@ -516,15 +516,18 @@ stay apart.
 - A net without a wire takes at least two such objects, and one of them must be
   something other than a net label. A net label names the net of the object it
   lies on.
-- A junction or a bus entry at the place is listed with the net but connects
-  nothing by itself, and neither does a No ERC marker.
+- A junction joins the wires at its place. Wires that cross at a junction are
+  one net, and the objects at the crossing belong to it. Wires that cross
+  without a junction stay different nets, and nothing is added where they
+  cross.
+- A junction or a bus entry on an object without a wire is listed with the net
+  but makes none by itself, and neither does a No ERC marker.
 - A port is one object with two ends and carries its net from one to the other,
   whichever way its arrow points. A wire at either end gives the port its net,
   wires at both ends are one net, and objects at one end join the net of the
   wire at the other end. Two ports that touch join the nets of their wires.
-- Nothing is connected at a place on a bus, because the wires that leave a bus
-  at one point are different nets, and nothing is added where wires of
-  different nets cross.
+- Nothing is connected at a place on a bus, also not by a junction, because the
+  wires that leave a bus at one point are different nets.
 - Nothing is added to a line that is drawn on the sheet and is not a wire. The
   historical net builder takes such a line for a wire, and what it has found on
   one stays as it is.
@@ -535,10 +538,11 @@ and its net labels in this order, or else the next free `UnknownNetN` with the
 aliases of its pins. A net whose power ports agree on one name joins the net
 that already carries that power port name. The nets of wires keep their place
 and their number in `schematic.nets`, where the first of several nets that a
-port or contact joins takes in the others, and the nets without a wire follow
-in the order of their place on the sheet. The historical `AltiumParser` of the
-extension entry point is unchanged: it forms nets from wires alone and takes
-one end of a port, chosen by its arrow, for the only connection point.
+port or a junction joins takes in the others, and the nets without a wire
+follow in the order of their place on the sheet. The historical `AltiumParser`
+of the extension entry point is unchanged: it forms nets from wires alone,
+joins wires at a junction only when one of them ends there, and takes one end
+of a port, chosen by its arrow, for the only connection point.
 
 In the canonical SchDoc import, every CircuitJSON `source_port` of a pin names
 the component that owns the pin record as its `source_component_id`, whether or

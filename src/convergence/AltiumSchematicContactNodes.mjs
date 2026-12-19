@@ -53,7 +53,8 @@ const MEMBER_LISTS = Object.freeze([
 /**
  * Finds the objects of a schematic that are connected by their place alone:
  * because their connection points lie on one another, or because they lie on
- * a wire whose net misses them.
+ * a wire whose net misses them. A junction connects the wires at its place
+ * in the same way.
  */
 export class AltiumSchematicContactNodes {
     /**
@@ -63,12 +64,13 @@ export class AltiumSchematicContactNodes {
      * and of a bus entry. The objects at one place are connected, and a wire
      * that runs through the place connects them to its net, however long the
      * wire is. A port carries its net from one end to the other, so the
-     * objects and wires at its two ends are one node. A bus entry carries
+     * objects and wires at its two ends are one node. Wires that cross are
+     * different nets unless a junction at the crossing connects them, and
+     * nothing is connected at a crossing without one. A bus entry carries
      * nothing on, because the wires that leave a bus are different nets. For
-     * the same reason nothing is connected at a place on a bus, and nothing
-     * at the crossing of wires that are different nets. A line that is not a
-     * wire connects nothing either; the objects that the historical net
-     * builder has found on one are left as they are.
+     * the same reason nothing is connected at a place on a bus. A line that
+     * is not a wire connects nothing either; the objects that the historical
+     * net builder has found on one are left as they are.
      * @param {Record<string, any>} schematic Native schematic model.
      * @returns {ContactNode[]} Nodes that add an object to a net, make a net or join nets, ordered by their place, lowest first.
      */
@@ -84,7 +86,7 @@ export class AltiumSchematicContactNodes {
         const buses = (schematic.lines || [])
             .filter((line) => line.isBus === true)
             .map((line) => AltiumSchematicContactNodes.#span(line))
-        const netOf = new Map()
+        const netsOf = new Map()
 
         for (const place of AltiumSchematicContactNodes.#groups(
             AltiumSchematicContactNodes.#points(
@@ -96,40 +98,42 @@ export class AltiumSchematicContactNodes {
                 place.flatMap((point) =>
                     spans.filter((span) => rule(span, point))
                 )
-            const [net, ...others] = new Set(
-                at(wires, AltiumSchematicContactNodes.#runsThrough).map(
-                    (wire) => wire.net
+            const meeting = [
+                ...new Set(
+                    at(wires, AltiumSchematicContactNodes.#runsThrough).map(
+                        (wire) => wire.net
+                    )
                 )
-            )
-            const shared =
-                others.length > 0 ||
+            ]
+            const crossing =
+                meeting.length > 1 &&
+                !place.some((point) => point.list === 'junctions')
+            const bus =
                 at(buses, AltiumSchematicContactNodes.#runsThrough).length > 0
             const contact =
                 new Set(place.map((point) => point.object)).size > 1 &&
                 at(drawings, AltiumSchematicContactNodes.#holds).length === 0
 
-            if (shared || (!net && !contact)) continue
+            if (crossing || bus || (!meeting.length && !contact)) continue
 
-            for (const point of place) netOf.set(point, net)
+            for (const point of place) netsOf.set(point, meeting)
         }
 
         const order = new Map(nets.map((net, index) => [net, index]))
 
         return AltiumSchematicContactNodes.#groups(
-            [...netOf.keys()],
+            [...netsOf.keys()],
             (point) => [
-                netOf.get(point),
-                point.list === 'ports' ? point.object : undefined
+                ...netsOf.get(point),
+                ...(point.list === 'ports' ? [point.object] : [])
             ]
         )
             .map((group) =>
                 AltiumSchematicContactNodes.#node(
                     group,
-                    [...new Set(group.map((point) => netOf.get(point)))]
-                        .filter(Boolean)
-                        .sort(
-                            (left, right) => order.get(left) - order.get(right)
-                        )
+                    [
+                        ...new Set(group.flatMap((point) => netsOf.get(point)))
+                    ].sort((left, right) => order.get(left) - order.get(right))
                 )
             )
             .filter(
@@ -138,6 +142,27 @@ export class AltiumSchematicContactNodes {
                     MEMBER_LISTS.some((list) => node[list].length)
             )
             .sort((left, right) => left.y - right.y || left.x - right.x)
+    }
+
+    /**
+     * Returns what tells one object apart from others, in the model and in a
+     * net alike. A copy is known by its list and its position: the historical
+     * net builder takes a pin or connector into a net for its place alone, so
+     * all of them at one position are in the same nets.
+     * @param {string} list Net list that the object belongs to.
+     * @param {Record<string, any>} object Object of the model, or its copy in a net.
+     * @returns {Record<string, any> | string}
+     */
+    static identity(list, object) {
+        return COPIED_LISTS.includes(list)
+            ? [
+                  list,
+                  object.x,
+                  object.y,
+                  object.orientation,
+                  object.length
+              ].join(':')
+            : object
     }
 
     /**
@@ -245,7 +270,7 @@ export class AltiumSchematicContactNodes {
      * Groups the points that lie at the same place, directly or through
      * other points of that place, and the points that share a carrier.
      * @param {ContactPoint[]} points Connection points.
-     * @param {(point: ContactPoint) => (Record<string, any> | undefined)[]} carriersOf Lists the ports and nets that carry a signal from this point to others.
+     * @param {(point: ContactPoint) => Record<string, any>[]} carriersOf Lists the ports and nets that carry a signal from this point to others.
      * @returns {ContactPoint[][]} Groups that hold every point once, each in the order of the points.
      */
     static #groups(points, carriersOf) {
@@ -289,7 +314,7 @@ export class AltiumSchematicContactNodes {
             if (!cells.has(cell)) cells.set(cell, [])
             cells.get(cell).push(index)
 
-            for (const carrier of carriersOf(point).filter(Boolean)) {
+            for (const carrier of carriersOf(point)) {
                 if (carriers.has(carrier)) union(carriers.get(carrier), index)
                 else carriers.set(carrier, index)
             }
@@ -316,14 +341,14 @@ export class AltiumSchematicContactNodes {
      * @returns {ContactNode}
      */
     static #node(points, nets) {
+        const identity = ({ list, object }) =>
+            AltiumSchematicContactNodes.identity(list, object)
         const listed = new Set(
             nets
                 .flatMap((net) => AltiumSchematicContactNodes.#points(net))
-                .map((point) => AltiumSchematicContactNodes.#identity(point))
+                .map(identity)
         )
-        const missing = points.filter(
-            (point) => !listed.has(AltiumSchematicContactNodes.#identity(point))
-        )
+        const missing = points.filter((point) => !listed.has(identity(point)))
 
         return {
             x: points.reduce((x, point) => Math.min(x, point.x), Infinity),
@@ -342,20 +367,6 @@ export class AltiumSchematicContactNodes {
                 ])
             )
         }
-    }
-
-    /**
-     * Returns what tells the object of one point apart from others, in the
-     * model and in a net alike. A copy is known by its list and its place:
-     * the historical net builder takes a pin or connector into a net for its
-     * place alone, so all of them at one place are in the same nets.
-     * @param {ContactPoint} point Connection point.
-     * @returns {Record<string, any> | string}
-     */
-    static #identity(point) {
-        return COPIED_LISTS.includes(point.list)
-            ? point.list + ':' + point.x + ':' + point.y
-            : point.object
     }
 
     /**
