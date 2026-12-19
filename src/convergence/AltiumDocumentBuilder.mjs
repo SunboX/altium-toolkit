@@ -8,6 +8,7 @@ import { CircuitJsonModelAdapter } from '../core/circuit-json/CircuitJsonModelAd
 import { CircuitJsonSchematicImageProjection } from '../core/circuit-json/CircuitJsonSchematicImageProjection.mjs'
 import { AltiumCircuitJsonProjection } from './AltiumCircuitJsonProjection.mjs'
 import { AltiumOleInputTailNormalizer } from './AltiumOleInputTailNormalizer.mjs'
+import { AltiumSchematicContactNetNormalizer } from './AltiumSchematicContactNetNormalizer.mjs'
 import { AltiumSchematicFractionInput } from './AltiumSchematicFractionInput.mjs'
 import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer.mjs'
 import { AltiumSchematicOwnedReadModelNormalizer } from './AltiumSchematicOwnedReadModelNormalizer.mjs'
@@ -33,18 +34,20 @@ export class AltiumDocumentBuilder {
         )
         const native = AltiumSchematicReadModelKeyNormalizer.normalize(
             AltiumSchematicOwnedReadModelNormalizer.normalize(
-                AltiumSchematicSheetEntryNormalizer.normalize(
-                    AltiumSchematicOwnershipNormalizer.normalize(
-                        AltiumSchematicImageNormalizer.normalize(
-                            AltiumSchematicFractionInput.parse(
-                                normalized.input.fileName,
-                                buffer,
-                                (bytes) =>
-                                    AltiumPcbBodyRecordReader.parseDocument(
-                                        normalized.input.fileName,
-                                        bytes,
-                                        report
-                                    )
+                AltiumSchematicContactNetNormalizer.normalize(
+                    AltiumSchematicSheetEntryNormalizer.normalize(
+                        AltiumSchematicOwnershipNormalizer.normalize(
+                            AltiumSchematicImageNormalizer.normalize(
+                                AltiumSchematicFractionInput.parse(
+                                    normalized.input.fileName,
+                                    buffer,
+                                    (bytes) =>
+                                        AltiumPcbBodyRecordReader.parseDocument(
+                                            normalized.input.fileName,
+                                            bytes,
+                                            report
+                                        )
+                                )
                             )
                         )
                     )

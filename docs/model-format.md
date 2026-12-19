@@ -496,6 +496,36 @@ channels, variants, and cross-sheet compilation metadata are preserved through
 the `.PrjPcb` parser, but this schema does not currently emit a compiled
 multi-sheet design netlist.
 
+Objects need no wire between them to be connected. The canonical SchDoc import
+also puts objects on one net whose connection points lie on one another. The
+connection points are the electrical end of a pin, the place of a power port,
+off-sheet connector, net label, or sheet entry, and either end of a port. The
+rule looks at the place and not at the pair of kinds that meets there, so a
+power port on a pin end, two pin ends of different parts, and a port on a
+sheet entry are connected alike. Two points are one place when they differ by
+at most 0.01 document units on each axis, the tolerance with which wire ends
+meet. Objects that are merely close to one another stay apart.
+
+- A net takes at least two such objects, and one of them must be something
+  other than a net label. A net label names the net of the object it lies on.
+- A junction or a bus entry at the place is listed with the net but connects
+  nothing by itself, and neither does a No ERC marker.
+- A port carries its net from one end to the other. Objects at one end join
+  the net of the wire at the other end, whichever way the port points, and two
+  ports that touch join the nets of their wires.
+- A place that a wire touches is left to the nets of wires. Nothing is
+  connected at a place on a bus, because the wires that leave a bus at one
+  point are different nets.
+
+A net that consists of contacts alone has an empty `segments` list. It gets
+its name like a net of wires: from its power ports, its off-sheet connectors,
+and its net labels in this order, or else the next free `UnknownNetN` with the
+aliases of its pins. A net whose power ports agree on one name joins the net
+that already carries that power port name. The nets of wires keep their place
+and their number in `schematic.nets`, and the other nets follow in the order
+of their place on the sheet. The historical `AltiumParser` of the extension
+entry point is unchanged and forms nets from wires alone.
+
 In the canonical SchDoc import, every CircuitJSON `source_port` of a pin names
 the component that owns the pin record as its `source_component_id`, whether or
 not the pin is on a net. The owner index of the pin is read as a native object
@@ -512,7 +542,11 @@ findings flag sheet entries whose local harness type cannot be resolved,
 harness entries without linked signal-harness geometry, and connector type-label
 mismatches. Pin interpretation findings flag hidden name/number labels,
 endpoint symbol markers, and power-like pin names whose recovered electrical
-type is not a power pin.
+type is not a power pin. In the canonical SchDoc import the findings follow the
+nets with their contacts: a pin, port, or label that a net lists is not reported
+as unconnected, orphan, or dangling, whether a wire or a contact put it there.
+The finding for the generated name of a net without wires has a `segmentCount`
+of 0.
 
 Embedded schematic images preserve the raw record geometry and expose
 browser-facing payload metadata. When an embedded stream contains a native
