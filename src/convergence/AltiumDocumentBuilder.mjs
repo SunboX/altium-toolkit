@@ -17,6 +17,7 @@ import { AltiumSchematicReadModelKeyNormalizer } from './AltiumSchematicReadMode
 import { AltiumSchematicSheetEntryNormalizer } from './AltiumSchematicSheetEntryNormalizer.mjs'
 import { AltiumSchematicSheetSizeInput } from './AltiumSchematicSheetSizeInput.mjs'
 import { AltiumSchematicSheetSizeNormalizer } from './AltiumSchematicSheetSizeNormalizer.mjs'
+import { AltiumSchematicTextPlacementNormalizer } from './AltiumSchematicTextPlacementNormalizer.mjs'
 import { ParserInput } from './ParserInput.mjs'
 
 /**
@@ -38,12 +39,14 @@ export class AltiumDocumentBuilder {
             AltiumSchematicOwnedReadModelNormalizer.normalize(
                 AltiumSchematicContactNetNormalizer.normalize(
                     AltiumSchematicSheetEntryNormalizer.normalize(
-                        AltiumSchematicOwnershipNormalizer.normalize(
-                            AltiumSchematicImageNormalizer.normalize(
-                                AltiumDocumentBuilder.#parseNative(
-                                    normalized.input.fileName,
-                                    buffer,
-                                    report
+                        AltiumSchematicTextPlacementNormalizer.normalize(
+                            AltiumSchematicOwnershipNormalizer.normalize(
+                                AltiumSchematicImageNormalizer.normalize(
+                                    AltiumDocumentBuilder.#parseNative(
+                                        normalized.input.fileName,
+                                        buffer,
+                                        report
+                                    )
                                 )
                             )
                         )

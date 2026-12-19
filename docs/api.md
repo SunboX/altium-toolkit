@@ -622,6 +622,20 @@ and both use the first font of the sheet otherwise. Like other viewer text
 they are drawn one unit smaller. The historical harness renderer on its own
 keeps drawing every name level, larger, and further inside the connector.
 
+Net labels, designators, and parameters lie where their record stores them, in
+the native model as well as in the drawing. `x` and `y` of their rows in
+`schematic.texts` are the stored point, and `anchor` and `verticalAnchor` name
+the part of the text that lies on it, which the record stores as the
+justification. A text turned by 90 or 270 degrees turns about that point. A
+text turned by 180 degrees is drawn upright on the opposite side of the point,
+so its justification is read from the other end; free texts follow this rule
+as well. The native editor draws no text mirrored, so a row placed this way
+carries no `isMirrored`; the flag stays in the record in
+`schematic.ownership`. The pins, designators, and symbol bodies around a text
+move nothing. The facade settles the place for the drawing too, so a model of
+the historical parser, which moves and turns texts by those objects, is drawn
+the same way.
+
 PCB SVG output includes stable semantic `data-*` attributes on recovered board,
 copper, pad, via, component, text, and dimension elements. The embedded
 `pcb-semantic-metadata` JSON sidecar uses schema

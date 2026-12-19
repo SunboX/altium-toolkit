@@ -93,6 +93,10 @@ The tests cover:
   models of the historical parser, the record fonts of names and type labels,
   texts that hold markup or replacement patterns, and the preserved drawing
   of every shape
+- Net labels, designators, parameters, and half-turned free texts at the point
+  their record stores, by justification, orientation, and mirror flag, among
+  records that look alike, for texts that differ from their record, and in
+  models of the historical parser
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request
 - Large native-extension ownership, worker round trips, and bounded rejection

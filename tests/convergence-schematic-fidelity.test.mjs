@@ -457,11 +457,11 @@ test('convergence schematic fidelity restores native frame, footer, harness, and
     )
     assert.equal(
         normalized.schematic.texts.find((text) => text.text === '62R').x,
-        118
+        109
     )
     assert.equal(
         normalized.schematic.texts.find((text) => text.text === '0.5W').x,
-        128
+        119
     )
 })
 
@@ -493,8 +493,8 @@ test('convergence schematic renderer emits complete harness geometry in the exis
     assert.match(markup, /fill="var\(--schematic-pin-marker-fill\)"/u)
     assert.doesNotMatch(markup, /#9fc5e8/iu)
     assert.match(markup, /class="schematic-label" x="99"[^>]*>R42</u)
-    assert.match(markup, /class="schematic-label" x="118"[^>]*>62R</u)
-    assert.match(markup, /class="schematic-label" x="128"[^>]*>0\.5W</u)
+    assert.match(markup, /class="schematic-label" x="109"[^>]*>62R</u)
+    assert.match(markup, /class="schematic-label" x="119"[^>]*>0\.5W</u)
     assert.doesNotMatch(markup, /style="[^";]*color:/u)
 })
 

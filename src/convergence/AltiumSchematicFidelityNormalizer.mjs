@@ -5,8 +5,6 @@ import { AltiumSchematicFractionCompanions } from './AltiumSchematicFractionComp
 import { AltiumSchematicHarnessNormalizer } from './AltiumSchematicHarnessNormalizer.mjs'
 import { AltiumSchematicSheetSizeNormalizer } from './AltiumSchematicSheetSizeNormalizer.mjs'
 import { ParserUtils } from '../core/altium/ParserUtils.mjs'
-import { SchematicTypography } from '../ui/SchematicTypography.mjs'
-import { SchematicRotatedOwnerTextPlacement } from '../ui/SchematicRotatedOwnerTextPlacement.mjs'
 
 const PRIMITIVE_FAMILIES = Object.freeze([
     'lines',
@@ -37,17 +35,10 @@ export class AltiumSchematicFidelityNormalizer {
             schematic,
             records
         )
-        const ownerBounds =
-            AltiumSchematicFidelityNormalizer.#collectOwnerBounds(schematic)
-        const footerTexts =
-            AltiumSchematicFidelityNormalizer.#resolveFooterTexts(
-                schematic.texts || [],
-                records,
-                sheet
-            )
-        const texts = AltiumSchematicFidelityNormalizer.#placeOwnerTexts(
-            footerTexts,
-            ownerBounds
+        const texts = AltiumSchematicFidelityNormalizer.#resolveFooterTexts(
+            schematic.texts || [],
+            records,
+            sheet
         ).filter((text) => String(text?.recordType || '') !== '217')
         const harnesses = AltiumSchematicFidelityNormalizer.#normalizeHarnesses(
             schematic,
@@ -417,32 +408,6 @@ export class AltiumSchematicFidelityNormalizer {
     }
 
     /**
-     * Moves right-side vertical component parameters clear of owner bodies.
-     * @param {Record<string, any>[]} texts Schematic text rows.
-     * @param {Map<string, { minX: number, minY: number, maxX: number, maxY: number }>} ownerBounds Owner bounds.
-     * @returns {Record<string, any>[]} Original or placed texts.
-     */
-    static #placeOwnerTexts(texts, ownerBounds) {
-        let changed = false
-        const placedTexts = texts.map((text) => {
-            const viewerFontSize =
-                SchematicTypography.resolveViewerFontSize(text?.fontSize) || 0
-            const x = SchematicRotatedOwnerTextPlacement.resolveX(
-                text,
-                text?.x,
-                viewerFontSize,
-                ownerBounds
-            )
-            if (x === Number(text?.x)) return text
-
-            changed = true
-            return { ...text, x }
-        })
-
-        return changed ? placedTexts : texts
-    }
-
-    /**
      * Completes harness child ownership from explicit and additional-list
      * rows, and the side of every harness connector from its own record.
      * @param {Record<string, any>} schematic Native schematic model.
@@ -661,33 +626,6 @@ export class AltiumSchematicFidelityNormalizer {
             ),
             color: ParserUtils.toColor(fields.COLOR, '#000000')
         }
-    }
-
-    /**
-     * Collects owner envelopes for rotated parameter placement.
-     * @param {Record<string, any>} schematic Native schematic model.
-     * @returns {Map<string, { minX: number, minY: number, maxX: number, maxY: number }>}
-     */
-    static #collectOwnerBounds(schematic) {
-        const ownerBounds = new Map()
-        for (const primitive of PRIMITIVE_FAMILIES.flatMap(
-            (family) => schematic[family] || []
-        )) {
-            const owner = String(primitive?.ownerIndex || '').trim()
-            const bounds = AltiumSchematicFidelityNormalizer.#bounds(primitive)
-            if (!owner || !bounds) continue
-
-            const current = ownerBounds.get(owner)
-            if (!current) {
-                ownerBounds.set(owner, { ...bounds })
-                continue
-            }
-            current.minX = Math.min(current.minX, bounds.minX)
-            current.minY = Math.min(current.minY, bounds.minY)
-            current.maxX = Math.max(current.maxX, bounds.maxX)
-            current.maxY = Math.max(current.maxY, bounds.maxY)
-        }
-        return ownerBounds
     }
 
     /**
