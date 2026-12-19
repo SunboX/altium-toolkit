@@ -67,7 +67,7 @@
         "check:features": "node scripts/check-feature-preservation.mjs"
     },
     "dependencies": {
-        "circuitjson-toolkit": "^1.4.7",
+        "circuitjson-toolkit": "^1.4.8",
         "fflate": "^0.8.2"
     },
     "devDependencies": {
