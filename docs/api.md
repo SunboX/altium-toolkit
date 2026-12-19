@@ -589,11 +589,15 @@ signal harness of the connector starts. The facade settles the side for the
 drawing as well, so a model of the historical parser, which reads every
 connector as a left one, is drawn the same way.
 
-The name of a harness entry keeps 8 units from the connector edge its entry
+The name of a harness entry keeps 5 units from the connector edge its entry
 lies on and extends into the connector. It reads from left to right on the
 left and right side and from bottom to top on the top and bottom side, where
-the entries lie side by side, centred on the axis of the entry. The
-historical harness renderer on its own keeps drawing every name level.
+the entries lie side by side, centred on the axis of the entry. The name uses
+the font its record names in `TextFontID` and the type label the font its
+record names in `FontID`, which the facade reads from `schematic.ownership`,
+and both use the first font of the sheet otherwise. Like other viewer text
+they are drawn one unit smaller. The historical harness renderer on its own
+keeps drawing every name level, larger, and further inside the connector.
 
 PCB SVG output includes stable semantic `data-*` attributes on recovered board,
 copper, pad, via, component, text, and dimension elements. The embedded

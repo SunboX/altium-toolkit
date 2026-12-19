@@ -79,10 +79,11 @@ The tests cover:
 - Harness connectors read and drawn with their brace on the side their record
   stores, on all four sides and under both field spellings, in compound
   documents, in plain record text, and in models of the historical parser
-- Harness entry names drawn upright on the top and bottom side of their
-  connector on plain and bordered sheets and in models of the historical
-  parser, names that hold markup or replacement patterns, and the preserved
-  drawing of everything else
+- Harness entry names drawn inside the edge of their entry on all four sides,
+  upright on the top and bottom side, on plain and bordered sheets and in
+  models of the historical parser, the record fonts of names and type labels,
+  texts that hold markup or replacement patterns, and the preserved drawing
+  of every shape
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request
 - Large native-extension ownership, worker round trips, and bounded rejection

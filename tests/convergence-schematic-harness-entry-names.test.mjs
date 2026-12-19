@@ -13,12 +13,13 @@ import { SchematicOwnedRecordTestFactory } from './core/SchematicOwnedRecordTest
 const Streams = SchematicNativeStreamTestFactory
 const Records = SchematicOwnedRecordTestFactory
 // Fake sheet of 400 by 300 units without a border, so a point at the height
-// y is drawn at 300 - y.
+// y is drawn at 300 - y. Its second and third font differ from the first.
 const SHEET =
     '|RECORD=31|CustomX=400|CustomY=300|VisibleGridSize=10|SnapGridSize=5' +
     '|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=20|CustomXZones=6' +
-    '|CustomYZones=4|FontIdCount=1|Size1=10|FontName1=Times New Roman' +
-    '|Bold1=F|Rotation1=0'
+    '|CustomYZones=4|FontIdCount=3|Size1=10|FontName1=Times New Roman' +
+    '|Bold1=F|Rotation1=0|Size2=14|FontName2=Arial|Bold2=T|Rotation2=0' +
+    '|Size3=8|FontName3=Courier New|Italic3=T|Bold3=F|Rotation3=0'
 // The same sheet with a border around a custom-size drawing frame. The
 // historical renderer draws its content one margin of 20 units lower.
 const BORDERED_SHEET = SHEET.replace(
@@ -29,69 +30,136 @@ const BORDERED_SHEET = SHEET.replace(
 // entries lie on. It spans 200 to 300 across and is drawn from 80 down to
 // 160. Its three entries follow each other 10 units apart, from 20 units
 // along their edge on. A case names the fields that store the two sides,
-// where the entries are drawn, and where their names are anchored: 8 units
-// inside the edge, with the baseline 3 units off the axis of the entry.
-const LEVEL_EDGE_CASES = [
+// where the entries are drawn, and where their names are anchored: 5 units
+// inside the edge, with the baseline a third of the 9 unit font off the axis
+// of the entry.
+const EDGE_CASES = [
+    {
+        connectorSide: '|HarnessConnectorSide=1',
+        entrySide: '',
+        isUpright: false,
+        dots: [
+            { x: 200, y: 100 },
+            { x: 200, y: 110 },
+            { x: 200, y: 120 }
+        ],
+        names: [
+            { x: 205, y: 103, anchor: 'start' },
+            { x: 205, y: 113, anchor: 'start' },
+            { x: 205, y: 123, anchor: 'start' }
+        ]
+    },
+    {
+        connectorSide: '',
+        entrySide: '|Side=1',
+        isUpright: false,
+        dots: [
+            { x: 300, y: 100 },
+            { x: 300, y: 110 },
+            { x: 300, y: 120 }
+        ],
+        names: [
+            { x: 295, y: 103, anchor: 'end' },
+            { x: 295, y: 113, anchor: 'end' },
+            { x: 295, y: 123, anchor: 'end' }
+        ]
+    },
     {
         connectorSide: '|HarnessConnectorSide=2',
         entrySide: '|Side=3',
+        isUpright: true,
         dots: [
             { x: 220, y: 160 },
             { x: 230, y: 160 },
             { x: 240, y: 160 }
         ],
         names: [
-            { x: 223, y: 152, anchor: 'start' },
-            { x: 233, y: 152, anchor: 'start' },
-            { x: 243, y: 152, anchor: 'start' }
+            { x: 223, y: 155, anchor: 'start' },
+            { x: 233, y: 155, anchor: 'start' },
+            { x: 243, y: 155, anchor: 'start' }
         ]
     },
     {
         connectorSide: '|HarnessConnectorSide=3',
         entrySide: '|Side=2',
+        isUpright: true,
         dots: [
             { x: 220, y: 80 },
             { x: 230, y: 80 },
             { x: 240, y: 80 }
         ],
         names: [
-            { x: 223, y: 88, anchor: 'end' },
-            { x: 233, y: 88, anchor: 'end' },
-            { x: 243, y: 88, anchor: 'end' }
+            { x: 223, y: 85, anchor: 'end' },
+            { x: 233, y: 85, anchor: 'end' },
+            { x: 243, y: 85, anchor: 'end' }
         ]
     }
 ]
-const NAMES = ['LANE_A', 'LANE_B', 'LANE_C']
+const NAMES = ['LANE_A', 'LANE_B', 'LANE_C', 'LANE_D']
 
 /**
- * Builds the fake compound document of one case with the connector and its
- * entries in the auxiliary stream, whose first connector owns the records
- * without an owner number.
- * @param {{ connectorSide: string, entrySide: string }} edgeCase Edge case.
+ * Builds the records of a fake harness connector, its entries, and its type
+ * label. They carry no owner number, as the records of the first connector
+ * of an auxiliary stream do.
+ * @param {string} connectorFields Further fields of the connector.
+ * @param {string[]} entryFields Further fields of each entry; the entries take their names in order.
+ * @param {string} [typeFields] Fields of the type label; none draws no label.
+ * @returns {string[]}
+ */
+function connectorRecords(connectorFields, entryFields, typeFields) {
+    return [
+        '|RECORD=215|OwnerPartId=-1|Location.X=200|Location.Y=220|XSize=100' +
+            '|YSize=80|LineWidth=1|Color=15254943|AreaColor=15911604' +
+            '|PrimaryConnectionPosition=50' +
+            connectorFields,
+        ...entryFields.map(
+            (fields, index) =>
+                '|RECORD=216|OwnerIndexAdditionalList=T|OwnerPartId=-1' +
+                '|DistanceFromTop=' +
+                (2 + index) +
+                '|Color=8388608|AreaColor=15911604|TextColor=8388608' +
+                '|TextStyle=Full' +
+                fields +
+                '|Name=' +
+                NAMES[index]
+        ),
+        ...(typeFields === undefined
+            ? []
+            : [
+                  '|RECORD=217|OwnerIndexAdditionalList=T|IndexInSheet=-1' +
+                      '|OwnerPartId=-1|Location.X=200|Location.Y=225' +
+                      '|Color=8388608' +
+                      typeFields +
+                      '|Text=BUS_A'
+              ])
+    ]
+}
+
+/**
+ * Builds the fake compound document of a sheet whose auxiliary stream holds
+ * the given records.
  * @param {string} sheet Sheet record.
+ * @param {string[]} records Records of the auxiliary stream.
  * @returns {ArrayBuffer}
  */
-function connectorDocument(edgeCase, sheet) {
+function compoundDocument(sheet, records) {
     return Streams.document({
         FileHeader: [Streams.streamHeader, sheet],
-        Additional: [
-            Streams.streamHeader,
-            '|RECORD=215|OwnerPartId=-1|Location.X=200|Location.Y=220' +
-                '|XSize=100|YSize=80|LineWidth=1|Color=15254943' +
-                '|AreaColor=15911604|PrimaryConnectionPosition=50' +
-                edgeCase.connectorSide,
-            ...NAMES.map(
-                (name, index) =>
-                    '|RECORD=216|OwnerIndexAdditionalList=T|OwnerPartId=-1' +
-                    edgeCase.entrySide +
-                    '|DistanceFromTop=' +
-                    (2 + index) +
-                    '|Color=8388608|AreaColor=15911604|TextColor=8388608' +
-                    '|TextFontID=1|TextStyle=Full|Name=' +
-                    name
-            )
-        ]
+        Additional: [Streams.streamHeader, ...records]
     })
+}
+
+/**
+ * Reads one fake document as the facade hands it to the renderer and as the
+ * historical parser leaves it.
+ * @param {ArrayBuffer | string} data Document bytes or record text.
+ * @returns {Record<string, any>[]} Both renderer documents.
+ */
+function renderDocuments(data) {
+    return [
+        Records.parse(data).extensions.altium.native,
+        Records.historicalDocument(data)
+    ]
 }
 
 /**
@@ -143,16 +211,37 @@ function drawnTexts(markup, className) {
 }
 
 /**
- * Reads the font and color of one drawn text.
+ * Reads the color, family, weight, and style of one drawn text.
  * @param {{ attributes: Record<string, string> }} text Drawn text.
  * @returns {Record<string, string>}
  */
 function look(text) {
     return Object.fromEntries(
         Object.entries(text.attributes).filter(
-            ([name]) => name === 'fill' || name.startsWith('font-')
+            ([name]) =>
+                name === 'fill' ||
+                (name.startsWith('font-') && name !== 'font-size')
         )
     )
+}
+
+/**
+ * Lists the font of every harness text in drawing order, the names of the
+ * entries before the type labels.
+ * @param {string} markup Schematic markup.
+ * @returns {[string, number, string, string, string | undefined][]} Text, font size, family, weight and style.
+ */
+function drawnFonts(markup) {
+    return [
+        ...drawnTexts(markup, 'schematic-harness-entry-label'),
+        ...drawnTexts(markup, 'schematic-harness-type')
+    ].map(({ text, attributes: drawn }) => [
+        text,
+        Number(drawn['font-size']),
+        drawn['font-family'],
+        drawn['font-weight'],
+        drawn['font-style']
+    ])
 }
 
 /**
@@ -171,36 +260,41 @@ function drawnDots(markup) {
 }
 
 /**
- * Removes the names of the harness entries from markup.
- * @param {string} markup Schematic or harness markup.
+ * Removes the names of the harness entries and the type labels from markup.
+ * @param {string} markup Harness markup.
  * @returns {string}
  */
-function withoutEntryNames(markup) {
+function withoutTexts(markup) {
     return markup.replaceAll(
-        /<text class="schematic-harness-entry-label"[^>]*>[^<]*<\/text>/g,
+        /<text class="schematic-harness-(?:entry-label|type)"[^>]*>[^<]*<\/text>/g,
         ''
     )
 }
 
 /**
- * Verifies the names of entries that lie side by side on the top or bottom
- * edge of a harness connector read from bottom to top, centred on the axis
- * of their entry, and extend from their edge into the connector, on a plain
- * sheet and on a bordered one, whether the document was normalized on import
- * or comes from the historical parser. The entries stay on their edge.
+ * Verifies the names of harness entries begin 5 units inside the edge their
+ * entry lies on, centred on the axis of the entry, and extend into the
+ * connector: level on the left and right side and from bottom to top on the
+ * top and bottom side, where the entries lie side by side. This holds on a
+ * plain sheet and on a bordered one, whether the document was normalized on
+ * import or comes from the historical parser. The entries stay on their
+ * edge.
  */
-test('schematic renderer turns harness entry names on the top and bottom side', () => {
-    for (const edgeCase of LEVEL_EDGE_CASES) {
+test('schematic renderer draws harness entry names inside the edge of their entry', () => {
+    for (const edgeCase of EDGE_CASES) {
         for (const [sheet, shift] of [
             [SHEET, 0],
             [BORDERED_SHEET, 20]
         ]) {
-            const data = connectorDocument(edgeCase, sheet)
+            const data = compoundDocument(
+                sheet,
+                connectorRecords(
+                    edgeCase.connectorSide,
+                    edgeCase.dots.map(() => edgeCase.entrySide)
+                )
+            )
 
-            for (const documentModel of [
-                Records.parse(data).extensions.altium.native,
-                Records.historicalDocument(data)
-            ]) {
+            for (const documentModel of renderDocuments(data)) {
                 const markup = SchematicSvgRenderer.render(documentModel)
                 const names = drawnTexts(
                     markup,
@@ -209,7 +303,7 @@ test('schematic renderer turns harness entry names on the top and bottom side', 
 
                 assert.deepEqual(
                     names.map((name) => name.text),
-                    NAMES
+                    ['LANE_A', 'LANE_B', 'LANE_C']
                 )
                 assert.deepEqual(
                     names.map(({ attributes: name }) => ({
@@ -222,7 +316,9 @@ test('schematic renderer turns harness entry names on the top and bottom side', 
                 for (const { attributes: name } of names) {
                     assert.equal(
                         name.transform,
-                        'rotate(-90 ' + name.x + ' ' + name.y + ')'
+                        edgeCase.isUpright
+                            ? 'rotate(-90 ' + name.x + ' ' + name.y + ')'
+                            : undefined
                     )
                 }
                 assert.deepEqual(
@@ -238,13 +334,57 @@ test('schematic renderer turns harness entry names on the top and bottom side', 
 })
 
 /**
- * Verifies only the names on the top and bottom side leave the drawing of
- * the preserved renderer, which keeps drawing everything else: the signal
- * harnesses, the connectors, their entries, the names on the left and right
- * side, and the type labels. A turned name changes its place and direction
- * and keeps its font and color.
+ * Verifies the name of an entry and the type label are drawn in the font
+ * their records name, one unit smaller as every viewer text, and in the
+ * first font of the sheet when the record names none or one the sheet does
+ * not have. A name stays centred on the axis of its entry, so its baseline
+ * follows the size of its font. The records are read in compound documents
+ * under both field spellings and in plain record text.
  */
-test('harness renderer keeps the preserved drawing apart from the turned names', () => {
+test('schematic renderer draws harness texts in the font of their record', () => {
+    const records = connectorRecords(
+        '',
+        ['|TextFontID=2', '|TextFontID=1', '', '|TextFontID=7'],
+        '|FontID=3'
+    )
+    const expected = [
+        ['LANE_A', 13, 'Arial', '700', undefined],
+        ['LANE_B', 9, 'Times New Roman', '400', undefined],
+        ['LANE_C', 9, 'Times New Roman', '400', undefined],
+        ['LANE_D', 9, 'Times New Roman', '400', undefined],
+        ['BUS_A', 7, 'Courier New', '400', 'italic']
+    ]
+
+    for (const data of [
+        compoundDocument(SHEET, records),
+        compoundDocument(SHEET, records.map(Records.upperCased)),
+        '|HEADER=Schematic Document' + SHEET + records.join('')
+    ]) {
+        for (const documentModel of renderDocuments(data)) {
+            const markup = SchematicSvgRenderer.render(documentModel)
+            const dots = drawnDots(markup)
+
+            assert.deepEqual(drawnFonts(markup), expected)
+            // A third of 13 and of 9 units.
+            assert.deepEqual(
+                drawnTexts(markup, 'schematic-harness-entry-label').map(
+                    ({ attributes: name }, index) =>
+                        Number((Number(name.y) - dots[index].y).toFixed(2))
+                ),
+                [4.33, 3, 3, 3]
+            )
+        }
+    }
+})
+
+/**
+ * Verifies the harness renderer leaves every shape to the preserved
+ * renderer: the signal harnesses, the connectors, and the dots of their
+ * entries. Every text keeps its content, its color, and the first font of
+ * the sheet and is drawn one unit smaller; the type labels also keep their
+ * place.
+ */
+test('harness renderer takes every shape from the preserved renderer', () => {
     const signalHarnesses = [
         {
             points: [
@@ -254,18 +394,28 @@ test('harness renderer keeps the preserved drawing apart from the turned names',
             lineWidth: 1
         }
     ]
-    const sheet = {
-        fonts: { 1: { size: 12, family: 'Arial', bold: true, italic: true } }
-    }
-    const sideEntries = [
+    const entries = [
         { name: 'LANE_A', side: 'right', distanceFromTop: 20 },
         { name: 'LANE_B', side: 'left', distanceFromTop: 30 },
         // An entry without a side is drawn on the right side.
-        { name: 'LANE_C', distanceFromTop: 40 }
-    ]
-    const levelEntries = [
+        { name: 'LANE_C', distanceFromTop: 40 },
         { name: 'LANE_D', side: 'top', distanceFromTop: 20 },
-        { name: 'LANE_E', side: 'bottom', distanceFromTop: 30 }
+        { name: 'LANE_E', side: 'bottom', distanceFromTop: 30 },
+        // An entry without a name is drawn as a dot on every side.
+        ...['left', 'right', 'top', 'bottom'].map((side) => ({
+            side,
+            distanceFromTop: 50
+        }))
+    ]
+    const sheets = [
+        {
+            fonts: {
+                1: { size: 12, family: 'Arial', bold: true, italic: true }
+            }
+        },
+        // A sheet without a font table has the default font.
+        {},
+        undefined
     ]
 
     for (const harnesses of [
@@ -275,61 +425,77 @@ test('harness renderer keeps the preserved drawing apart from the turned names',
         { signalHarnesses },
         { connectors: [modelConnector(undefined)] },
         { connectors: [modelConnector([])] },
-        { signalHarnesses, connectors: [modelConnector(sideEntries)] },
-        // An entry without a name is drawn as a dot on every side.
-        { connectors: [modelConnector([{ side: 'top' }, { side: 'bottom' }])] }
-    ]) {
-        assert.equal(
-            SchematicHarnessRenderer.buildMarkup(harnesses, 200, sheet),
-            LegacySchematicHarnessRenderer.buildMarkup(harnesses, 200, sheet)
-        )
-    }
-
-    const mixed = {
-        signalHarnesses,
-        connectors: [
-            modelConnector(sideEntries),
-            modelConnector([levelEntries[0], ...sideEntries, levelEntries[1]]),
-            modelConnector(levelEntries, { typeLabel: undefined })
-        ]
-    }
-    const snapshot = structuredClone(mixed)
-    const markup = SchematicHarnessRenderer.buildMarkup(mixed, 200, sheet)
-    const preserved = LegacySchematicHarnessRenderer.buildMarkup(
-        mixed,
-        200,
-        sheet
-    )
-    const names = drawnTexts(markup, 'schematic-harness-entry-label')
-    const preservedNames = drawnTexts(
-        preserved,
-        'schematic-harness-entry-label'
-    )
-
-    assert.deepEqual(mixed, snapshot)
-    assert.equal(withoutEntryNames(markup), withoutEntryNames(preserved))
-    assert.deepEqual(
-        names.map((name) => name.text),
-        preservedNames.map((name) => name.text)
-    )
-    for (const [index, name] of names.entries()) {
-        const level = preservedNames[index]
-
-        if (['LANE_D', 'LANE_E'].includes(name.text)) {
-            assert.match(name.attributes.transform, /^rotate\(-90 /)
-            assert.deepEqual(look(name), look(level))
-        } else {
-            assert.deepEqual(name, level)
+        {
+            signalHarnesses,
+            connectors: [
+                ...['left', 'right', 'top', 'bottom'].map((side) =>
+                    modelConnector(entries, { side })
+                ),
+                modelConnector(entries, { typeLabel: undefined }),
+                modelConnector(entries, { typeLabel: null })
+            ]
         }
+    ]) {
+        const snapshot = structuredClone(harnesses)
+
+        for (const sheet of sheets) {
+            const markup = SchematicHarnessRenderer.buildMarkup(
+                harnesses,
+                200,
+                { sheet }
+            )
+            const preserved = LegacySchematicHarnessRenderer.buildMarkup(
+                harnesses,
+                200,
+                sheet
+            )
+
+            assert.equal(withoutTexts(markup), withoutTexts(preserved))
+            for (const className of [
+                'schematic-harness-entry-label',
+                'schematic-harness-type'
+            ]) {
+                const texts = drawnTexts(markup, className)
+                const preservedTexts = drawnTexts(preserved, className)
+
+                assert.deepEqual(
+                    texts.map((text) => [
+                        text.text,
+                        look(text),
+                        Number(text.attributes['font-size'])
+                    ]),
+                    preservedTexts.map((text) => [
+                        text.text,
+                        look(text),
+                        Number(text.attributes['font-size']) - 1
+                    ])
+                )
+            }
+            assert.deepEqual(
+                drawnTexts(markup, 'schematic-harness-type').map(
+                    ({ attributes: label }) => [
+                        label.x,
+                        label.y,
+                        label['text-anchor']
+                    ]
+                ),
+                (harnesses?.connectors || [])
+                    .filter((connector) => connector.typeLabel)
+                    .map(() => ['60', '80', 'start'])
+            )
+        }
+
+        assert.deepEqual(harnesses, snapshot)
     }
 })
 
 /**
- * Verifies every turned name lies in the group of its own entry next to the
- * dot of that entry, and is drawn as it is stored, even when it holds
- * markup or the replacement patterns of a string replacement.
+ * Verifies every name lies in the group of its own entry next to the dot of
+ * that entry and every type label in the group of its own connector, and
+ * both are drawn as they are stored, even when they hold markup or the
+ * replacement patterns of a string replacement.
  */
-test('harness renderer draws every turned name with its own entry', () => {
+test('harness renderer draws every text with its own entry or connector', () => {
     const stored = [
         'LANE$&A',
         "LANE$'B",
@@ -347,41 +513,60 @@ test('harness renderer draws every turned name with its own entry', () => {
         'LANE$$C'
     ]
 
-    for (const side of ['top', 'bottom']) {
+    // Where a name begins or ends, seen from the dot of its entry.
+    for (const [side, dx, dy] of [
+        ['left', 5, 3],
+        ['right', -5, 3],
+        ['top', 3, 5],
+        ['bottom', 3, -5]
+    ]) {
+        const entries = stored.map((name, index) => ({
+            name,
+            side,
+            distanceFromTop: 10 * (index + 1)
+        }))
         const markup = SchematicHarnessRenderer.buildMarkup(
             {
-                connectors: [
-                    modelConnector(
-                        stored.map((name, index) => ({
-                            name,
-                            side,
-                            distanceFromTop: 10 * (index + 1)
-                        }))
-                    )
-                ]
+                connectors: stored.map((text, index) =>
+                    modelConnector(entries, {
+                        typeLabel: { text, x: 60, y: 10 * index }
+                    })
+                )
             },
-            200,
-            {}
+            200
         )
-        const groups = [
-            ...markup.matchAll(
-                /<g class="schematic-harness-entry">(<circle [^>]*>)(?:(<text [^>]*>)([^<]*)<\/text>)?<\/g>/g
-            )
-        ]
+        const connectors = markup
+            .split('<g class="schematic-harness-connector">')
+            .slice(1)
 
-        assert.deepEqual(
-            groups.map((group) => group[3]),
-            escaped
-        )
-        assert.deepEqual(
-            groups.map((group) => Number(attributes(group[1]).cx)),
-            stored.map((name, index) => 50 + 10 * index)
-        )
-        for (const group of groups.filter((entry) => entry[2])) {
-            assert.equal(
-                Number(attributes(group[2]).x),
-                Number(attributes(group[1]).cx) + 3
+        assert.equal(connectors.length, stored.length)
+        for (const [index, connector] of connectors.entries()) {
+            const groups = [
+                ...connector.matchAll(
+                    /<g class="schematic-harness-entry">(<circle [^>]*>)(?:(<text [^>]*>)([^<]*)<\/text>)?<\/g>/g
+                )
+            ]
+            // The type label follows the last entry in its connector.
+            const [, label, labelText] =
+                connector
+                    .slice(groups.at(-1).index + groups.at(-1)[0].length)
+                    .match(/^(?:(<text [^>]*>)([^<]*)<\/text>)?<\/g>$/) || []
+
+            assert.deepEqual(
+                groups.map((group) => group[3]),
+                escaped
             )
+            for (const group of groups.filter((entry) => entry[2])) {
+                const dot = attributes(group[1])
+                const name = attributes(group[2])
+
+                assert.equal(Number(name.x), Number(dot.cx) + dx)
+                assert.equal(Number(name.y), Number(dot.cy) + dy)
+            }
+            assert.equal(labelText, escaped[index])
+            if (labelText) {
+                assert.equal(Number(attributes(label).y), 200 - 10 * index)
+            }
         }
     }
 })

@@ -6,6 +6,7 @@ import { SchematicProjectParameterResolver } from '../core/altium/SchematicProje
 import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer.mjs'
 import { AltiumSchematicNativeFooterOwnerAligner } from './AltiumSchematicNativeFooterOwnerAligner.mjs'
 import { AltiumSchematicFidelityNormalizer } from './AltiumSchematicFidelityNormalizer.mjs'
+import { AltiumSchematicHarnessFonts } from './AltiumSchematicHarnessFonts.mjs'
 import { AltiumSchematicSheetEntryFonts } from './AltiumSchematicSheetEntryFonts.mjs'
 import { SchematicSheetEntryRenderer } from './SchematicSheetEntryRenderer.mjs'
 import { SchematicHarnessRenderer } from './SchematicHarnessRenderer.mjs'
@@ -139,7 +140,10 @@ export class SchematicSvgRenderer {
         const harnessMarkup = SchematicHarnessRenderer.buildMarkup(
             schematic?.harnesses,
             SchematicSvgRenderer.#contentHeight(schematic?.sheet),
-            schematic?.sheet || {}
+            {
+                sheet: schematic?.sheet,
+                fonts: AltiumSchematicHarnessFonts.byText(schematic)
+            }
         )
         if (!harnessMarkup) return markup
 

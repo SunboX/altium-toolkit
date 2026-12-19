@@ -479,7 +479,7 @@ test('convergence schematic renderer emits complete harness geometry in the exis
     assert.match(markup, />DATA_BUS</u)
     assert.match(
         markup,
-        /class="schematic-harness-entry-label" x="102"[^>]*fill="var\(--schematic-default-ink-color\)" text-anchor="end"/u
+        /class="schematic-harness-entry-label" x="105"[^>]*fill="var\(--schematic-default-ink-color\)" text-anchor="end"/u
     )
     assert.match(
         markup,
