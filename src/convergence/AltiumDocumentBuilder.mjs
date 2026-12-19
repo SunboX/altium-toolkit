@@ -13,6 +13,7 @@ import { AltiumSchematicFractionInput } from './AltiumSchematicFractionInput.mjs
 import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer.mjs'
 import { AltiumSchematicOwnedReadModelNormalizer } from './AltiumSchematicOwnedReadModelNormalizer.mjs'
 import { AltiumSchematicOwnershipNormalizer } from './AltiumSchematicOwnershipNormalizer.mjs'
+import { AltiumSchematicPinLabelNormalizer } from './AltiumSchematicPinLabelNormalizer.mjs'
 import { AltiumSchematicPowerPortDirectionNormalizer } from './AltiumSchematicPowerPortDirectionNormalizer.mjs'
 import { AltiumSchematicReadModelKeyNormalizer } from './AltiumSchematicReadModelKeyNormalizer.mjs'
 import { AltiumSchematicSheetEntryNormalizer } from './AltiumSchematicSheetEntryNormalizer.mjs'
@@ -40,14 +41,16 @@ export class AltiumDocumentBuilder {
             AltiumSchematicOwnedReadModelNormalizer.normalize(
                 AltiumSchematicContactNetNormalizer.normalize(
                     AltiumSchematicSheetEntryNormalizer.normalize(
-                        AltiumSchematicPowerPortDirectionNormalizer.normalize(
-                            AltiumSchematicTextPlacementNormalizer.normalize(
-                                AltiumSchematicOwnershipNormalizer.normalize(
-                                    AltiumSchematicImageNormalizer.normalize(
-                                        AltiumDocumentBuilder.#parseNative(
-                                            normalized.input.fileName,
-                                            buffer,
-                                            report
+                        AltiumSchematicPinLabelNormalizer.normalize(
+                            AltiumSchematicPowerPortDirectionNormalizer.normalize(
+                                AltiumSchematicTextPlacementNormalizer.normalize(
+                                    AltiumSchematicOwnershipNormalizer.normalize(
+                                        AltiumSchematicImageNormalizer.normalize(
+                                            AltiumDocumentBuilder.#parseNative(
+                                                normalized.input.fileName,
+                                                buffer,
+                                                report
+                                            )
                                         )
                                     )
                                 )

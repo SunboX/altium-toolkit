@@ -106,6 +106,15 @@ The tests cover:
   connectors, under both field spellings, in compound documents and plain
   record text, whatever wire or pin ends on them, among records that look
   alike, with their nets unchanged, and in models of the historical parser
+- Pin names and numbers shown as the record of the pin stores it: every value of
+  its label bits, hidden pins, pins that lie on each other, display modes,
+  overlined names, both field spellings, pins without a stored number, the pins
+  of the nets, the findings of the connectivity report, and models of the
+  historical parser
+- Pin labels drawn at one distance from their symbol on all four sides, on plain
+  sheets and on bordered sheets of known and unknown size, for pins of every
+  length and marker, beside texts that repeat them, with names that hold markup
+  or replacement patterns, and in the group that ties the pin to its net
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request
 - Large native-extension ownership, worker round trips, and bounded rejection

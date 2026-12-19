@@ -366,8 +366,8 @@ Native component records retain `schematicDesignatorVisible`. The
 `SchematicSvgRenderer` convergence facade uses that structural field to
 suppress only hidden fallback labels while preserving the caller-owned native
 model. It delegates SVG generation to the pinned historical renderer, apart
-from signal harnesses, sheet entries, and the border zones of a sheet of known
-size, which it draws itself.
+from pin labels, signal harnesses, sheet entries, and the border zones of a
+sheet of known size, which it draws itself.
 
 `schematic.renderDiagnostics` is an optional structured sidecar for rendering
 fallback decisions. Font-family fallbacks are emitted with code
@@ -442,9 +442,10 @@ findings flag sheet entries whose local harness type cannot be resolved,
 harness entries without linked signal-harness geometry, and connector type-label
 mismatches. Pin interpretation findings flag hidden name/number labels,
 endpoint symbol markers, and power-like pin names whose recovered electrical
-type is not a power pin. In the canonical SchDoc import the findings follow the
-nets with their contacts: a pin, port, or label that a net lists is not reported
-as unconnected, orphan, or dangling, whether a wire or a contact put it there.
+type is not a power pin. In the canonical SchDoc import a label is hidden where
+the record of the pin hides it, and the findings follow the nets with their
+contacts: a pin, port, or label that a net lists is not reported as unconnected,
+orphan, or dangling, whether a wire or a contact put it there.
 The finding for the generated name of a net without wires has a `segmentCount`
 of 0.
 

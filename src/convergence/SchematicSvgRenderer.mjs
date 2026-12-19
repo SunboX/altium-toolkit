@@ -7,12 +7,14 @@ import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer
 import { AltiumSchematicNativeFooterOwnerAligner } from './AltiumSchematicNativeFooterOwnerAligner.mjs'
 import { AltiumSchematicFidelityNormalizer } from './AltiumSchematicFidelityNormalizer.mjs'
 import { AltiumSchematicHarnessFonts } from './AltiumSchematicHarnessFonts.mjs'
+import { AltiumSchematicPinLabelNormalizer } from './AltiumSchematicPinLabelNormalizer.mjs'
 import { AltiumSchematicPowerPortDirectionNormalizer } from './AltiumSchematicPowerPortDirectionNormalizer.mjs'
 import { AltiumSchematicSheetEntryFonts } from './AltiumSchematicSheetEntryFonts.mjs'
 import { AltiumSchematicTextBaselineNormalizer } from './AltiumSchematicTextBaselineNormalizer.mjs'
 import { AltiumSchematicTextPlacementNormalizer } from './AltiumSchematicTextPlacementNormalizer.mjs'
 import { SchematicSheetEntryRenderer } from './SchematicSheetEntryRenderer.mjs'
 import { SchematicHarnessRenderer } from './SchematicHarnessRenderer.mjs'
+import { SchematicPinLabelRenderer } from './SchematicPinLabelRenderer.mjs'
 import { SchematicSheetBorderRenderer } from './SchematicSheetBorderRenderer.mjs'
 
 /**
@@ -39,14 +41,16 @@ export class SchematicSvgRenderer {
             : documentModel
         const normalized =
             AltiumSchematicImageNormalizer.normalize(projectResolved)
-        // A model of the historical parser still holds the places and the
-        // directions that parser chose, so the stored ones are settled for
-        // the drawing as well.
-        const placed = AltiumSchematicPowerPortDirectionNormalizer.normalize(
-            AltiumSchematicTextPlacementNormalizer.normalize(normalized)
+        // A model of the historical parser still holds the places, the
+        // directions, and the pin labels that parser chose, so the stored
+        // ones are settled for the drawing as well.
+        const settled = AltiumSchematicPinLabelNormalizer.normalize(
+            AltiumSchematicPowerPortDirectionNormalizer.normalize(
+                AltiumSchematicTextPlacementNormalizer.normalize(normalized)
+            )
         )
         const fidelityNormalized =
-            AltiumSchematicFidelityNormalizer.normalize(placed)
+            AltiumSchematicFidelityNormalizer.normalize(settled)
         const aligned =
             AltiumSchematicNativeFooterOwnerAligner.align(fidelityNormalized)
         const renderDocument =
@@ -61,17 +65,51 @@ export class SchematicSvgRenderer {
         const markup = SchematicSheetBorderRenderer.apply(
             LegacySchematicSvgRenderer.render(
                 AltiumSchematicTextBaselineNormalizer.normalize(
-                    SchematicSvgRenderer.#withoutSheetEntries(renderDocument)
+                    SchematicSvgRenderer.#withoutPinLabels(
+                        SchematicSvgRenderer.#withoutSheetEntries(
+                            renderDocument
+                        )
+                    )
                 ),
                 legacyOptions
             ),
             renderDocument?.schematic
         )
+        const labelled = SchematicPinLabelRenderer.apply(
+            markup,
+            renderDocument?.schematic,
+            SchematicSvgRenderer.#contentHeight(
+                renderDocument?.schematic?.sheet
+            )
+        )
 
         return SchematicSvgRenderer.#injectSheetEntryMarkup(
-            SchematicSvgRenderer.#injectHarnessMarkup(markup, renderDocument),
+            SchematicSvgRenderer.#injectHarnessMarkup(labelled, renderDocument),
             renderDocument
         )
+    }
+
+    /**
+     * Builds a shallow render view whose pins show no label. The historical
+     * renderer moves and leaves out the labels of a pin by the symbol and
+     * the texts around it, so it draws the pins alone.
+     * @param {Record<string, any>} documentModel Native renderer document.
+     * @returns {Record<string, any>} Original document or view without pin labels.
+     */
+    static #withoutPinLabels(documentModel) {
+        const schematic = documentModel?.schematic
+        if (!Array.isArray(schematic?.pins)) return documentModel
+
+        return {
+            ...documentModel,
+            schematic: AltiumSchematicPinLabelNormalizer.withPins(
+                schematic,
+                (pin) =>
+                    pin.labelMode === 'hidden'
+                        ? pin
+                        : { ...pin, labelMode: 'hidden' }
+            )
+        }
     }
 
     /**

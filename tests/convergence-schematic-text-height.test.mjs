@@ -259,13 +259,13 @@ test('convergence renderer lays the stored part of a text on its point', () => {
 })
 
 /**
- * Cuts the pins and the texts with their power ports and notes out of a
- * drawing, so the frame of the sheet does not matter.
+ * Cuts the texts with the power ports and notes among them out of a drawing,
+ * so neither the frame of the sheet nor the pins matter.
  * @param {string} markup Drawing.
  * @returns {string}
  */
-function pinsAndTexts(markup) {
-    const start = markup.indexOf('<g class="schematic-pins"')
+function textLayer(markup) {
+    const start = markup.indexOf('<g class="schematic-texts"')
     const end = markup.indexOf('<g class="schematic-junctions"')
 
     assert.ok(start >= 0 && end > start)
@@ -274,9 +274,9 @@ function pinsAndTexts(markup) {
 }
 
 /**
- * Verifies power ports, notes, and the pin texts of a symbol keep the place
- * the historical renderer gives them, and so does a mirrored text that names
- * a pin and is laid on the axis of that pin.
+ * Verifies power ports and notes keep the place the historical renderer gives
+ * them, and so does a mirrored text that names a pin and is laid on the axis
+ * of that pin.
  */
 test('convergence renderer leaves texts with a place of their own', () => {
     const { schematic } = parse([
@@ -313,8 +313,8 @@ test('convergence renderer leaves texts with a place of their own', () => {
         ['17', '28']
     )
     assert.equal(
-        pinsAndTexts(SchematicSvgRenderer.render(documentModel)),
-        pinsAndTexts(LegacySchematicSvgRenderer.render(documentModel))
+        textLayer(SchematicSvgRenderer.render(documentModel)),
+        textLayer(LegacySchematicSvgRenderer.render(documentModel))
     )
 })
 

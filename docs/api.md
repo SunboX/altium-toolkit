@@ -666,6 +666,28 @@ mirrored symbol text that is laid on the pin it names keep the place the
 historical renderer gives them. That renderer on its own keeps drawing the
 baseline of every text through its stored point.
 
+A pin shows the labels its record stores. `labelMode` names them in the rows of
+`schematic.pins` and in the pins of the nets: `name-and-number`, `name-only`,
+`number-only`, or `hidden`. The record packs them into the bits of
+`PinConglomerate`: the bit 8 shows the name and the bit 16 the number, and the
+bit 4 hides the whole pin, which the model then leaves out. Pins of one part
+that differ in nothing but these bits lie on each other, so the labels of all of
+them are seen, except for those of a display mode that the part is not shown
+in. A pin whose record `schematic.ownership` does not carry keeps its
+`labelMode`. The findings on pins in `schematic.connectivityQa` follow the
+labels. The facade settles the labels for the drawing too, so a model of the
+historical parser, which guesses them from the number, the names, and the sides
+of the pins of a part, is drawn the same way.
+
+The facade writes these labels itself, into the group of their pin. The number
+stands on the pin, 8 units from the end of the pin on the symbol, and leads away
+from the symbol. The name starts 7 units inside the symbol and leads into it,
+with the middle of its text cell on the axis of the pin. On the top and bottom
+side both read from bottom to top. The length and the marker of a pin and the
+texts and shapes around it neither move a label nor leave it out. The historical
+renderer on its own keeps moving pin labels by the symbol and the texts around
+them, and leaves some of them out.
+
 PCB SVG output includes stable semantic `data-*` attributes on recovered board,
 copper, pad, via, component, text, and dimension elements. The embedded
 `pcb-semantic-metadata` JSON sidecar uses schema
