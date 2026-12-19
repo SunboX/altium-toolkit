@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumPcbComponentComments } from './AltiumPcbComponentComments.mjs'
 import { AltiumPcbTextRecords } from './AltiumPcbTextRecords.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
 import { AltiumParser } from '../core/altium/AltiumParser.mjs'
@@ -29,10 +30,12 @@ export class AltiumPcbBodyRecordReader {
             !/\.pcbdoc$/i.test(fileName) ||
             !PcbStreamExtractor.isCompoundDocument(buffer)
         ) {
-            return AltiumParser.parseArrayBufferToRendererModel(
+            const document = AltiumParser.parseArrayBufferToRendererModel(
                 fileName,
                 buffer
             )
+            AltiumPcbComponentComments.apply(document.pcb?.components)
+            return document
         }
         const compound = OleCompoundDocument.fromArrayBuffer(buffer)
         const streams = new Map()
@@ -67,6 +70,7 @@ export class AltiumPcbBodyRecordReader {
                     text.visible = texts[index].visible
             })
         }
+        AltiumPcbComponentComments.apply(document.pcb.components, texts)
         if (bodies) {
             // Framed contour vertices are absolute PCB coordinates, even when
             // the authored model origin is far from the polygon's center.

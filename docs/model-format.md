@@ -814,6 +814,17 @@ flags to select their owner's `COMMENTON` or `NAMEON` setting. Ordinary text
 keeps its authored layer and position. The `visible` field carries this result
 to board renderers independently of the stroke font.
 
+## PCB component values
+
+The comment of a PCB component holds its value, such as `4k7` or `100nF`. The
+canonical import reads it from the text that carries the native comment flag of
+the component, or else from its `Comment` or `Value` parameter. The native
+component keeps it as `comment`, and the CircuitJSON `source_component` carries
+it as `display_value`. The import neither resolves an unfilled `Comment` slot
+nor replaces a missing comment with the description or the footprint name; such
+a component has an empty `display_value`. Whether the board shows the comment
+does not matter. The native `bom` rows keep their description-based values.
+
 Extended text records distinguish free strings from fixed-size frames and
 identify the active border. In a single-line stroke string the auto-sized width
 covers the glyph run and the pen and border on each end. Its 3D overlay carries
