@@ -17,9 +17,14 @@ const SHEET =
     '|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=20|CustomXZones=6' +
     '|CustomYZones=4|FontIdCount=1|Size1=10|FontName1=Times New Roman' +
     '|Bold1=F|Rotation1=0'
-// The same sheet with a border around a custom-size drawing frame. The
-// historical renderer draws its content one margin of 20 units lower.
+// The same sheet with a border, and a bordered sheet that names no known
+// format. The historical renderer draws the content of the latter one margin
+// of 20 units lower.
 const BORDERED_SHEET = SHEET.replace('|BorderOn=F', '|BorderOn=T')
+const UNKNOWN_SHEET = BORDERED_SHEET.replace(
+    '|UseCustomSheet=T',
+    '|SheetStyle=18'
+)
 // A sheet symbol whose right edge carries one entry of a harness type, two
 // wires that start on the entries of the harness connector, and the signal
 // harness from the connector to the sheet entry. The sheet is native object
@@ -185,13 +190,15 @@ function drawnParts(markup) {
 
 /**
  * Verifies the harness parts stay attached to the wires and to the sheet
- * entry they connect on a plain sheet and on a bordered custom-size sheet,
- * whose content the historical renderer draws one margin lower.
+ * entry they connect on a plain sheet, on a bordered one, and on a bordered
+ * sheet of unknown size, whose content the historical renderer draws one
+ * margin lower.
  */
 test('schematic renderer projects harnesses like the rest of a bordered sheet', () => {
     for (const [sheet, shift] of [
         [SHEET, 0],
-        [BORDERED_SHEET, 20]
+        [BORDERED_SHEET, 0],
+        [UNKNOWN_SHEET, 20]
     ]) {
         const drawn = drawnParts(draw(sheet))
 
@@ -216,7 +223,7 @@ test('schematic renderer projects harnesses like the rest of a bordered sheet', 
  * Verifies the harness parts of a model that was not parsed from records
  * follow its wire for every sheet height the historical renderer tells
  * apart: no stored height, a height below the smallest drawn sheet, a plain
- * sheet, and a bordered custom-size sheet.
+ * sheet, and a bordered sheet without a paper name.
  */
 test('schematic renderer projects harnesses of a hand-built model like its wire', () => {
     const sheets = [

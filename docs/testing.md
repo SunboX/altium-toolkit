@@ -70,17 +70,21 @@ The tests cover:
 - Explicit native-model resolution without legacy fields on canonical results
 - Canonical/native project-string parity, hidden-designator rendering without
   input mutation, renderer parity, and the exact historical renderer hash
-- Standard sheets in the size of their format in the native model, in the
-  canonical model, and in the drawing: every format lying and standing, under
-  any field spelling, in compound documents and plain record text, free lines
-  and title block texts near the edges of the format, the border zones, and
-  models of the historical parser; custom sheets stay as that parser reads them
+- Standard sheets in the size of their format and custom sheets in their
+  stored size in the native model, in the canonical model, and in the drawing:
+  every format lying and standing, custom sizes with decimals and beside a
+  format or a template of another size, under any field spelling, in compound
+  documents and plain record text, free lines and title block texts near the
+  edges of the sheet, the border zones, content up to the edge, and models of
+  the historical parser; sheets of unknown size stay as that parser reads them
 - Sheet entries drawn inside their sheet symbol on all four sides: body
   shape by signal direction, arrow style, and harness type, name placement,
-  record fonts, negated names, and alignment on bordered custom-size sheets
+  record fonts, negated names, and alignment on bordered sheets of known and
+  unknown size
 - Signal harnesses and harness connectors attached to the wires and the
-  sheet entries they connect on plain and bordered custom-size sheets and in
-  hand-built models, and harness names that hold replacement patterns
+  sheet entries they connect on plain sheets, on bordered sheets of known and
+  unknown size, and in hand-built models, and harness names that hold
+  replacement patterns
 - Harness connectors read and drawn with their brace on the side their record
   stores, on all four sides and under both field spellings, in compound
   documents, in plain record text, and in models of the historical parser

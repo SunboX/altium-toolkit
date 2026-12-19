@@ -17,8 +17,14 @@ const SHEET =
     '|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=10|CustomXZones=6' +
     '|CustomYZones=4|FontIdCount=2|Size1=10|FontName1=Times New Roman' +
     '|Bold1=F|Rotation1=0|Size2=8|FontName2=Arial|Bold2=T|Rotation2=0'
-// The same sheet with a border around a custom-size drawing frame.
+// The same sheet with a border, and a bordered sheet that names no known
+// format. The historical renderer draws the content of the latter one margin
+// of 10 units lower.
 const BORDERED_SHEET = SHEET.replace('|BorderOn=F', '|BorderOn=T')
+const UNKNOWN_SHEET = BORDERED_SHEET.replace(
+    '|UseCustomSheet=T',
+    '|SheetStyle=18'
+)
 // Side codes of a sheet entry record.
 const RIGHT = 1
 const TOP = 2
@@ -571,8 +577,8 @@ test('schematic renderer keeps special characters of sheet entry names', () => {
 
 /**
  * Verifies sheet entries follow their sheet symbol and their wire on a
- * bordered custom-size sheet, whose content the historical renderer draws
- * one margin lower.
+ * bordered sheet, and on a bordered sheet of unknown size, whose content the
+ * historical renderer draws one margin lower.
  */
 test('schematic renderer projects sheet entries like the rest of a bordered sheet', () => {
     const records = [
@@ -581,29 +587,36 @@ test('schematic renderer projects sheet entries like the rest of a bordered shee
         sheetEntry(1, 'LANE_B', BOTTOM, 5, '|IOType=1'),
         wire(40, 230, 100, 230)
     ]
-    const plain = draw(records)
-    const bordered = draw(records, BORDERED_SHEET)
-    const [plainSymbol] = drawnSymbols(plain)
-    const [symbol] = drawnSymbols(bordered)
-    const [left, bottom] = drawnEntries(bordered)
-    const line = attributes(bordered.match(/<line [^>]*>/)[0])
+    const [plainSymbol] = drawnSymbols(draw(records))
 
-    // The border moves the content, so the case is not the plain one.
-    assert.notEqual(symbol.top, plainSymbol.top)
-    assert.deepEqual(left.corners[0], { x: symbol.left, y: symbol.top + 20 })
-    assert.deepEqual(left.corners[0], {
-        x: Number(line.x2),
-        y: Number(line.y2)
-    })
-    assert.deepEqual(bottom.corners[0], {
-        x: symbol.left + 50,
-        y: symbol.bottom
-    })
-    assert.ok(
-        [...left.corners, ...bottom.corners].every((corner) =>
-            holds(symbol, corner)
+    for (const [sheet, shift] of [
+        [BORDERED_SHEET, 0],
+        [UNKNOWN_SHEET, 10]
+    ]) {
+        const bordered = draw(records, sheet)
+        const [symbol] = drawnSymbols(bordered)
+        const [left, bottom] = drawnEntries(bordered)
+        const line = attributes(bordered.match(/<line [^>]*>/)[0])
+
+        assert.equal(symbol.top, plainSymbol.top + shift)
+        assert.deepEqual(left.corners[0], {
+            x: symbol.left,
+            y: symbol.top + 20
+        })
+        assert.deepEqual(left.corners[0], {
+            x: Number(line.x2),
+            y: Number(line.y2)
+        })
+        assert.deepEqual(bottom.corners[0], {
+            x: symbol.left + 50,
+            y: symbol.bottom
+        })
+        assert.ok(
+            [...left.corners, ...bottom.corners].every((corner) =>
+                holds(symbol, corner)
+            )
         )
-    )
+    }
 })
 
 /**

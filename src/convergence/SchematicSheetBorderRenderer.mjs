@@ -11,47 +11,64 @@ const { createSvgText, formatNumber } = SchematicSvgUtils
 const NUMBER_DROP = 3
 const LETTER_DROP = 8
 const FIRST_LETTER = 'A'.charCodeAt(0)
+// Shortest side and narrowest margin the historical renderer draws.
+const SHORTEST_SIDE = 100
+const NARROWEST_MARGIN = 10
+// The backdrop of the sheet, followed by the area that shows the content.
+const CONTENT_AREA =
+    /(<rect class="sheet-backdrop" x="0" y="0"( width="[^"]*" height="[^"]*")[^>]*><defs><clipPath id="[^"]*"><rect) x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*"/u
 
 /**
- * Draws the border zones of a standard sheet. They divide the whole sheet
- * from edge to edge, while the historical renderer divides the area inside
- * the frame, so its separators and labels drift towards the middle.
+ * Draws what lies between the frame and the edge of a sheet that its record
+ * describes. The zones divide the whole sheet from edge to edge, while the
+ * historical renderer divides the area inside the frame, so its separators
+ * and labels drift towards the middle. Content shows up to the edge as well,
+ * while the historical renderer cuts it off where the frame lies, even on a
+ * sheet without a border.
  */
-export class SchematicStandardSheetZoneRenderer {
+export class SchematicSheetBorderRenderer {
     /**
-     * Replaces the border zones in the markup of a standard sheet. The zones
-     * of any other sheet stay as the historical renderer draws them.
+     * Replaces the border zones and the content area in the markup of one
+     * sheet. A sheet of unknown size stays as the historical renderer draws
+     * it.
      * @param {string} markup Historical schematic SVG markup.
      * @param {Record<string, any> | undefined} schematic Schematic the markup draws.
-     * @returns {string} Markup with the zones of the sheet format.
+     * @returns {string} Markup with content and zones up to the edge of the sheet.
      */
     static apply(markup, schematic) {
         const sheet = schematic?.sheet
-        if (
-            !sheet?.borderOn ||
-            !AltiumSchematicSheetFormat.ofSchematic(schematic)
-        ) {
+        if (!sheet || !AltiumSchematicSheetFormat.ofSchematic(schematic)) {
             return markup
         }
 
-        return markup.replace(
+        const opened = markup.replace(CONTENT_AREA, '$1 x="0" y="0"$2')
+        if (!sheet.borderOn) return opened
+
+        const drawn = {
+            ...sheet,
+            width: Math.max(sheet.width, SHORTEST_SIDE),
+            height: Math.max(sheet.height, SHORTEST_SIDE),
+            marginWidth: Math.max(sheet.marginWidth, NARROWEST_MARGIN)
+        }
+
+        return opened.replace(
             SchematicSheetZoneRenderer.buildMarkup(
-                sheet.width,
-                sheet.height,
-                sheet.marginWidth,
-                sheet
+                drawn.width,
+                drawn.height,
+                drawn.marginWidth,
+                drawn
             ),
-            SchematicStandardSheetZoneRenderer.buildMarkup(sheet)
+            SchematicSheetBorderRenderer.buildZones(drawn)
         )
     }
 
     /**
      * Builds the zone separators and labels of one sheet. Numbers count the
      * columns from the left, letters the rows from the top.
-     * @param {{ width: number, height: number, marginWidth: number, xZones: number, yZones: number }} sheet Sheet in the size of its format.
+     * @param {{ width: number, height: number, marginWidth: number, xZones: number, yZones: number }} sheet Sheet in its drawn size.
      * @returns {string} Zone markup.
      */
-    static buildMarkup({ width, height, marginWidth, xZones, yZones }) {
+    static buildZones({ width, height, marginWidth, xZones, yZones }) {
         const middle = marginWidth / 2
         let markup = ''
 
@@ -61,13 +78,13 @@ export class SchematicStandardSheetZoneRenderer {
 
             if (index) {
                 markup +=
-                    SchematicStandardSheetZoneRenderer.#separator(
+                    SchematicSheetBorderRenderer.#separator(
                         start,
                         0,
                         start,
                         marginWidth
                     ) +
-                    SchematicStandardSheetZoneRenderer.#separator(
+                    SchematicSheetBorderRenderer.#separator(
                         start,
                         height - marginWidth,
                         start,
@@ -75,7 +92,7 @@ export class SchematicStandardSheetZoneRenderer {
                     )
             }
             for (const y of [middle, height - middle]) {
-                markup += SchematicStandardSheetZoneRenderer.#label(
+                markup += SchematicSheetBorderRenderer.#label(
                     center,
                     y + NUMBER_DROP,
                     String(index + 1)
@@ -89,13 +106,13 @@ export class SchematicStandardSheetZoneRenderer {
 
             if (index) {
                 markup +=
-                    SchematicStandardSheetZoneRenderer.#separator(
+                    SchematicSheetBorderRenderer.#separator(
                         0,
                         start,
                         marginWidth,
                         start
                     ) +
-                    SchematicStandardSheetZoneRenderer.#separator(
+                    SchematicSheetBorderRenderer.#separator(
                         width - marginWidth,
                         start,
                         width,
@@ -103,7 +120,7 @@ export class SchematicStandardSheetZoneRenderer {
                     )
             }
             for (const x of [middle, width - middle]) {
-                markup += SchematicStandardSheetZoneRenderer.#label(
+                markup += SchematicSheetBorderRenderer.#label(
                     x,
                     center + LETTER_DROP,
                     String.fromCharCode(FIRST_LETTER + index)
@@ -155,5 +172,5 @@ export class SchematicStandardSheetZoneRenderer {
     }
 }
 
-Object.freeze(SchematicStandardSheetZoneRenderer.prototype)
-Object.freeze(SchematicStandardSheetZoneRenderer)
+Object.freeze(SchematicSheetBorderRenderer.prototype)
+Object.freeze(SchematicSheetBorderRenderer)

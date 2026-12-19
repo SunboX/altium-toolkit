@@ -527,8 +527,8 @@ import {
   markup. The extension entrypoint exports a convergence facade that applies
   recovered `schematicDesignatorVisible` semantics without mutating the input,
   then delegates to the byte-identical historical renderer. The facade adds
-  signal harnesses and draws the sheet entries and the border zones of
-  standard sheets itself, as described below.
+  signal harnesses and draws the sheet entries and the border zones of a sheet
+  of known size itself, as described below.
   Pass `options.projectParameters` to resolve schematic special strings in
   visible text and title-block fields during rendering.
 - `PcbSvgRenderer.render(documentModel)` returns PCB SVG markup.
@@ -554,16 +554,20 @@ available. The embedded `schematic-semantic-metadata` JSON sidecar uses schema
 `altium-toolkit.schematic.svg.semantics.a1` and links element keys to nets,
 components, and pins for downstream highlighting.
 
-The convergence facade draws a sheet of a standard format in the size and with
-the border of that format, one SVG unit per document unit;
-`docs/schematic-model-format.md` lists the formats. It settles the sheet for
-the drawing as well, so a model of the historical parser is drawn the same way.
-The zones in the border divide the whole sheet from edge to edge. Their
-separators cross the margin on all four sides, numbers count the columns from
-the left, and letters count the rows from the top. A custom sheet keeps the
-size that the historical parser estimates from its stored size and its content,
-and the zones of the historical renderer, which divide the area inside the
-frame.
+The convergence facade draws a sheet in the size and with the border that its
+sheet record describes, a standard format or a custom size, one SVG unit per
+document unit; `docs/schematic-model-format.md` lists the formats. It settles
+the sheet for the drawing as well, so a model of the historical parser is drawn
+the same way. The zones in the border divide the whole sheet from edge to edge.
+Their separators cross the margin on all four sides, numbers count the columns
+from the left, and letters count the rows from the top. Content shows up to the
+edge of the sheet, so a drawn template that fills a sheet without a border is
+complete. A drawn title block names a custom size `Custom`.
+
+No side is drawn shorter than 100 units and no margin narrower than 10. A
+sheet of unknown size keeps the drawing of the historical renderer: the size
+that the historical parser estimates, zones that divide the area inside the
+frame, and content that is cut off at the frame.
 
 The convergence facade draws every sheet entry inside its sheet symbol, the
 way the native editor does. An entry is one `g.schematic-sheet-entry` in
@@ -598,9 +602,9 @@ renderer on its own keeps drawing a sheet entry outside its sheet symbol.
 The facade draws signal harnesses and harness connectors with their entries
 and type labels in `g.schematic-harnesses`. It projects them with the height
 the historical renderer projects the rest of the sheet content with. On a
-bordered custom-size sheet, whose content the historical renderer draws one
-margin lower, the harness parts therefore stay attached to the wires and the
-sheet entries they connect.
+bordered sheet without a paper name, whose content the historical renderer
+draws one margin lower, the harness parts therefore stay attached to the wires
+and the sheet entries they connect.
 
 A harness connector opens its brace on the side its record stores. The tip of
 the brace lies at the primary connection position on that side, where the

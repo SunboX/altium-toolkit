@@ -21,9 +21,14 @@ const SHEET =
     '|CustomYZones=4|FontIdCount=3|Size1=10|FontName1=Times New Roman' +
     '|Bold1=F|Rotation1=0|Size2=14|FontName2=Arial|Bold2=T|Rotation2=0' +
     '|Size3=8|FontName3=Courier New|Italic3=T|Bold3=F|Rotation3=0'
-// The same sheet with a border around a custom-size drawing frame. The
-// historical renderer draws its content one margin of 20 units lower.
+// The same sheet with a border, and a bordered sheet that names no known
+// format. The historical renderer draws the content of the latter one margin
+// of 20 units lower.
 const BORDERED_SHEET = SHEET.replace('|BorderOn=F', '|BorderOn=T')
+const UNKNOWN_SHEET = BORDERED_SHEET.replace(
+    '|UseCustomSheet=T',
+    '|SheetStyle=18'
+)
 // One fake harness connector of 100 by 80 units at 200/220 per side its
 // entries lie on. It spans 200 to 300 across and is drawn from 80 down to
 // 160. Its three entries follow each other 10 units apart, from 20 units
@@ -274,15 +279,16 @@ function withoutTexts(markup) {
  * entry lies on, centred on the axis of the entry, and extend into the
  * connector: level on the left and right side and from bottom to top on the
  * top and bottom side, where the entries lie side by side. This holds on a
- * plain sheet and on a bordered one, whether the document was normalized on
- * import or comes from the historical parser. The entries stay on their
- * edge.
+ * plain sheet, on a bordered one and on a sheet of unknown size, whether the
+ * document was normalized on import or comes from the historical parser. The
+ * entries stay on their edge.
  */
 test('schematic renderer draws harness entry names inside the edge of their entry', () => {
     for (const edgeCase of EDGE_CASES) {
         for (const [sheet, shift] of [
             [SHEET, 0],
-            [BORDERED_SHEET, 20]
+            [BORDERED_SHEET, 0],
+            [UNKNOWN_SHEET, 20]
         ]) {
             const data = compoundDocument(
                 sheet,

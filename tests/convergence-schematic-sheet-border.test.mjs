@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { SchematicStandardSheetZoneRenderer } from '../src/convergence/SchematicStandardSheetZoneRenderer.mjs'
+import { SchematicSheetBorderRenderer } from '../src/convergence/SchematicSheetBorderRenderer.mjs'
 import { SchematicSvgRenderer } from '../src/convergence/SchematicSvgRenderer.mjs'
 import { SchematicSheetZoneRenderer } from '../src/ui/SchematicSheetZoneRenderer.mjs'
 import { SchematicNativeStreamTestFactory } from './core/SchematicNativeStreamTestFactory.mjs'
@@ -14,18 +14,35 @@ import { SchematicStandardSheetTestFactory } from './core/SchematicStandardSheet
 const Records = SchematicOwnedRecordTestFactory
 const Sheets = SchematicStandardSheetTestFactory
 const Streams = SchematicNativeStreamTestFactory
+const PORTRAIT = '|WorkspaceOrientation=1'
 
 /**
  * Reads the native model of a fake schematic on one sheet.
  * @param {string} fields Fields of the sheet record.
+ * @param {string} [customSize] Fields of its custom size.
  * @returns {Record<string, any>} Native document.
  */
-function parse(fields) {
+function parse(fields, customSize) {
     return Records.parse(
         Streams.document({
-            FileHeader: [Streams.streamHeader, Sheets.record(fields)]
+            FileHeader: [
+                Streams.streamHeader,
+                Sheets.record(fields, customSize)
+            ]
         })
     ).extensions.altium.native
+}
+
+/**
+ * Reads the area of schematic markup that shows the content of the sheet.
+ * @param {string} markup Schematic markup.
+ * @returns {number[]} Left and upper edge, width and height.
+ */
+function contentArea(markup) {
+    return /<clipPath id="[^"]+"><rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)" \/><\/clipPath>/u
+        .exec(markup)
+        .slice(1)
+        .map(Number)
 }
 
 /**
@@ -72,15 +89,23 @@ function divisions(length, count) {
  * columns from the left and letter the rows from the top, on both sides of
  * the sheet, and stay inside the border around the frame.
  */
-test('schematic renderer divides a standard sheet into its zones', () => {
-    for (const [fields, width, height, margin, columns, rows] of [
-        ['', 1150, 760, 20, 4, 4],
-        ['|SheetStyle=1', 1550, 1110, 20, 8, 4],
-        ['|SheetStyle=2', 2230, 1570, 30, 8, 4],
-        ['|SheetStyle=1|WorkspaceOrientation=1', 1110, 1550, 20, 4, 8]
+test('schematic renderer divides a sheet into its zones', () => {
+    const custom = '|UseCustomSheet=T'
+    const own =
+        '|CustomX=1200|CustomY=1000|CustomXZones=5|CustomYZones=2' +
+        '|CustomMarginWidth=40'
+
+    for (const [fields, customSize, width, height, margin, columns, rows] of [
+        ['', undefined, 1150, 760, 20, 4, 4],
+        ['|SheetStyle=1', undefined, 1550, 1110, 20, 8, 4],
+        ['|SheetStyle=2', undefined, 2230, 1570, 30, 8, 4],
+        ['|SheetStyle=1' + PORTRAIT, undefined, 1110, 1550, 20, 4, 8],
+        [custom, undefined, 1500, 950, 20, 6, 4],
+        [custom + '|SheetStyle=1', own, 1200, 1000, 40, 5, 2],
+        [custom + PORTRAIT, own, 1000, 1200, 40, 2, 5]
     ]) {
         const markup = SchematicSvgRenderer.render(
-            parse(fields + '|BorderOn=T')
+            parse(fields + '|BorderOn=T', customSize)
         )
         const lines = separators(markup)
         const texts = labels(markup)
@@ -147,37 +172,104 @@ test('schematic renderer divides a standard sheet into its zones', () => {
 })
 
 /**
- * Verifies a standard sheet without a border shows no zones, and that the
- * zones of a custom sheet stay as the historical renderer draws them.
+ * Verifies content shows up to the edge of the sheet with and without a
+ * border, so a drawn template that fills a sheet is complete.
  */
-test('schematic renderer changes the zones of bordered standard sheets only', () => {
-    const custom = parse('|UseCustomSheet=T|BorderOn=T')
-    const { sheet } = custom.schematic
-    // The historical renderer adds the border above and below the stored
-    // height of a custom sheet.
+test('schematic renderer shows content up to the edge of the sheet', () => {
+    const own = '|CustomX=600|CustomY=400|CustomMarginWidth=50'
+
+    for (const [fields, customSize, width, height] of [
+        ['', undefined, 1150, 760],
+        ['|SheetStyle=2', undefined, 2230, 1570],
+        ['|UseCustomSheet=T', undefined, 1500, 950],
+        ['|UseCustomSheet=T', own, 600, 400]
+    ]) {
+        for (const border of ['|BorderOn=F', '|BorderOn=T']) {
+            assert.deepEqual(
+                contentArea(
+                    SchematicSvgRenderer.render(
+                        parse(fields + border, customSize)
+                    )
+                ),
+                [0, 0, width, height]
+            )
+        }
+    }
+})
+
+/**
+ * Verifies the zones fit a sheet that is drawn larger than it is, because
+ * it falls below the smallest sheet and the narrowest margin that the
+ * historical renderer draws.
+ */
+test('schematic renderer fits the zones to a very small sheet', () => {
+    const markup = SchematicSvgRenderer.render(
+        parse(
+            '|UseCustomSheet=T|BorderOn=T',
+            '|CustomX=80|CustomY=60|CustomXZones=4|CustomYZones=2' +
+                '|CustomMarginWidth=5'
+        )
+    )
+
+    assert.match(markup, /viewBox="0 0 100 100"/u)
+    assert.deepEqual(contentArea(markup), [0, 0, 100, 100])
+    assert.deepEqual(separators(markup), [
+        [25, 0, 25, 10],
+        [25, 90, 25, 100],
+        [50, 0, 50, 10],
+        [50, 90, 50, 100],
+        [75, 0, 75, 10],
+        [75, 90, 75, 100],
+        [0, 50, 10, 50],
+        [90, 50, 100, 50]
+    ])
+})
+
+/**
+ * Verifies a sheet without a border shows no zones, and that a sheet of
+ * unknown size keeps the zones and the content area of the historical
+ * renderer.
+ */
+test('schematic renderer leaves the border of a sheet of unknown size alone', () => {
+    const unknown = parse('|SheetStyle=18|BorderOn=T')
+    const { sheet } = unknown.schematic
+    // The historical renderer adds the border above and below the height of
+    // a sheet without a paper name.
+    const height = sheet.height + 2 * sheet.marginWidth
     const zones = SchematicSheetZoneRenderer.buildMarkup(
         sheet.width,
-        sheet.height + 2 * sheet.marginWidth,
+        height,
         sheet.marginWidth,
         sheet
     )
+    const markup = SchematicSvgRenderer.render(unknown)
 
-    assert.deepEqual(
-        separators(SchematicSvgRenderer.render(parse('|BorderOn=F'))),
-        []
-    )
+    for (const fields of ['', '|UseCustomSheet=T']) {
+        assert.deepEqual(
+            separators(
+                SchematicSvgRenderer.render(parse(fields + '|BorderOn=F'))
+            ),
+            []
+        )
+    }
     assert.ok(separators(zones).length)
-    assert.ok(SchematicSvgRenderer.render(custom).includes(zones))
+    assert.ok(markup.includes(zones))
+    assert.deepEqual(contentArea(markup), [
+        sheet.marginWidth,
+        sheet.marginWidth,
+        sheet.width - 2 * sheet.marginWidth,
+        height - 2 * sheet.marginWidth
+    ])
 
     for (const schematic of [
         undefined,
         {},
         { sheet: { borderOn: true, width: 400, height: 300 } },
-        custom.schematic
+        unknown.schematic
     ]) {
         assert.equal(
-            SchematicStandardSheetZoneRenderer.apply(zones, schematic),
-            zones
+            SchematicSheetBorderRenderer.apply(markup, schematic),
+            markup
         )
     }
 })

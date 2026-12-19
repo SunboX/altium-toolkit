@@ -23,10 +23,14 @@ const FORMATS = [
     ['OrCAD D', 3260, 2060],
     ['OrCAD E', 4280, 3280]
 ]
+// The custom size that a fake record stores, with its own frame.
+const CUSTOM_SIZE =
+    '|CustomX=1500|CustomY=950|CustomXZones=6|CustomYZones=4' +
+    '|CustomMarginWidth=20'
 
 /**
- * Builds fake sheet records of standard formats and lists the sizes that
- * sheets of these formats have.
+ * Builds fake sheet records and lists the sizes that sheets of the standard
+ * formats have.
  */
 export class SchematicStandardSheetTestFactory {
     /**
@@ -46,15 +50,16 @@ export class SchematicStandardSheetTestFactory {
      * Builds one fake sheet record. Like a native file it stores a custom
      * size of 1500 by 950 units with its own frame under every format.
      * @param {string} [fields] Further fields such as the number of the format.
+     * @param {string} [customSize] Fields to store in place of that custom size.
      * @returns {string}
      */
-    static record(fields = '') {
+    static record(fields = '', customSize = CUSTOM_SIZE) {
         return (
             '|RECORD=31|FontIdCount=1|Size1=10|FontName1=Times New Roman' +
             '|Bold1=F|Rotation1=0' +
             fields +
-            '|SnapGridSize=10|VisibleGridSize=10|CustomX=1500|CustomY=950' +
-            '|CustomXZones=6|CustomYZones=4|CustomMarginWidth=20'
+            '|SnapGridSize=10|VisibleGridSize=10' +
+            customSize
         )
     }
 

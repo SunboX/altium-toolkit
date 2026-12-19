@@ -4,17 +4,18 @@
 import { AltiumSchematicSheetFormat } from './AltiumSchematicSheetFormat.mjs'
 
 /**
- * Gives a schematic on a standard sheet the size and the frame of its format.
- * The historical parser estimates the size from the stored custom size and
- * from the extent of the content, and the renderer then scales the content to
- * the estimate. The sheet record decides instead, so content and frame keep
- * the places they have in the document.
+ * Gives a schematic the sheet that its sheet record describes, a standard
+ * format or a custom size. The historical parser estimates the size from the
+ * stored custom size and from the extent of the content, and the renderer
+ * then scales the content to the estimate or leaves out what lies beyond it.
+ * The record decides instead, so content and frame keep the places they have
+ * in the document.
  */
 export class AltiumSchematicSheetSizeNormalizer {
     /**
      * Normalizes the sheet of one native document.
      * @param {Record<string, any>} documentModel Native renderer document.
-     * @returns {Record<string, any>} Original document or a view with the sheet of its format.
+     * @returns {Record<string, any>} Original document or a view with the sheet of its record.
      */
     static normalize(documentModel) {
         const schematic = documentModel?.schematic
@@ -30,7 +31,7 @@ export class AltiumSchematicSheetSizeNormalizer {
      * lengths and the name of the paper tell the renderer to draw the sheet
      * as it is.
      * @param {Record<string, any> | undefined} schematic Native schematic model.
-     * @returns {Record<string, any> | undefined} Original sheet, or a copy in the size of its standard format.
+     * @returns {Record<string, any> | undefined} Original sheet, or a copy in the size the record describes.
      */
     static sheet(schematic) {
         const sheet = schematic?.sheet

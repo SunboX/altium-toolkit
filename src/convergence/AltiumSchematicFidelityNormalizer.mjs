@@ -198,8 +198,9 @@ export class AltiumSchematicFidelityNormalizer {
     }
 
     /**
-     * Gives a standard sheet the size of its format, and restores a proven
-     * embedded native frame of a custom sheet from its source dimensions.
+     * Gives a sheet the size its record describes. Where the record states
+     * none, a proven embedded native frame is restored from the source
+     * dimensions.
      * @param {Record<string, any>} schematic Native schematic model.
      * @param {Record<string, any>[]} records Ownership records.
      * @returns {Record<string, any>} Original or normalized sheet.

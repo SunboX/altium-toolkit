@@ -71,12 +71,13 @@ reads every other number in whole units.
 
 `schematic.sheet` describes the sheet the schematic stands on. A native sheet
 record stores a custom size in `CustomX` and `CustomY` with every sheet, but
-that size counts only when the record sets `UseCustomSheet`. Any other sheet
-has the fixed size of the standard format whose number stands in `SheetStyle`,
-and a record without that field names the first format. The sizes count
-document units of a hundredth of an inch for a sheet that lies on its long
-side; `WorkspaceOrientation` 1 stands the sheet upright and swaps width and
-height.
+that size counts only when the record sets `UseCustomSheet`. Such a sheet has
+exactly the stored size, with the decimals of the fraction companions. Any
+other sheet has the fixed size of the standard format whose number stands in
+`SheetStyle`, and a record without that field names the first format. The
+sizes count document units of a hundredth of an inch for a sheet that lies on
+its long side; `WorkspaceOrientation` 1 stands the sheet upright and swaps
+width and height.
 
 | `SheetStyle` | `paperSize` | Size        | `SheetStyle` | `paperSize` | Size        |
 | ------------ | ----------- | ----------- | ------------ | ----------- | ----------- |
@@ -90,45 +91,58 @@ height.
 | 7            | `C`         | 2000 × 1500 | 16           | `OrCAD D`   | 3260 × 2060 |
 | 8            | `D`         | 3200 × 2000 | 17           | `OrCAD E`   | 4280 × 3280 |
 
-The canonical SchDoc import gives a standard sheet the size of its format,
-without regard to the letter case of the field names. `width` and
+The canonical SchDoc import gives a sheet the size of its format or its custom
+size, without regard to the letter case of the field names. `width` and
 `sourceWidth` hold the width, `height` and `sourceHeight` the height, and
-`paperSize` the name of the format; the canonical `schematic_sheet` and the
-SVG drawing have the same size. The content of the sheet therefore keeps the
-places the document states and is neither scaled nor moved, and every
-ordinate that counts down from the upper edge counts from the edge of the
-format. `marginWidth`, `xZones`, and `yZones` hold the border of the format in
-place of the stored custom values: a margin of 20 units around 4 by 4 zones
-for `A4` and around 8 by 4 zones for `A3`, and a margin of 30 units around 8
-by 4 zones for `A2`. The zones turn with the sheet.
+`paperSize` the name of the format or `Custom`; the canonical
+`schematic_sheet` and the SVG drawing have the same size. The content of the
+sheet therefore keeps the places the document states and is neither scaled nor
+moved, and every ordinate that counts down from the upper edge counts from the
+edge of the sheet.
+
+The size is the size of the whole sheet, and the border lies inside it.
+`marginWidth`, `xZones`, and `yZones` describe the border. A standard format
+has its own border, whatever custom values the record stores: a margin of 20
+units around 4 by 4 zones for `A4` and around 8 by 4 zones for `A3`, and a
+margin of 30 units around 8 by 4 zones for `A2`. A custom sheet has the border
+that its record stores in `CustomMarginWidth`, `CustomXZones`, and
+`CustomYZones`, with a margin of 20 units and 4 by 4 zones in place of values
+it leaves out. The zones turn with the sheet.
 
 Size and border of `A4`, `A3`, and `A2` are measured on exported sheets. The
 sizes of the other formats follow published descriptions of them. Their
 border is not described, so the margin of 20 units and the 4 by 4 zones that
-the import gives them are an assumption.
+the import gives them are an assumption. That the custom size includes the
+border is measured as well: title block texts keep the same distance from the
+corner of a custom sheet as from the corner of a standard one, and a drawn
+template ends exactly on the edge. The zone counts of a custom sheet and the
+swap of its lengths when it stands upright follow published descriptions and
+are not measured. `Custom` in the place of the format name in a drawn title
+block is an assumption.
 
 The size also decides what belongs to the sheet. Free lines that lie fully
-beyond the edges of the format are left out of `schematic.lines`, and the
+beyond the edges of the sheet are left out of `schematic.lines`, and the
 texts in the lower right corner of a sheet with a title block fill
 `schematic.sheet.titleBlock`. The historical parser takes every sheet for a
-custom one, so it reads the sheet record from a working copy of the document
-that states the size of the format as the custom size. In a compound document
-the rewritten record keeps its length. When it has no room for the size, or
-when the parser does not read it back as written, the stored bytes are
-parsed: the sheet still has the size of its format then, but lines and title
-block texts are chosen by the stored custom size.
-`schematic.ownership.records[].fields` and `schematic.nativeStreams` describe
-the sheet record of the document, not the rewritten one.
+custom one, and some custom sheets for the paper their template is named
+after, so it reads the sheet record from a working copy of the document that
+states the size of the sheet as the custom size. In a compound document the
+rewritten record keeps its length. When it has no room for the size, or when
+the parser does not read it back as written, the stored bytes are parsed: the
+sheet still has its own size then, but lines and title block texts are chosen
+by the size the parser assumes. `schematic.ownership.records[].fields` and
+`schematic.nativeStreams` describe the sheet record of the document, not the
+rewritten one.
 
-A custom sheet, a sheet whose `SheetStyle` is not in the table, and a
-schematic without a sheet record keep the sheet of the historical parser. That
-parser itself, which the extension entry point exports, is unchanged and still
-estimates the size of every sheet from the custom size and the content. The
-estimate can be larger or smaller than the stored custom size; a sheet without
-a border and a title block, for example, can shrink to its content. Sheet
-symbols, harness connectors, images, ellipses, arcs, and rounded rectangles do
-not count as content there, so they can reach beyond the drawn area of such a
-sheet and are cut off.
+A sheet whose `SheetStyle` is not in the table, a custom sheet without a
+positive `CustomX` and `CustomY`, and a schematic without a sheet record keep
+the sheet of the historical parser. That parser itself, which the extension
+entry point exports, is unchanged and still estimates the size of every sheet
+from the custom size and the content. The estimate can be larger or smaller
+than the custom size; a sheet without a border and a title block, for example,
+can shrink to its content. Sheet symbols, harness connectors, images,
+ellipses, arcs, and rounded rectangles do not count as content there, so they
+can reach beyond the drawn area of such a sheet and are cut off.
 
 ## Records And Fields
 
@@ -151,7 +165,8 @@ catalog. It groups unrecognized field names by record type and stable record
 keys without emitting top-level diagnostics. Known schematic fields are matched
 case-insensitively, so uppercase native keys do not inflate the unrecognized
 field counts. A fraction companion that was joined into its number is part of
-that field and is not listed.
+that field and is not listed, and neither is the `UseCustomSheet` of a sheet
+that the import gives its own size.
 
 Record-28 text frames are preserved both as drawable note text and as a
 read-only `schematic.textFrames` contract with frame rectangle, alignment,
@@ -347,7 +362,8 @@ Native component records retain `schematicDesignatorVisible`. The
 `SchematicSvgRenderer` convergence facade uses that structural field to
 suppress only hidden fallback labels while preserving the caller-owned native
 model. It delegates SVG generation to the pinned historical renderer, apart
-from signal harnesses and sheet entries, which it draws itself.
+from signal harnesses, sheet entries, and the border zones of a sheet of known
+size, which it draws itself.
 
 `schematic.renderDiagnostics` is an optional structured sidecar for rendering
 fallback decisions. Font-family fallbacks are emitted with code

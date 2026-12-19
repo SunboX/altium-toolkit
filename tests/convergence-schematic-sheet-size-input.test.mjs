@@ -22,12 +22,24 @@ const WIRE =
     '|X1=270|Y1=245|X2=330|Y2=245'
 // A standing sheet of the second format in the middle of its other fields.
 const SHEET = Sheets.record('|SheetStyle=1|WorkspaceOrientation=1|BorderOn=T')
-// The fields of such a record that describe the size and the frame.
+// A custom sheet that names a format and a template of another size, and one
+// that stores the decimals of its size in fields of their own.
+const CUSTOM_SHEET = Sheets.record(
+    '|SheetStyle=1|TemplateFileName=FRAME_A3.SchDot|UseCustomSheet=T|BorderOn=T'
+)
+const FRACTION_SHEET = Sheets.record(
+    '|UseCustomSheet=T',
+    '|CustomX=1600|CustomX_Frac=39370|CustomY=1118|CustomY_Frac=11024'
+)
+// The fields of such records that describe the size and the frame.
 const SIZE_FIELDS = [
     'SheetStyle',
     'WorkspaceOrientation',
+    'UseCustomSheet',
     'CustomX',
+    'CustomX_Frac',
     'CustomY',
+    'CustomY_Frac',
     'CustomXZones',
     'CustomYZones',
     'CustomMarginWidth'
@@ -92,24 +104,23 @@ function sheetFields(buffer) {
 }
 
 /**
- * Verifies a document without a standard sheet reaches the parser as the
- * very buffer it came in, so its model cannot differ from the model of the
- * historical reading: custom sheets, an unknown format, schematics without
- * a sheet, containers without a readable record stream, and documents of
- * other kinds.
+ * Verifies a document whose record does not describe its sheet reaches the
+ * parser as the very buffer it came in, so its model cannot differ from the
+ * model of the historical reading: custom sheets without a size, an unknown
+ * format, schematics without a sheet, containers without a readable record
+ * stream, and documents of other kinds.
  */
-test('sheet size input hands a document without a standard sheet to the parser as it is', () => {
-    const custom = Sheets.record('|SheetStyle=1|UseCustomSheet=T')
+test('sheet size input hands a document of unknown sheet size to the parser as it is', () => {
+    const unsized = Sheets.record('|SheetStyle=1|UseCustomSheet=T', '')
     const sealed = { frameType: 3, bytes: new Uint8Array([1, 2, 3]) }
 
     for (const [fileName, buffer] of [
-        [FILE_NAME, container(custom, WIRE)],
-        [FILE_NAME, container(Streams.sheetRecord, WIRE)],
+        [FILE_NAME, container(unsized, WIRE)],
         [FILE_NAME, container(Sheets.record('|SheetStyle=18'), WIRE)],
         [FILE_NAME, container(WIRE)],
         [FILE_NAME, container(sealed)],
         [FILE_NAME, Streams.document({ Storage: [SHEET] })],
-        [FILE_NAME, Sheets.textDocument([custom, WIRE])],
+        [FILE_NAME, Sheets.textDocument([unsized, WIRE])],
         [FILE_NAME, Sheets.textDocument([WIRE])],
         [FILE_NAME, new ArrayBuffer(0)],
         ['stated-sheet.SchLib', container(SHEET)],
@@ -129,58 +140,64 @@ test('sheet size input hands a document without a standard sheet to the parser a
 })
 
 /**
- * Verifies the copy states the size of the format where the historical
+ * Verifies the copy states the size of the sheet where the historical
  * parser looks for it, keeps every other field of the record in its place,
  * and leaves the bytes of the document alone.
  */
-test('sheet size input states the size of the format in a copy', () => {
-    const others = Object.fromEntries(
-        Object.entries(fieldsOf(SHEET)).filter(
-            ([name]) => !SIZE_FIELDS.includes(name)
-        )
-    )
-
-    for (const buffer of [
-        container(SHEET, WIRE),
-        container(WIRE, Records.upperCased(SHEET)),
-        Sheets.textDocument([SHEET, WIRE]),
-        Sheets.textDocument([WIRE, SHEET])
+test('sheet size input states the size of the sheet in a copy', () => {
+    for (const [sheet, width, height] of [
+        [SHEET, 1110, 1550],
+        [CUSTOM_SHEET, 1500, 950],
+        [FRACTION_SHEET, 1600.3937, 1118.11024]
     ]) {
-        const before = new Uint8Array(buffer.slice(0))
-        const spy = recording(historical)
-        const native = AltiumSchematicSheetSizeInput.parse(
-            FILE_NAME,
-            buffer,
-            spy.parse
-        )
-        const stated = sheetFields(spy.buffers[0])
-
-        assert.equal(spy.buffers.length, 1)
-        assert.notEqual(spy.buffers[0], buffer)
-        assert.deepEqual(new Uint8Array(buffer), before)
-        assert.deepEqual(
-            Object.fromEntries(
-                Object.entries(stated).map(([name, value]) => [
-                    name.toLowerCase(),
-                    value
-                ])
-            ),
-            Object.fromEntries(
-                Object.entries({
-                    ...others,
-                    CustomX: '1110',
-                    CustomY: '1550'
-                }).map(([name, value]) => [name.toLowerCase(), value])
+        const others = Object.fromEntries(
+            Object.entries(fieldsOf(sheet)).filter(
+                ([name]) => !SIZE_FIELDS.includes(name)
             )
         )
-        assert.deepEqual(
-            [
-                native.schematic.sheet.sourceWidth,
-                native.schematic.sheet.sourceHeight
-            ],
-            [1110, 1550]
-        )
-        assert.equal(native.schematic.lines.length, 1)
+
+        for (const buffer of [
+            container(sheet, WIRE),
+            container(WIRE, Records.upperCased(sheet)),
+            Sheets.textDocument([sheet, WIRE]),
+            Sheets.textDocument([WIRE, sheet])
+        ]) {
+            const before = new Uint8Array(buffer.slice(0))
+            const spy = recording(historical)
+            const native = AltiumSchematicSheetSizeInput.parse(
+                FILE_NAME,
+                buffer,
+                spy.parse
+            )
+            const stated = sheetFields(spy.buffers[0])
+
+            assert.equal(spy.buffers.length, 1)
+            assert.notEqual(spy.buffers[0], buffer)
+            assert.deepEqual(new Uint8Array(buffer), before)
+            assert.deepEqual(
+                Object.fromEntries(
+                    Object.entries(stated).map(([name, value]) => [
+                        name.toLowerCase(),
+                        value
+                    ])
+                ),
+                Object.fromEntries(
+                    Object.entries({
+                        ...others,
+                        CustomX: String(width),
+                        CustomY: String(height)
+                    }).map(([name, value]) => [name.toLowerCase(), value])
+                )
+            )
+            assert.deepEqual(
+                [
+                    native.schematic.sheet.sourceWidth,
+                    native.schematic.sheet.sourceHeight
+                ],
+                [width, height]
+            )
+            assert.equal(native.schematic.lines.length, 1)
+        }
     }
 })
 
@@ -242,20 +259,22 @@ test('sheet size input changes nothing but the sheet record of a container', () 
  * stream inventory holds the checksums of the streams of the document.
  */
 test('sheet size input gives the sidecars of the document back', () => {
-    for (const buffer of [
-        container(SHEET, WIRE),
-        Sheets.textDocument([SHEET, WIRE])
-    ]) {
-        const { schematic } = AltiumSchematicSheetSizeInput.parse(
-            FILE_NAME,
-            buffer,
-            historical
-        )
-        const expected = historical(buffer).schematic
+    for (const sheet of [SHEET, CUSTOM_SHEET, FRACTION_SHEET]) {
+        for (const buffer of [
+            container(sheet, WIRE),
+            Sheets.textDocument([sheet, WIRE])
+        ]) {
+            const { schematic } = AltiumSchematicSheetSizeInput.parse(
+                FILE_NAME,
+                buffer,
+                historical
+            )
+            const expected = historical(buffer).schematic
 
-        assert.deepEqual(schematic.ownership, expected.ownership)
-        assert.deepEqual(schematic.nativeStreams, expected.nativeStreams)
-        assert.deepEqual({ ...sheetFields(buffer) }, { ...fieldsOf(SHEET) })
+            assert.deepEqual(schematic.ownership, expected.ownership)
+            assert.deepEqual(schematic.nativeStreams, expected.nativeStreams)
+            assert.deepEqual({ ...sheetFields(buffer) }, { ...fieldsOf(sheet) })
+        }
     }
 })
 

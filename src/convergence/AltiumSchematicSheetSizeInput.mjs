@@ -11,8 +11,8 @@ import { ParserInput } from './ParserInput.mjs'
 // The stream of schematic records.
 const RECORD_STREAM = 'FileHeader'
 // What a sheet record says about the size and the frame of its sheet. The
-// custom fields do not count for a standard format, and the fields that name
-// the format are used up once its size is stated.
+// fields that name a format or ask for the custom size are used up once the
+// size is stated, and the frame is read from the record of the document.
 const SIZE_FIELDS = new Set([
     'sheetstyle',
     'workspaceorientation',
@@ -28,19 +28,20 @@ const SIZE_FIELDS = new Set([
 const CHUNK = 0x8000
 
 /**
- * Lets the historical parser read a schematic on a sheet of its standard
- * format. The parser takes every sheet for a custom one, and it needs the
- * size while it reads: it drops free lines beyond the sheet, and it takes
- * texts in the lower right corner for the title block. It therefore parses a
- * copy of the document whose sheet record states the size of the format where
- * the parser looks for it. The ownership row of the sheet gets the fields of
- * the document back afterwards.
+ * Lets the historical parser read a schematic on the sheet its record
+ * describes. The parser takes every sheet for a custom one, and a custom
+ * sheet for the paper its template is named after. It needs the size while
+ * it reads: it drops free lines beyond the sheet, and it takes texts in the
+ * lower right corner for the title block. It therefore parses a copy of the
+ * document whose sheet record states the size, and nothing else about the
+ * sheet, where the parser looks for it. The ownership row of the sheet gets
+ * the fields of the document back afterwards.
  */
 export class AltiumSchematicSheetSizeInput {
     /**
-     * Parses one document. A schematic on a standard sheet is parsed from
-     * the copy; any other document, and a schematic whose copy does not read
-     * as intended, is parsed as it is.
+     * Parses one document. A schematic whose record describes its sheet is
+     * parsed from the copy; any other document, and a schematic whose copy
+     * does not read as intended, is parsed as it is.
      * @param {string} fileName Source file name.
      * @param {ArrayBuffer} arrayBuffer Document bytes.
      * @param {(buffer: ArrayBuffer) => Record<string, any>} parse Parser of the native document.
@@ -63,7 +64,7 @@ export class AltiumSchematicSheetSizeInput {
     }
 
     /**
-     * Builds the copy of one schematic on a standard sheet.
+     * Builds the copy of one schematic whose record describes its sheet.
      * @param {string} fileName Source file name.
      * @param {ArrayBuffer} arrayBuffer Document bytes.
      * @returns {{ buffer: ArrayBuffer, original: string, stated: string, stream?: { path: string, bytes: Uint8Array } } | null} Copy, original and rewritten text of the sheet record, and the original record stream of a container; null when the document is parsed as it is.
@@ -168,12 +169,12 @@ export class AltiumSchematicSheetSizeInput {
     }
 
     /**
-     * Rewrites the text of a sheet record so that it states the size of its
-     * standard format as a custom size. The size takes the room of the
+     * Rewrites the text of a sheet record so that it states the size of the
+     * sheet it describes as a custom size. The size takes the room of the
      * fields it stands for.
      * @param {string} text Fields of the record, separated by vertical bars.
      * @param {number} [length] Length that the text has to keep.
-     * @returns {string | null} Rewritten text, or null for a sheet without a standard format and a record without enough room.
+     * @returns {string | null} Rewritten text, or null for a sheet of unknown size and a record without enough room.
      */
     static #state(text, length) {
         const format = AltiumSchematicSheetFormat.ofFields(

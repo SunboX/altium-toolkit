@@ -10,7 +10,7 @@ import { AltiumSchematicHarnessFonts } from './AltiumSchematicHarnessFonts.mjs'
 import { AltiumSchematicSheetEntryFonts } from './AltiumSchematicSheetEntryFonts.mjs'
 import { SchematicSheetEntryRenderer } from './SchematicSheetEntryRenderer.mjs'
 import { SchematicHarnessRenderer } from './SchematicHarnessRenderer.mjs'
-import { SchematicStandardSheetZoneRenderer } from './SchematicStandardSheetZoneRenderer.mjs'
+import { SchematicSheetBorderRenderer } from './SchematicSheetBorderRenderer.mjs'
 
 /**
  * Renders native Altium schematic models through the preserved historical
@@ -49,7 +49,7 @@ export class SchematicSvgRenderer {
                   )
               )
             : options
-        const markup = SchematicStandardSheetZoneRenderer.apply(
+        const markup = SchematicSheetBorderRenderer.apply(
             LegacySchematicSvgRenderer.render(
                 SchematicSvgRenderer.#withoutSheetEntries(renderDocument),
                 legacyOptions
@@ -110,9 +110,10 @@ export class SchematicSvgRenderer {
 
     /**
      * Resolves the height the historical renderer projects the Y
-     * coordinates of sheet content with. A bordered custom-size sheet
-     * stores the extent of its inner drawing frame, so the historical
-     * renderer draws its content one margin lower to add the top zone band.
+     * coordinates of sheet content with. It takes the height of a bordered
+     * sheet without a paper name for the extent of the area inside the frame
+     * and draws its content one margin lower to add the top zone band. Every
+     * sheet that its record describes has a paper name.
      * @param {Record<string, any> | undefined} sheet Sheet metadata.
      * @returns {number} Projection height of sheet content.
      */
