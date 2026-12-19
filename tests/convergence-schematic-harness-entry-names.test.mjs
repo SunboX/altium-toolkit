@@ -16,16 +16,14 @@ const Records = SchematicOwnedRecordTestFactory
 // y is drawn at 300 - y. Its second and third font differ from the first.
 const SHEET =
     '|RECORD=31|CustomX=400|CustomY=300|VisibleGridSize=10|SnapGridSize=5' +
+    '|UseCustomSheet=T' +
     '|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=20|CustomXZones=6' +
     '|CustomYZones=4|FontIdCount=3|Size1=10|FontName1=Times New Roman' +
     '|Bold1=F|Rotation1=0|Size2=14|FontName2=Arial|Bold2=T|Rotation2=0' +
     '|Size3=8|FontName3=Courier New|Italic3=T|Bold3=F|Rotation3=0'
 // The same sheet with a border around a custom-size drawing frame. The
 // historical renderer draws its content one margin of 20 units lower.
-const BORDERED_SHEET = SHEET.replace(
-    '|BorderOn=F',
-    '|UseCustomSheet=T|BorderOn=T'
-)
+const BORDERED_SHEET = SHEET.replace('|BorderOn=F', '|BorderOn=T')
 // One fake harness connector of 100 by 80 units at 200/220 per side its
 // entries lie on. It spans 200 to 300 across and is drawn from 80 down to
 // 160. Its three entries follow each other 10 units apart, from 20 units

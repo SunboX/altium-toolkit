@@ -180,7 +180,11 @@ function createNativeFidelityFixture() {
                         key: 'schematic-record-1',
                         recordIndex: 1,
                         recordType: '31',
-                        fields: { RECORD: '31', SHEETSTYLE: '1' }
+                        fields: {
+                            RECORD: '31',
+                            SHEETSTYLE: '1',
+                            USECUSTOMSHEET: 'T'
+                        }
                     },
                     {
                         key: 'schematic-record-2',

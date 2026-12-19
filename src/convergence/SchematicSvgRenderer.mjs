@@ -10,6 +10,7 @@ import { AltiumSchematicHarnessFonts } from './AltiumSchematicHarnessFonts.mjs'
 import { AltiumSchematicSheetEntryFonts } from './AltiumSchematicSheetEntryFonts.mjs'
 import { SchematicSheetEntryRenderer } from './SchematicSheetEntryRenderer.mjs'
 import { SchematicHarnessRenderer } from './SchematicHarnessRenderer.mjs'
+import { SchematicStandardSheetZoneRenderer } from './SchematicStandardSheetZoneRenderer.mjs'
 
 /**
  * Renders native Altium schematic models through the preserved historical
@@ -48,9 +49,12 @@ export class SchematicSvgRenderer {
                   )
               )
             : options
-        const markup = LegacySchematicSvgRenderer.render(
-            SchematicSvgRenderer.#withoutSheetEntries(renderDocument),
-            legacyOptions
+        const markup = SchematicStandardSheetZoneRenderer.apply(
+            LegacySchematicSvgRenderer.render(
+                SchematicSvgRenderer.#withoutSheetEntries(renderDocument),
+                legacyOptions
+            ),
+            renderDocument?.schematic
         )
 
         return SchematicSvgRenderer.#injectSheetEntryMarkup(

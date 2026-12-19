@@ -8,6 +8,7 @@ const STREAM_HEADER =
     '|HEADER=Protel for Windows - Schematic Capture Binary File Version 5.0'
 const SHEET_RECORD =
     '|RECORD=31|CustomX=400|CustomY=300|VisibleGridSize=10|SnapGridSize=5' +
+    '|UseCustomSheet=T' +
     '|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=10|CustomXZones=6' +
     '|CustomYZones=4|FontIdCount=1|Size1=10|FontName1=Times New Roman' +
     '|Bold1=F|Rotation1=0'

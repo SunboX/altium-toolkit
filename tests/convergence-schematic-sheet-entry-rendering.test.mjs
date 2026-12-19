@@ -13,14 +13,12 @@ const Records = SchematicOwnedRecordTestFactory
 // Fake sheet of 400 by 300 units whose second font differs from the first.
 const SHEET =
     '|RECORD=31|CustomX=400|CustomY=300|VisibleGridSize=10|SnapGridSize=5' +
+    '|UseCustomSheet=T' +
     '|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=10|CustomXZones=6' +
     '|CustomYZones=4|FontIdCount=2|Size1=10|FontName1=Times New Roman' +
     '|Bold1=F|Rotation1=0|Size2=8|FontName2=Arial|Bold2=T|Rotation2=0'
 // The same sheet with a border around a custom-size drawing frame.
-const BORDERED_SHEET = SHEET.replace(
-    '|BorderOn=F',
-    '|UseCustomSheet=T|BorderOn=T'
-)
+const BORDERED_SHEET = SHEET.replace('|BorderOn=F', '|BorderOn=T')
 // Side codes of a sheet entry record.
 const RIGHT = 1
 const TOP = 2

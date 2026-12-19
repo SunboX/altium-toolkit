@@ -14,6 +14,7 @@ const FIXTURE = new TextEncoder().encode(
     [
         '|HEADER=Schematic Document',
         '|RECORD=31|CustomX=220|CustomY=140|VisibleGridSize=10|SnapGridSize=5' +
+            '|UseCustomSheet=T' +
             '|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=10|CustomXZones=6|CustomYZones=4' +
             '|FontIdCount=1|Size1=10|FontName1=Times New Roman|Bold1=F|Rotation1=0',
         '|RECORD=1|IndexInSheet=10|Location.X=50|Location.Y=60|LibReference=NEUTRAL_HIDE|UniqueID=CMP-H',

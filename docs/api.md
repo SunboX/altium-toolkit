@@ -527,7 +527,8 @@ import {
   markup. The extension entrypoint exports a convergence facade that applies
   recovered `schematicDesignatorVisible` semantics without mutating the input,
   then delegates to the byte-identical historical renderer. The facade adds
-  signal harnesses and draws the sheet entries itself, as described below.
+  signal harnesses and draws the sheet entries and the border zones of
+  standard sheets itself, as described below.
   Pass `options.projectParameters` to resolve schematic special strings in
   visible text and title-block fields during rendering.
 - `PcbSvgRenderer.render(documentModel)` returns PCB SVG markup.
@@ -552,6 +553,16 @@ wire, label, pin, and fallback component elements when source metadata is
 available. The embedded `schematic-semantic-metadata` JSON sidecar uses schema
 `altium-toolkit.schematic.svg.semantics.a1` and links element keys to nets,
 components, and pins for downstream highlighting.
+
+The convergence facade draws a sheet of a standard format in the size and with
+the border of that format, one SVG unit per document unit;
+`docs/schematic-model-format.md` lists the formats. It settles the sheet for
+the drawing as well, so a model of the historical parser is drawn the same way.
+The zones in the border divide the whole sheet from edge to edge. Their
+separators cross the margin on all four sides, numbers count the columns from
+the left, and letters count the rows from the top. A custom sheet keeps its
+stored size and the zones of the historical renderer, which divide the area
+inside the frame.
 
 The convergence facade draws every sheet entry inside its sheet symbol, the
 way the native editor does. An entry is one `g.schematic-sheet-entry` in

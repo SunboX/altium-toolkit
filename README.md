@@ -90,6 +90,7 @@ const nativeModel = AltiumExtensionResolver.nativeModel(document)
 
 `SchematicSvgRenderer` from `altium-toolkit/extensions` is the native
 convergence renderer. It honors recovered component-designator visibility,
+gives a sheet of a standard format the size and the border of that format,
 draws signal harnesses and sheet entries itself, and otherwise delegates to
 the provenance-pinned historical renderer without requiring a host to clone
 or rewrite the native model.

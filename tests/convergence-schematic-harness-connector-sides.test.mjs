@@ -15,6 +15,7 @@ const Records = SchematicOwnedRecordTestFactory
 // y is drawn at 300 - y.
 const SHEET =
     '|RECORD=31|CustomX=400|CustomY=300|VisibleGridSize=10|SnapGridSize=5' +
+    '|UseCustomSheet=T' +
     '|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=20|CustomXZones=6' +
     '|CustomYZones=4|FontIdCount=1|Size1=10|FontName1=Times New Roman' +
     '|Bold1=F|Rotation1=0'

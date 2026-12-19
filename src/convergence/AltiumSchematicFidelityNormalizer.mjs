@@ -3,6 +3,7 @@
 
 import { AltiumSchematicFractionCompanions } from './AltiumSchematicFractionCompanions.mjs'
 import { AltiumSchematicHarnessNormalizer } from './AltiumSchematicHarnessNormalizer.mjs'
+import { AltiumSchematicSheetSizeNormalizer } from './AltiumSchematicSheetSizeNormalizer.mjs'
 import { ParserUtils } from '../core/altium/ParserUtils.mjs'
 import { SchematicTypography } from '../ui/SchematicTypography.mjs'
 import { SchematicRotatedOwnerTextPlacement } from '../ui/SchematicRotatedOwnerTextPlacement.mjs'
@@ -197,13 +198,14 @@ export class AltiumSchematicFidelityNormalizer {
     }
 
     /**
-     * Restores a proven embedded native frame from source sheet dimensions.
+     * Gives a standard sheet the size of its format, and restores a proven
+     * embedded native frame of a custom sheet from its source dimensions.
      * @param {Record<string, any>} schematic Native schematic model.
      * @param {Record<string, any>[]} records Ownership records.
      * @returns {Record<string, any>} Original or normalized sheet.
      */
     static #normalizeSheet(schematic, records) {
-        const sheet = schematic.sheet || {}
+        const sheet = AltiumSchematicSheetSizeNormalizer.sheet(schematic) || {}
         const sourceWidth = Number(sheet.sourceWidth || 0)
         const sourceHeight = Number(sheet.sourceHeight || 0)
         const margin = Math.max(Number(sheet.marginWidth || 20), 20)

@@ -13,15 +13,13 @@ const Records = SchematicOwnedRecordTestFactory
 // Fake sheet of 400 by 300 units without a border.
 const SHEET =
     '|RECORD=31|CustomX=400|CustomY=300|VisibleGridSize=10|SnapGridSize=5' +
+    '|UseCustomSheet=T' +
     '|BorderOn=F|TitleBlockOn=F|CustomMarginWidth=20|CustomXZones=6' +
     '|CustomYZones=4|FontIdCount=1|Size1=10|FontName1=Times New Roman' +
     '|Bold1=F|Rotation1=0'
 // The same sheet with a border around a custom-size drawing frame. The
 // historical renderer draws its content one margin of 20 units lower.
-const BORDERED_SHEET = SHEET.replace(
-    '|BorderOn=F',
-    '|UseCustomSheet=T|BorderOn=T'
-)
+const BORDERED_SHEET = SHEET.replace('|BorderOn=F', '|BorderOn=T')
 // A sheet symbol whose right edge carries one entry of a harness type, two
 // wires that start on the entries of the harness connector, and the signal
 // harness from the connector to the sheet entry. The sheet is native object

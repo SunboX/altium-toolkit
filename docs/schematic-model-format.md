@@ -67,6 +67,64 @@ point are unchanged: that parser completes only the positions and radii of
 arcs, ellipses, pies, and IEEE symbols and the distances of sheet entries, and
 reads every other number in whole units.
 
+## Sheet Size And Border
+
+`schematic.sheet` describes the sheet the schematic stands on. A native sheet
+record stores a custom size in `CustomX` and `CustomY` with every sheet, but
+that size counts only when the record sets `UseCustomSheet`. Any other sheet
+has the fixed size of the standard format whose number stands in `SheetStyle`,
+and a record without that field names the first format. The sizes count
+document units of a hundredth of an inch for a sheet that lies on its long
+side; `WorkspaceOrientation` 1 stands the sheet upright and swaps width and
+height.
+
+| `SheetStyle` | `paperSize` | Size        | `SheetStyle` | `paperSize` | Size        |
+| ------------ | ----------- | ----------- | ------------ | ----------- | ----------- |
+| 0            | `A4`        | 1150 × 760  | 9            | `E`         | 4200 × 3200 |
+| 1            | `A3`        | 1550 × 1110 | 10           | `Letter`    | 1100 × 850  |
+| 2            | `A2`        | 2230 × 1570 | 11           | `Legal`     | 1400 × 850  |
+| 3            | `A1`        | 3150 × 2230 | 12           | `Tabloid`   | 1700 × 1100 |
+| 4            | `A0`        | 4460 × 3150 | 13           | `OrCAD A`   | 990 × 790   |
+| 5            | `A`         | 950 × 750   | 14           | `OrCAD B`   | 1540 × 990  |
+| 6            | `B`         | 1500 × 950  | 15           | `OrCAD C`   | 2060 × 1560 |
+| 7            | `C`         | 2000 × 1500 | 16           | `OrCAD D`   | 3260 × 2060 |
+| 8            | `D`         | 3200 × 2000 | 17           | `OrCAD E`   | 4280 × 3280 |
+
+The canonical SchDoc import gives a standard sheet the size of its format,
+without regard to the letter case of the field names. `width` and
+`sourceWidth` hold the width, `height` and `sourceHeight` the height, and
+`paperSize` the name of the format; the canonical `schematic_sheet` and the
+SVG drawing have the same size. The content of the sheet therefore keeps the
+places the document states and is neither scaled nor moved, and every
+ordinate that counts down from the upper edge counts from the edge of the
+format. `marginWidth`, `xZones`, and `yZones` hold the border of the format in
+place of the stored custom values: a margin of 20 units around 4 by 4 zones
+for `A4` and around 8 by 4 zones for `A3`, and a margin of 30 units around 8
+by 4 zones for `A2`. The zones turn with the sheet.
+
+Size and border of `A4`, `A3`, and `A2` are measured on exported sheets. The
+sizes of the other formats follow published descriptions of them. Their
+border is not described, so the margin of 20 units and the 4 by 4 zones that
+the import gives them are an assumption.
+
+The size also decides what belongs to the sheet. Free lines that lie fully
+beyond the edges of the format are left out of `schematic.lines`, and the
+texts in the lower right corner of a sheet with a title block fill
+`schematic.sheet.titleBlock`. The historical parser takes every sheet for a
+custom one, so it reads the sheet record from a working copy of the document
+that states the size of the format as the custom size. In a compound document
+the rewritten record keeps its length. When it has no room for the size, or
+when the parser does not read it back as written, the stored bytes are
+parsed: the sheet still has the size of its format then, but lines and title
+block texts are chosen by the stored custom size.
+`schematic.ownership.records[].fields` and `schematic.nativeStreams` describe
+the sheet record of the document, not the rewritten one.
+
+A custom sheet, a sheet whose `SheetStyle` is not in the table, and a
+schematic without a sheet record keep the sheet of the historical parser. That
+parser itself, which the extension entry point exports, is unchanged and still
+estimates the size of every sheet from the custom size and the content.
+
 ## Records And Fields
 
 `schematic.recordTypes` summarizes the native schematic `RECORD` ids seen in

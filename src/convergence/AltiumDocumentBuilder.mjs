@@ -15,6 +15,8 @@ import { AltiumSchematicOwnedReadModelNormalizer } from './AltiumSchematicOwnedR
 import { AltiumSchematicOwnershipNormalizer } from './AltiumSchematicOwnershipNormalizer.mjs'
 import { AltiumSchematicReadModelKeyNormalizer } from './AltiumSchematicReadModelKeyNormalizer.mjs'
 import { AltiumSchematicSheetEntryNormalizer } from './AltiumSchematicSheetEntryNormalizer.mjs'
+import { AltiumSchematicSheetSizeInput } from './AltiumSchematicSheetSizeInput.mjs'
+import { AltiumSchematicSheetSizeNormalizer } from './AltiumSchematicSheetSizeNormalizer.mjs'
 import { ParserInput } from './ParserInput.mjs'
 
 /**
@@ -38,15 +40,10 @@ export class AltiumDocumentBuilder {
                     AltiumSchematicSheetEntryNormalizer.normalize(
                         AltiumSchematicOwnershipNormalizer.normalize(
                             AltiumSchematicImageNormalizer.normalize(
-                                AltiumSchematicFractionInput.parse(
+                                AltiumDocumentBuilder.#parseNative(
                                     normalized.input.fileName,
                                     buffer,
-                                    (bytes) =>
-                                        AltiumPcbBodyRecordReader.parseDocument(
-                                            normalized.input.fileName,
-                                            bytes,
-                                            report
-                                        )
+                                    report
                                 )
                             )
                         )
@@ -73,6 +70,31 @@ export class AltiumDocumentBuilder {
             model,
             nativeSidecarCount: projected.length - model.length
         }
+    }
+
+    /**
+     * Runs the historical parser on a document that states its numbers and
+     * its sheet the way that parser reads them.
+     * @param {string} fileName Source file name.
+     * @param {ArrayBuffer} buffer Document bytes.
+     * @param {Function} [report] Active document phase observer.
+     * @returns {Record<string, any>} Native renderer model.
+     */
+    static #parseNative(fileName, buffer, report) {
+        return AltiumSchematicSheetSizeNormalizer.normalize(
+            AltiumSchematicFractionInput.parse(fileName, buffer, (joined) =>
+                AltiumSchematicSheetSizeInput.parse(
+                    fileName,
+                    joined,
+                    (stated) =>
+                        AltiumPcbBodyRecordReader.parseDocument(
+                            fileName,
+                            stated,
+                            report
+                        )
+                )
+            )
+        )
     }
 
     /**
