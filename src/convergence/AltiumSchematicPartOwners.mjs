@@ -47,21 +47,37 @@ export class AltiumSchematicPartOwners {
      * @returns {AltiumSchematicPartOwners}
      */
     static of(schematic) {
+        const ownership = AltiumSchematicPartOwners.nativeOwnershipOf(schematic)
+
+        return ownership
+            ? AltiumSchematicPartOwners.#native(
+                  ownership,
+                  ownership.positionsOf(PART_RECORD)
+              )
+            : AltiumSchematicPartOwners.#recovered(
+                  Primitives.array(schematic?.components),
+                  Primitives.array(schematic?.ownership?.records)
+              )
+    }
+
+    /**
+     * Reads the native ownership of a schematic whose owner indexes lead to
+     * its parts as native object numbers. Its part records then stand in the
+     * order of the placed parts, one for each.
+     * @param {Record<string, any> | undefined} schematic Native schematic.
+     * @returns {AltiumSchematicNativeOwnership | null} Ownership index, or null when the owner of an object has to be recovered.
+     */
+    static nativeOwnershipOf(schematic) {
         const parts = Primitives.array(schematic?.components)
         const ownership = parts.length
             ? AltiumSchematicNativeOwnership.of(schematic)
             : null
-        const positions =
-            ownership && AltiumSchematicPartOwners.#addressesParts(ownership)
-                ? ownership.positionsOf(PART_RECORD)
-                : []
 
-        return parts.length && positions.length === parts.length
-            ? AltiumSchematicPartOwners.#native(ownership, positions)
-            : AltiumSchematicPartOwners.#recovered(
-                  parts,
-                  Primitives.array(schematic?.ownership?.records)
-              )
+        return ownership &&
+            AltiumSchematicPartOwners.#addressesParts(ownership) &&
+            ownership.positionsOf(PART_RECORD).length === parts.length
+            ? ownership
+            : null
     }
 
     /**

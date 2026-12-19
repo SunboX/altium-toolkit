@@ -346,6 +346,35 @@ readable: `schematic.ownership.records[].indexInSheet` and the `indexInSheet`
 field of a row are not changed, and `recordKey` names the record of a row as
 before.
 
+## Component Names
+
+A row of `schematic.components` takes its `designator` from the designator
+record that the component owns, which has the record type 34. A parameter of
+the component never names it, also when the parameter is called `Designator`
+and whether or not the sheet shows it. The type of the record decides, so a
+designator record that stores no field name names its component as well. In a
+compound document the owner index leads from the record to the component as a
+native object number. In any other schematic it is the designator record among
+the texts that the historical owner lookup finds for the component.
+
+- A designator record without a text leaves the `designator` empty. Where its
+  text refers to a parameter, like `=Remark`, the component takes the name that
+  its label shows on the sheet, and `U?` when the sheet shows none.
+- A component without a designator record keeps the name that the historical
+  parser gives it: a text of the component that is called `Designator`, a label
+  beside it, or `U?`.
+- All parts of a multi-part component carry the same `designator`. The letter
+  of the part, as in `U1A`, stands only in the designator row of
+  `schematic.texts`, which is the label on the sheet.
+
+Everything that names a component follows this designator: the
+`componentDesignator` of the pins in `schematic.nets`, the `autoName` and the
+`aliasCandidates` of a net without a name, the rows of the parts list `bom`
+and their order, and the names and ids of the canonical components and ports.
+The historical `AltiumParser` of the extension entry point is unchanged: it
+takes the first text of a component that is called `Designator`, so a
+parameter of that name hides the designator of the component.
+
 ## Code Symbols, Parameters, And Render Diagnostics
 
 `schematic.codeSymbols` is an optional read-only sidecar for auxiliary

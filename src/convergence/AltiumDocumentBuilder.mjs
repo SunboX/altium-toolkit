@@ -8,6 +8,7 @@ import { CircuitJsonModelAdapter } from '../core/circuit-json/CircuitJsonModelAd
 import { CircuitJsonSchematicImageProjection } from '../core/circuit-json/CircuitJsonSchematicImageProjection.mjs'
 import { AltiumCircuitJsonProjection } from './AltiumCircuitJsonProjection.mjs'
 import { AltiumOleInputTailNormalizer } from './AltiumOleInputTailNormalizer.mjs'
+import { AltiumSchematicComponentNameNormalizer } from './AltiumSchematicComponentNameNormalizer.mjs'
 import { AltiumSchematicContactNetNormalizer } from './AltiumSchematicContactNetNormalizer.mjs'
 import { AltiumSchematicFractionInput } from './AltiumSchematicFractionInput.mjs'
 import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer.mjs'
@@ -44,12 +45,14 @@ export class AltiumDocumentBuilder {
                         AltiumSchematicPinLabelNormalizer.normalize(
                             AltiumSchematicPowerPortDirectionNormalizer.normalize(
                                 AltiumSchematicTextPlacementNormalizer.normalize(
-                                    AltiumSchematicOwnershipNormalizer.normalize(
-                                        AltiumSchematicImageNormalizer.normalize(
-                                            AltiumDocumentBuilder.#parseNative(
-                                                normalized.input.fileName,
-                                                buffer,
-                                                report
+                                    AltiumSchematicComponentNameNormalizer.normalize(
+                                        AltiumSchematicOwnershipNormalizer.normalize(
+                                            AltiumSchematicImageNormalizer.normalize(
+                                                AltiumDocumentBuilder.#parseNative(
+                                                    normalized.input.fileName,
+                                                    buffer,
+                                                    report
+                                                )
                                             )
                                         )
                                     )

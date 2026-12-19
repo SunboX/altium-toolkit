@@ -115,6 +115,11 @@ The tests cover:
   sheets and on bordered sheets of known and unknown size, for pins of every
   length and marker, beside texts that repeat them, with names that hold markup
   or replacement patterns, and in the group that ties the pin to its net
+- Component names from their own designator record beside a hidden or visible
+  parameter called `Designator`, for the parts of one component, without a
+  designator record, and for records without a text or a field name, under both
+  field spellings, in compound documents and plain record text, together with
+  the nets, the parts list, and the canonical ids that follow from them
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request
 - Large native-extension ownership, worker round trips, and bounded rejection
