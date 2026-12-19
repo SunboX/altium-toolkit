@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { AltiumSchematicReadModelKeyNormalizer } from '../src/convergence/AltiumSchematicReadModelKeyNormalizer.mjs'
 import { SchematicOwnedRecordTestFactory } from './core/SchematicOwnedRecordTestFactory.mjs'
 import { SchematicReadModelKeyTestProbe } from './core/SchematicReadModelKeyTestProbe.mjs'
 
@@ -158,6 +159,12 @@ const CONNECTOR_RECORDS = [
     connector(40, 100, 200, 'LINK_B'),
     connector(-1, 300, 300, 'LINK_C'),
     connector(-1, 300, 340, 'LINK_D')
+]
+// The connectors are records three and four and equal one another.
+const EQUAL_CONNECTOR_RECORDS = [
+    wire(100, 100, 200),
+    connector(-1, 100, 100, 'LINK_A'),
+    connector(-1, 100, 100, 'LINK_A')
 ]
 // The hyperlinks are records two to six.
 const HYPERLINK_RECORDS = [
@@ -449,6 +456,66 @@ test('canonical parser names every cross-sheet connector once', () => {
     assert.deepEqual(Probe.looseReferences(historical), [
         'nets.crossSheetConnectors.key cross-sheet-connector-40 names 2'
     ])
+})
+
+/**
+ * Verifies a net names the connectors on it by their own keys in whatever
+ * order it lists them, and a connector it lists twice by one key.
+ */
+test('connector copies on a net are named in any order', () => {
+    const historical = Records.historicalDocument(
+        Records.document(CONNECTOR_RECORDS)
+    )
+    const [first, second, , fourth] =
+        historical.schematic.crossSheetConnectors.connectors.map(
+            ({ key, name, x, y, style }) => ({ key, name, x, y, style })
+        )
+    const [net, ...nets] = historical.schematic.nets
+    const { schematic } = AltiumSchematicReadModelKeyNormalizer.normalize({
+        ...historical,
+        schematic: {
+            ...historical.schematic,
+            nets: [
+                {
+                    ...net,
+                    crossSheetConnectors: [fourth, second, first, fourth]
+                },
+                ...nets
+            ]
+        }
+    })
+
+    assert.deepEqual(
+        schematic.nets[0].crossSheetConnectors.map((row) => [
+            row.key,
+            row.name
+        ]),
+        [
+            ['cross-sheet-connector-7', 'LINK_D'],
+            ['cross-sheet-connector-5', 'LINK_B'],
+            ['cross-sheet-connector-40', 'LINK_A'],
+            ['cross-sheet-connector-7', 'LINK_D']
+        ]
+    )
+    assert.deepEqual(Probe.looseReferences(schematic), [])
+})
+
+/**
+ * Verifies a net names each of two connectors that equal one another.
+ */
+test('equal connectors on a net are named one by one', () => {
+    const schematic = Records.schematic(
+        Records.document(EQUAL_CONNECTOR_RECORDS)
+    )
+
+    assert.deepEqual(
+        schematic.nets.map((net) =>
+            net.crossSheetConnectors.map((row) => row.key)
+        ),
+        [['cross-sheet-connector-3', 'cross-sheet-connector-4']]
+    )
+    assert.deepEqual(Probe.sharedKeys(schematic), [])
+    assert.deepEqual(Probe.looseReferences(schematic), [])
 })
 
 /**

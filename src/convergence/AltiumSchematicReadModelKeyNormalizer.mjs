@@ -517,8 +517,9 @@ export class AltiumSchematicReadModelKeyNormalizer {
 
     /**
      * Renames the copies of cross-sheet connectors that the nets carry. A
-     * net lists the connectors on it in the order of the connector list, so
-     * each copy belongs to the next connector it equals.
+     * copy belongs to the connector it equals, in whatever order the net
+     * lists its connectors. Connectors that equal one another are taken in
+     * turn, so a net that lists each of them names each of them.
      * @param {Record<string, any>} schematic Native schematic model before its connectors are renamed.
      * @param {AltiumSchematicReadModelKeys} keys Key index of the model.
      * @returns {Record<string, any>} Original model or renamed view.
@@ -542,7 +543,7 @@ export class AltiumSchematicReadModelKeyNormalizer {
                 (net) => {
                     if (!Array.isArray(net?.crossSheetConnectors)) return net
 
-                    let next = 0
+                    const named = new Set()
 
                     return AltiumSchematicReadModelKeyNormalizer.#replaced(
                         net,
@@ -550,19 +551,20 @@ export class AltiumSchematicReadModelKeyNormalizer {
                         AltiumSchematicReadModelKeyNormalizer.#mapped(
                             net.crossSheetConnectors,
                             (copy) => {
-                                const position = connectors.findIndex(
-                                    (connector, index) =>
-                                        index >= next &&
-                                        NET_CONNECTOR_FIELDS.every(
-                                            (field) =>
-                                                connector?.[field] ===
-                                                copy?.[field]
-                                        )
+                                const equal = connectors.filter((connector) =>
+                                    NET_CONNECTOR_FIELDS.every(
+                                        (field) =>
+                                            connector?.[field] === copy?.[field]
+                                    )
                                 )
+                                const connector =
+                                    equal.find(
+                                        (candidate) => !named.has(candidate)
+                                    ) ?? equal[0]
 
-                                if (position < 0) return copy
+                                if (!connector) return copy
 
-                                next = position + 1
+                                named.add(connector)
 
                                 return AltiumSchematicReadModelKeyNormalizer.#withFields(
                                     copy,
@@ -570,7 +572,7 @@ export class AltiumSchematicReadModelKeyNormalizer {
                                         key:
                                             keys.keyOf(
                                                 CROSS_SHEET_CONNECTOR,
-                                                connectors[position].recordKey
+                                                connector.recordKey
                                             ) ?? copy.key
                                     }
                                 )
