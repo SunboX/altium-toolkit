@@ -2,16 +2,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { AltiumSchematicNativeOwnership } from './AltiumSchematicNativeOwnership.mjs'
+import { AltiumSchematicRecordFields } from './AltiumSchematicRecordFields.mjs'
 import { SchematicHarnessParser } from '../core/altium/SchematicHarnessParser.mjs'
 
 const CONNECTOR_RECORD = '215'
 const ENTRY_RECORD = '216'
 const TYPE_LABEL_RECORD = '217'
+// Sides of a harness connector in the order of their native side codes.
+const CONNECTOR_SIDES = Object.freeze(['left', 'right', 'top', 'bottom'])
 
 /**
- * Hands the harness connectors of natively numbered schematics the entries
- * and the type label they own without changing the preserved historical
- * parser.
+ * Completes the harness read model from the native records without changing
+ * the preserved historical parser: hands the harness connectors of natively
+ * numbered schematics the entries and the type label they own, and reads the
+ * side of every harness connector from its own record.
  */
 export class AltiumSchematicHarnessNormalizer {
     /**
@@ -61,6 +65,48 @@ export class AltiumSchematicHarnessNormalizer {
     }
 
     /**
+     * Returns a structurally shared schematic view whose harness connectors
+     * carry the side their own record stores as `HarnessConnectorSide`. A
+     * connector opens its brace on that side, and its signal harness
+     * attaches there at the primary connection position. The historical
+     * parser looks the side up under the field name of a harness entry,
+     * which a connector record does not store, so it reads every connector
+     * as a left one. A connector whose record stores no side code keeps the
+     * side of the model, and so does one whose record the model does not
+     * carry.
+     * @param {Record<string, any> | undefined} schematic Native schematic model.
+     * @returns {Record<string, any> | undefined} Original model or normalized view.
+     */
+    static normalizeConnectorSides(schematic) {
+        const harnesses = schematic?.harnesses
+        const connectors = harnesses?.connectors
+        const rows = schematic?.ownership?.records
+
+        if (
+            !Array.isArray(connectors) ||
+            !connectors.length ||
+            !Array.isArray(rows)
+        ) {
+            return schematic
+        }
+
+        const sides = AltiumSchematicHarnessNormalizer.#connectorSides(rows)
+        let changed = false
+        const sided = connectors.map((connector) => {
+            const side = sides.get(connector?.recordKey)
+
+            if (!side || side === connector.side) return connector
+
+            changed = true
+            return { ...connector, side }
+        })
+
+        return changed
+            ? { ...schematic, harnesses: { ...harnesses, connectors: sided } }
+            : schematic
+    }
+
+    /**
      * Lists the ownership rows of the entries and the type label one harness
      * connector owns when the harness records of the model name their owner
      * by native object number.
@@ -91,6 +137,40 @@ export class AltiumSchematicHarnessNormalizer {
                     TYPE_LABEL_RECORD
                 )
                 .map((position) => ownership.row(position))
+    }
+
+    /**
+     * Reads the side every harness connector record stores.
+     * @param {Record<string, any>[]} rows Ownership rows.
+     * @returns {Map<string, 'left' | 'right' | 'top' | 'bottom'>} Stored side by the key of the connector row.
+     */
+    static #connectorSides(rows) {
+        const sides = new Map()
+
+        for (const row of rows) {
+            if (
+                !row?.key ||
+                AltiumSchematicNativeOwnership.recordType(row) !==
+                    CONNECTOR_RECORD
+            ) {
+                continue
+            }
+
+            const code = String(
+                AltiumSchematicRecordFields.read(
+                    row.fields,
+                    'HarnessConnectorSide'
+                )
+            ).trim()
+            // A side code counts the sides; any other value names none.
+            const side = /^\d+$/u.test(code)
+                ? CONNECTOR_SIDES[Number(code)]
+                : undefined
+
+            if (side) sides.set(row.key, side)
+        }
+
+        return sides
     }
 
     /**

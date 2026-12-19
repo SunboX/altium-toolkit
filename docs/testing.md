@@ -76,6 +76,9 @@ The tests cover:
 - Signal harnesses and harness connectors attached to the wires and the
   sheet entries they connect on plain and bordered custom-size sheets and in
   hand-built models, and harness names that hold replacement patterns
+- Harness connectors read and drawn with their brace on the side their record
+  stores, on all four sides and under both field spellings, in compound
+  documents, in plain record text, and in models of the historical parser
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request
 - Large native-extension ownership, worker round trips, and bounded rejection

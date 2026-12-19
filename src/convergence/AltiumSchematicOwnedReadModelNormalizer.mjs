@@ -36,7 +36,8 @@ export class AltiumSchematicOwnedReadModelNormalizer {
      * families; every family decides on its own records whether they are
      * numbered natively and keeps its historical read model otherwise. A
      * document whose records were not read from native record streams keeps
-     * all of them.
+     * all of them. The harness connectors of every document read their side
+     * from their own record, which needs no object numbers.
      * @param {Record<string, any>} documentModel Native renderer document.
      * @returns {Record<string, any>} Original document or normalized view.
      */
@@ -51,7 +52,9 @@ export class AltiumSchematicOwnedReadModelNormalizer {
                   schematic
               )
             : schematic
-        const normalized = AltiumSchematicHarnessQaNormalizer.normalize(owned)
+        const normalized = AltiumSchematicHarnessQaNormalizer.normalize(
+            AltiumSchematicHarnessNormalizer.normalizeConnectorSides(owned)
+        )
 
         return normalized === schematic
             ? documentModel

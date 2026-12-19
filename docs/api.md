@@ -583,6 +583,12 @@ bordered custom-size sheet, whose content the historical renderer draws one
 margin lower, the harness parts therefore stay attached to the wires and the
 sheet entries they connect.
 
+A harness connector opens its brace on the side its record stores. The tip of
+the brace lies at the primary connection position on that side, where the
+signal harness of the connector starts. The facade settles the side for the
+drawing as well, so a model of the historical parser, which reads every
+connector as a left one, is drawn the same way.
+
 PCB SVG output includes stable semantic `data-*` attributes on recovered board,
 copper, pad, via, component, text, and dimension elements. The embedded
 `pcb-semantic-metadata` JSON sidecar uses schema

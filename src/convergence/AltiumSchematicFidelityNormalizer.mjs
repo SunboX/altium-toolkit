@@ -439,13 +439,19 @@ export class AltiumSchematicFidelityNormalizer {
     }
 
     /**
-     * Completes harness child ownership from explicit and additional-list rows.
+     * Completes harness child ownership from explicit and additional-list
+     * rows, and the side of every harness connector from its own record.
      * @param {Record<string, any>} schematic Native schematic model.
      * @param {Record<string, any>[]} records Ownership records.
      * @returns {Record<string, any> | null | undefined} Completed harness model.
      */
     static #normalizeHarnesses(schematic, records) {
-        const harnesses = schematic.harnesses
+        // A model of the historical parser reads every connector as a left
+        // one, so the stored side is settled for the drawing as well.
+        const harnesses =
+            AltiumSchematicHarnessNormalizer.normalizeConnectorSides(
+                schematic
+            ).harnesses
         if (!harnesses?.connectors?.length) return harnesses
 
         // Harness records that name their owner by native object number

@@ -294,6 +294,17 @@ the `TextFontID` field of the sheet entry record in `schematic.ownership` and
 pairs that record with the row through the owner index, the name, and the
 drawing order both carry.
 
+A harness connector row in `schematic.harnesses.connectors` carries the `side`
+on which the connector opens its brace. It is the side the connector record
+stores as `HarnessConnectorSide`: `left` for the code 0 and for a record
+without the field, then `right`, `top`, and `bottom`. The signal harness
+attaches on that side at `primaryConnectionPosition`, which counts from the
+top edge of a left or right connector and from the left edge of a top or
+bottom one. The entries of the connector store a `side` of their own. The
+connector side is read from the record of the connector alone, so it does not
+depend on how the schematic is stored or numbered. The historical parser reads
+every connector as a left one.
+
 The other owner-linked read models follow the same numbering when the record
 streams of the compound document were read frame by frame. Each of them
 changes only where the records of its own family all address an earlier record
