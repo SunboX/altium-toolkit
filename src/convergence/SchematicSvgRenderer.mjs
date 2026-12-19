@@ -8,7 +8,7 @@ import { AltiumSchematicNativeFooterOwnerAligner } from './AltiumSchematicNative
 import { AltiumSchematicFidelityNormalizer } from './AltiumSchematicFidelityNormalizer.mjs'
 import { AltiumSchematicSheetEntryFonts } from './AltiumSchematicSheetEntryFonts.mjs'
 import { SchematicSheetEntryRenderer } from './SchematicSheetEntryRenderer.mjs'
-import { SchematicHarnessRenderer } from '../ui/SchematicHarnessRenderer.mjs'
+import { SchematicHarnessRenderer } from './SchematicHarnessRenderer.mjs'
 
 /**
  * Renders native Altium schematic models through the preserved historical
