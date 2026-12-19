@@ -12,6 +12,7 @@ import { AltiumSchematicComponentNameNormalizer } from './AltiumSchematicCompone
 import { AltiumSchematicContactNetNormalizer } from './AltiumSchematicContactNetNormalizer.mjs'
 import { AltiumSchematicFractionInput } from './AltiumSchematicFractionInput.mjs'
 import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer.mjs'
+import { AltiumSchematicNetLabelNormalizer } from './AltiumSchematicNetLabelNormalizer.mjs'
 import { AltiumSchematicOwnedReadModelNormalizer } from './AltiumSchematicOwnedReadModelNormalizer.mjs'
 import { AltiumSchematicOwnershipNormalizer } from './AltiumSchematicOwnershipNormalizer.mjs'
 import { AltiumSchematicPinLabelNormalizer } from './AltiumSchematicPinLabelNormalizer.mjs'
@@ -42,16 +43,19 @@ export class AltiumDocumentBuilder {
             AltiumSchematicOwnedReadModelNormalizer.normalize(
                 AltiumSchematicContactNetNormalizer.normalize(
                     AltiumSchematicSheetEntryNormalizer.normalize(
-                        AltiumSchematicPinLabelNormalizer.normalize(
-                            AltiumSchematicPowerPortDirectionNormalizer.normalize(
-                                AltiumSchematicTextPlacementNormalizer.normalize(
-                                    AltiumSchematicComponentNameNormalizer.normalize(
-                                        AltiumSchematicOwnershipNormalizer.normalize(
-                                            AltiumSchematicImageNormalizer.normalize(
-                                                AltiumDocumentBuilder.#parseNative(
-                                                    normalized.input.fileName,
-                                                    buffer,
-                                                    report
+                        AltiumSchematicNetLabelNormalizer.normalize(
+                            AltiumSchematicPinLabelNormalizer.normalize(
+                                AltiumSchematicPowerPortDirectionNormalizer.normalize(
+                                    AltiumSchematicTextPlacementNormalizer.normalize(
+                                        AltiumSchematicComponentNameNormalizer.normalize(
+                                            AltiumSchematicOwnershipNormalizer.normalize(
+                                                AltiumSchematicImageNormalizer.normalize(
+                                                    AltiumDocumentBuilder.#parseNative(
+                                                        normalized.input
+                                                            .fileName,
+                                                        buffer,
+                                                        report
+                                                    )
                                                 )
                                             )
                                         )

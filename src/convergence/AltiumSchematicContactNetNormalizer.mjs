@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { ParserDiagnosticNormalizer } from '../core/altium/ParserDiagnosticNormalizer.mjs'
-import { SchematicConnectivityQaBuilder } from '../core/altium/SchematicConnectivityQaBuilder.mjs'
 import { AltiumSchematicComponentDesignators } from './AltiumSchematicComponentDesignators.mjs'
+import { AltiumSchematicConnectivityReport } from './AltiumSchematicConnectivityReport.mjs'
 import { AltiumSchematicContactNodes } from './AltiumSchematicContactNodes.mjs'
 import { AltiumSchematicNetNaming } from './AltiumSchematicNetNaming.mjs'
 
@@ -26,16 +26,6 @@ const NAMING_FIELDS = Object.freeze([
     'autoNameSource',
     'aliasCandidates'
 ])
-// Findings of the historical connectivity report that follow from the nets,
-// with the summary counter of each. They open the finding list of the
-// report.
-const NET_FINDING_COUNTERS = Object.freeze({
-    'schematic.connectivity.implicit-net-name': 'implicitNetCount',
-    'schematic.connectivity.dangling-label': 'danglingLabelCount',
-    'schematic.connectivity.orphan-port': 'orphanPortCount',
-    'schematic.connectivity.unconnected-pin': 'unconnectedPinCount',
-    'schematic.connectivity.ambiguous-junction': 'ambiguousJunctionCount'
-})
 
 /**
  * Connects the objects of a schematic that the preserved historical net
@@ -70,8 +60,7 @@ export class AltiumSchematicContactNetNormalizer {
 
         if (nets === schematic.nets) return documentModel
 
-        const connectivityQa =
-            AltiumSchematicContactNetNormalizer.#connectivityQa(schematic, nets)
+        const connected = { ...schematic, nets }
 
         return {
             ...documentModel,
@@ -86,9 +75,8 @@ export class AltiumSchematicContactNetNormalizer {
                   }
                 : {}),
             schematic: {
-                ...schematic,
-                nets,
-                ...(connectivityQa ? { connectivityQa } : {})
+                ...connected,
+                ...AltiumSchematicConnectivityReport.of(connected)
             }
         }
     }
@@ -328,50 +316,6 @@ export class AltiumSchematicContactNetNormalizer {
                 members[position]
             )
         )
-    }
-
-    /**
-     * Brings the connectivity report in step with the nets. The historical
-     * report builder derives the findings that follow from the nets again;
-     * all other findings and counters of the report are kept.
-     * @param {Record<string, any>} schematic Native schematic model.
-     * @param {Record<string, any>[]} nets Nets of the model now.
-     * @returns {Record<string, any> | null} Report, or null when the model carries none.
-     */
-    static #connectivityQa(schematic, nets) {
-        const report = schematic.connectivityQa
-
-        if (!Array.isArray(report?.findings) || !report.summary) return null
-
-        const current = SchematicConnectivityQaBuilder.build({
-            nets,
-            texts: schematic.texts,
-            pins: schematic.pins,
-            ports: schematic.ports,
-            junctions: schematic.junctions
-        })
-        const followsFromNets = (finding) =>
-            Object.hasOwn(NET_FINDING_COUNTERS, String(finding?.code || ''))
-        const findings = [
-            ...current.findings.filter(followsFromNets),
-            ...report.findings.filter((finding) => !followsFromNets(finding))
-        ]
-
-        return {
-            ...report,
-            summary: {
-                ...report.summary,
-                netCount: nets.length,
-                findingCount: findings.length,
-                ...Object.fromEntries(
-                    Object.values(NET_FINDING_COUNTERS).map((counter) => [
-                        counter,
-                        current.summary[counter]
-                    ])
-                )
-            },
-            findings
-        }
     }
 }
 

@@ -120,6 +120,11 @@ The tests cover:
   designator record, and for records without a text or a field name, under both
   field spellings, in compound documents and plain record text, together with
   the nets, the parts list, and the canonical ids that follow from them
+- Net labels beside a port of the same name, whichever way the port points:
+  their rows, their place, their nets and net names, the connectivity report,
+  the canonical elements, and the drawing, for labels of one name, on a bus,
+  beside a wire, on the end of a port, and on a net with another name, under
+  both field spellings, in compound documents and plain record text
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request
 - Large native-extension ownership, worker round trips, and bounded rejection

@@ -650,6 +650,10 @@ orientation differently for different styles and leaves a missing one to the
 historical renderer, which guesses it from the wires and pins. A power port
 whose record the model does not carry and an orientation that is none of these
 four codes keep the direction of the model.
+The drawing shows the text rows that the model lists. A model of the canonical
+parser lists every net label of the sheet. The historical parser leaves out a
+net label to the left of a port with the same name, so a model of that parser
+is drawn without it.
 
 The native editor lays an edge or the middle of the text cell on the stored
 point, not the baseline, so a net label stands clear of its wire with its

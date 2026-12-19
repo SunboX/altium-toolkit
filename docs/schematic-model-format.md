@@ -415,6 +415,16 @@ channels, variants, and cross-sheet compilation metadata are preserved through
 the `.PrjPcb` parser, but this schema does not currently emit a compiled
 multi-sheet design netlist.
 
+Every net label of the sheet has a row in `schematic.texts`, and a net lists
+the same rows in `labels`. This holds for a net label to the left of a port
+with the same name as well, which the historical parser leaves out: the native
+editor draws both names, and the label names the net of its wire. A row that
+was missing is built from the record of the label and stands behind the rows
+of the historical parser, so a net that has a name keeps it and gets the usual
+warning when the label gives it another one. `summary.textCount` counts the
+row, and `schematic.connectivityQa` reports a label that reaches no net, such
+as the name of a bus. Hidden labels and labels without a text have no row.
+
 Objects are connected by their place. The canonical SchDoc import puts an
 object on the net of the wire that runs through one of its connection points,
 and puts objects on one net whose connection points lie on one another, with
