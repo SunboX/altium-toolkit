@@ -123,7 +123,12 @@ the sheet record of the document, not the rewritten one.
 A custom sheet, a sheet whose `SheetStyle` is not in the table, and a
 schematic without a sheet record keep the sheet of the historical parser. That
 parser itself, which the extension entry point exports, is unchanged and still
-estimates the size of every sheet from the custom size and the content.
+estimates the size of every sheet from the custom size and the content. The
+estimate can be larger or smaller than the stored custom size; a sheet without
+a border and a title block, for example, can shrink to its content. Sheet
+symbols, harness connectors, images, ellipses, arcs, and rounded rectangles do
+not count as content there, so they can reach beyond the drawn area of such a
+sheet and are cut off.
 
 ## Records And Fields
 

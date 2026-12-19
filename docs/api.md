@@ -560,9 +560,10 @@ the border of that format, one SVG unit per document unit;
 the drawing as well, so a model of the historical parser is drawn the same way.
 The zones in the border divide the whole sheet from edge to edge. Their
 separators cross the margin on all four sides, numbers count the columns from
-the left, and letters count the rows from the top. A custom sheet keeps its
-stored size and the zones of the historical renderer, which divide the area
-inside the frame.
+the left, and letters count the rows from the top. A custom sheet keeps the
+size that the historical parser estimates from its stored size and its content,
+and the zones of the historical renderer, which divide the area inside the
+frame.
 
 The convergence facade draws every sheet entry inside its sheet symbol, the
 way the native editor does. An entry is one `g.schematic-sheet-entry` in

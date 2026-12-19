@@ -186,7 +186,7 @@ test('canonical parser reads the sheet format under any field spelling', () => {
  * without a sheet record keep the sheet of the historical reading, even
  * where they store a format number, an orientation or a template as well.
  */
-test('canonical parser keeps the size that a custom sheet stores', () => {
+test('canonical parser leaves a custom sheet to the historical reading', () => {
     const wire = line(27, [100, 200, 300, 200])
 
     for (const records of [

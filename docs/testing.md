@@ -74,7 +74,7 @@ The tests cover:
   canonical model, and in the drawing: every format lying and standing, under
   any field spelling, in compound documents and plain record text, free lines
   and title block texts near the edges of the format, the border zones, and
-  models of the historical parser; custom sheets keep their stored size
+  models of the historical parser; custom sheets stay as that parser reads them
 - Sheet entries drawn inside their sheet symbol on all four sides: body
   shape by signal direction, arrow style, and harness type, name placement,
   record fonts, negated names, and alignment on bordered custom-size sheets
