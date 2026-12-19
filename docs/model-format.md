@@ -426,6 +426,15 @@ component pins for display/search use. Project-level hierarchy, repeated
 channels, variants, and cross-sheet compilation metadata are preserved through
 the `.PrjPcb` parser, but this schema does not currently emit a compiled
 multi-sheet design netlist.
+
+In the canonical SchDoc import, every CircuitJSON `source_port` of a pin names
+the component that owns the pin record as its `source_component_id`, whether or
+not the pin is on a net. The owner index of the pin is read as a native object
+number. Documents whose pins are not numbered that way, and records recovered
+from text, use the historical owner lookup. A pin whose owner cannot be
+resolved has no `source_component_id`. It stays on the sheet with its
+`schematic_port`, and no component is created for it.
+
 `schematic.connectivityQa` reports read-only connectivity findings, including
 implicit generated net names, dangling labels, orphan ports, unconnected pins,
 ambiguous junctions, and un-junctioned tee contacts where one wire endpoint

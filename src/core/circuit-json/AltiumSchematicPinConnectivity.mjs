@@ -14,7 +14,7 @@ export class AltiumSchematicPinConnectivity {
         for (const [index, net] of nets.entries()) {
             const netId = Primitives.sourceNetId(idScope, net.name || index)
             for (const pin of Primitives.array(net.pins)) {
-                const ownerIndex = String(pin.ownerIndex ?? '')
+                const ownerIndex = String(pin.ownerIndex ?? '').trim()
                 if (ownerIndex && pin.componentDesignator) {
                     this.#ownersByIndex.set(ownerIndex, pin.componentDesignator)
                 }
@@ -29,25 +29,38 @@ export class AltiumSchematicPinConnectivity {
 
     /**
      * Projects the ordered source-port and schematic-port pairs emitted by the adapter.
+     * The adapter names the owner of a pin after the pin number, so that owner
+     * is always replaced: by the component that owns the pin, or by none.
      * @param {object[]} model Canonical document elements.
      * @param {object} schematic Native schematic facts.
      * @param {string} idScope Document identifier scope.
+     * @param {Map<string, object>} [componentsByOwnerIndex] Native components by the owner index of their pins.
      * @returns {object[]} Model with explicit pin ownership and membership.
      */
-    static project(model, schematic, idScope) {
+    static project(
+        model,
+        schematic,
+        idScope,
+        componentsByOwnerIndex = new Map()
+    ) {
         const connectivity = new AltiumSchematicPinConnectivity(
             Primitives.array(schematic.nets),
             idScope
         )
         const pins = Primitives.array(schematic.pins)
-        const componentIds = new Map(
+        const idsByComponent = new Map(
             Primitives.array(schematic.components).map((component, index) => [
-                component.designator,
+                component,
                 Primitives.id(idScope, [
                     'source_component',
                     component.designator || component.name || index
                 ])
             ])
+        )
+        const idsByDesignator = new Map(
+            [...idsByComponent]
+                .filter(([component]) => component.designator)
+                .map(([component, id]) => [component.designator, id])
         )
         const replacedOwnerIds = new Set()
         const result = [...model]
@@ -62,15 +75,16 @@ export class AltiumSchematicPinConnectivity {
             )
                 continue
             const pin = pins[pinIndex]
-            const owner =
-                pin.componentDesignator ||
-                pin.ownerDesignator ||
-                connectivity.#ownersByIndex.get(String(pin.ownerIndex ?? ''))
+            const ownerIndex = String(pin.ownerIndex ?? '').trim()
             const ownerId =
-                componentIds.get(owner) ?? element.source_component_id
+                idsByDesignator.get(
+                    pin.componentDesignator || pin.ownerDesignator
+                ) ??
+                idsByComponent.get(componentsByOwnerIndex.get(ownerIndex)) ??
+                idsByDesignator.get(connectivity.#ownersByIndex.get(ownerIndex))
             const portId = Primitives.id(idScope, [
                 'source_port',
-                ownerId,
+                ownerId ?? 'unassigned',
                 pin.pinNumber || pin.designator || pin.name,
                 pinIndex
             ])
@@ -87,6 +101,7 @@ export class AltiumSchematicPinConnectivity {
                     ? { connected_source_net_ids: [...memberships] }
                     : {})
             }
+            if (!ownerId) delete result[index].source_component_id
             result[index + 1] = {
                 ...drawing,
                 source_port_id: portId,
@@ -98,7 +113,7 @@ export class AltiumSchematicPinConnectivity {
             pinIndex += 1
         }
 
-        const usedOwnerIds = new Set(componentIds.values())
+        const usedOwnerIds = new Set(idsByComponent.values())
         for (const element of result) {
             if (
                 element.type !== 'source_component' &&
