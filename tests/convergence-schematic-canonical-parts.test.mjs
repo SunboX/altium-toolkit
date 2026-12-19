@@ -4,8 +4,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { AltiumCircuitJsonProjection } from '../src/convergence/AltiumCircuitJsonProjection.mjs'
-import { CircuitJsonModelAdapter } from '../src/core/circuit-json/CircuitJsonModelAdapter.mjs'
 import { CanonicalModelTestProbe } from './core/CanonicalModelTestProbe.mjs'
 import { SchematicOwnedRecordTestFactory } from './core/SchematicOwnedRecordTestFactory.mjs'
 
@@ -34,16 +32,7 @@ function parseDistinct(data) {
  * @returns {object[]} Canonical rows.
  */
 function projectComposed(schematic) {
-    const native = {
-        fileName: 'composed.SchDoc',
-        fileType: 'SchDoc',
-        kind: 'schematic',
-        schematic
-    }
-    const model = AltiumCircuitJsonProjection.project(
-        CircuitJsonModelAdapter.fromRendererModel(native),
-        native
-    )
+    const model = Probe.projectComposed(schematic)
 
     assert.deepEqual(Probe.sharedIds(model), [])
     assert.deepEqual(Probe.looseReferences({ model }), [])

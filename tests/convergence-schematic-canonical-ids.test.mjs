@@ -43,11 +43,12 @@ function parseDistinct(records, auxiliaryRecords) {
 }
 
 /**
- * Lists the net names every wire trace refers to, in wire order.
+ * Lists the net names the rows of one type refer to, in row order.
  * @param {object[]} model Canonical rows.
+ * @param {string} [type] Element type; the wire traces by default.
  * @returns {string[][]}
  */
-function tracedNets(model) {
+function tracedNets(model, type = 'source_trace') {
     const names = new Map(
         Probe.rows(model, 'source_net').map((net) => [
             net.source_net_id,
@@ -55,8 +56,8 @@ function tracedNets(model) {
         ])
     )
 
-    return Probe.rows(model, 'source_trace').map((trace) =>
-        trace.connected_source_net_ids.map((id) => names.get(id))
+    return Probe.rows(model, type).map((row) =>
+        row.connected_source_net_ids.map((id) => names.get(id))
     )
 }
 
@@ -331,6 +332,63 @@ test('pins and wires of one net refer to the same element', () => {
         ports[0].connected_source_net_ids,
         ports[1].connected_source_net_ids
     )
+})
+
+/**
+ * Verifies the nets are told apart by their names alone: some run through no
+ * wire, two carry one name, one looks like them as an id, and one has no
+ * name, so neither the wires nor the names give the number of nets.
+ */
+test('nets without a wire and nets with one name keep their references', () => {
+    const pin = (ownerIndex, designator) => ({
+        ownerIndex,
+        designator,
+        name: 'SIG_' + designator,
+        x: Number(ownerIndex) * 10,
+        y: Number(designator) * 10
+    })
+    const wire = (y) => ({ recordType: '27', x1: 0, y1: y, x2: 20, y2: y })
+    const nets = [
+        { name: 'NET_A', segments: [wire(0)], pins: [pin('3', '1')] },
+        {
+            name: 'UnknownNet1',
+            segments: [],
+            pins: [pin('3', '2'), pin('8', '1')]
+        },
+        { name: 'NET_A', segments: [wire(40)], pins: [pin('8', '2')] },
+        {
+            name: 'NET-A',
+            segments: [],
+            pins: [pin('3', '3'), pin('8', '3')]
+        },
+        { segments: [], pins: [pin('3', '4')] }
+    ]
+    const model = Probe.projectComposed({
+        components: [
+            { designator: 'J1', ownerIndex: '3' },
+            { designator: 'J2', ownerIndex: '8' }
+        ],
+        pins: nets.flatMap((net) => net.pins),
+        lines: [wire(40), wire(0)],
+        nets
+    })
+
+    assert.deepEqual(Probe.sharedIds(model), [])
+    assert.deepEqual(Probe.looseReferences({ model }), [])
+    assert.deepEqual(
+        Probe.rows(model, 'source_net').map((net) => net.name),
+        ['NET_A', 'UnknownNet1', 'NET-A', 'NET_5']
+    )
+    assert.deepEqual(tracedNets(model), [['NET_A'], ['NET_A']])
+    assert.deepEqual(tracedNets(model, 'source_port'), [
+        ['NET_A'],
+        ['UnknownNet1'],
+        ['UnknownNet1'],
+        ['NET_A'],
+        ['NET-A'],
+        ['NET-A'],
+        ['NET_5']
+    ])
 })
 
 /**

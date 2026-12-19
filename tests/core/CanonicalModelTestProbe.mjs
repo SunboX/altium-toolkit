@@ -2,11 +2,34 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumCircuitJsonProjection } from '../../src/convergence/AltiumCircuitJsonProjection.mjs'
+import { CircuitJsonModelAdapter } from '../../src/core/circuit-json/CircuitJsonModelAdapter.mjs'
+
 /**
  * Checks the identities of canonical documents: which ids several elements of
  * one type share, and which references do not name exactly one element.
  */
 export class CanonicalModelTestProbe {
+    /**
+     * Projects a schematic without native records, as a caller may compose
+     * it.
+     * @param {Record<string, any>} schematic Composed native schematic.
+     * @returns {object[]} Canonical rows.
+     */
+    static projectComposed(schematic) {
+        const native = {
+            fileName: 'composed.SchDoc',
+            fileType: 'SchDoc',
+            kind: 'schematic',
+            schematic
+        }
+
+        return AltiumCircuitJsonProjection.project(
+            CircuitJsonModelAdapter.fromRendererModel(native),
+            native
+        )
+    }
+
     /**
      * Lists every id that more than one element of a type carries.
      * @param {object[]} model Canonical rows.
