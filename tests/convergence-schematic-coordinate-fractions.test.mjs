@@ -199,6 +199,21 @@ function segments(schematic) {
 }
 
 /**
+ * Lists the elements of a canonical model by their type.
+ * @param {Record<string, any>[]} model Canonical model.
+ * @returns {Record<string, Record<string, any>[]>}
+ */
+function elementsByType(model) {
+    const byType = {}
+    for (const element of model) {
+        byType[element.type] ||= []
+        byType[element.type].push(element)
+    }
+
+    return byType
+}
+
+/**
  * Asserts two numbers are the same point of a sheet. A coordinate that the
  * model derives by a sum may miss its decimal number by the rounding of
  * that sum, which is far below the resolution of a document.
@@ -316,7 +331,7 @@ test('canonical parser places an off-grid sheet entry on the end of its wire', (
     const schematic = document.extensions.altium.native.schematic
     const [symbol] = schematic.sheetSymbols
     const [entry] = schematic.sheetEntries
-    const drawn = Object.groupBy(document.model, (element) => element.type)
+    const drawn = elementsByType(document.model)
 
     assert.deepEqual(
         [symbol.x, symbol.y, symbol.width, symbol.height],
@@ -569,7 +584,7 @@ test('canonical parser carries off-grid geometry into the canonical model and th
         Streams.document({ FileHeader: GEOMETRY_RECORDS })
     )
     const native = document.extensions.altium.native
-    const drawn = Object.groupBy(document.model, (element) => element.type)
+    const drawn = elementsByType(document.model)
     const markup = SchematicSvgRenderer.render(native)
     // The canonical model and the drawing count y down from the top edge.
     const top = native.schematic.sheet.height
