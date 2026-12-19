@@ -7,10 +7,12 @@ import test from 'node:test'
 import { AltiumSchematicContactNetNormalizer } from '../src/convergence/AltiumSchematicContactNetNormalizer.mjs'
 import { AltiumSchematicNetNaming } from '../src/convergence/AltiumSchematicNetNaming.mjs'
 import { SchematicSvgRenderer } from '../src/convergence/SchematicSvgRenderer.mjs'
-import { AltiumParser } from '../src/core/altium/AltiumParser.mjs'
 import { SchematicNetlistBuilder } from '../src/core/altium/SchematicNetlistBuilder.mjs'
 import { LoadedDesignNetlistService } from '../src/core/netlist-query/LoadedDesignNetlistService.mjs'
 import { SchematicContactSheetTestFactory } from './core/SchematicContactSheetTestFactory.mjs'
+import { SchematicNetOutlineTestHelper } from './core/SchematicNetOutlineTestHelper.mjs'
+
+const { outline, openEnds } = SchematicNetOutlineTestHelper
 
 // Connection objects that are put on the end of one pin, each placed by the
 // point at which it connects.
@@ -54,43 +56,7 @@ function newSheet() {
  * @returns {SchematicContactSheetTestFactory}
  */
 function sheetWithPins(...ends) {
-    return newSheet().part(
-        'N1',
-        ends.map((at, index) => ({
-            number: String(index + 1),
-            name: 'SIG_' + (index + 1),
-            at
-        }))
-    )
-}
-
-/**
- * Describes one net by its naming fields and the names of its members, and
- * leaves out what it has none of.
- * @param {Record<string, any>} net Native schematic net.
- * @returns {Record<string, any>}
- */
-function outline(net) {
-    return Object.fromEntries(
-        Object.entries({
-            name: net.name,
-            autoName: net.autoName,
-            autoNameSource: net.autoNameSource,
-            aliasCandidates: net.aliasCandidates,
-            labels: net.labels.map((label) => label.text),
-            powerPorts: net.powerPorts.map((powerPort) => powerPort.text),
-            connectors: net.crossSheetConnectors.map(
-                (connector) => connector.name
-            ),
-            pins: net.pins.map(
-                (pin) => pin.componentDesignator + '.' + pin.designator
-            ),
-            ports: net.ports.map((port) => port.name),
-            junctions: net.junctions.map(({ x, y }) => [x, y]),
-            busEntries: net.busEntries.map(({ x1, y1 }) => [x1, y1]),
-            sheetEntries: net.sheetEntries.map((entry) => entry.name)
-        }).filter(([, value]) => value !== undefined && value.length)
-    )
+    return newSheet().pins('N1', ...ends)
 }
 
 /**
@@ -102,32 +68,6 @@ function pinsByNet(schematic) {
     return Object.fromEntries(
         schematic.nets.map((net) => [net.name, outline(net).pins || []])
     )
-}
-
-/**
- * Counts the findings of the connectivity report that follow from the nets.
- * @param {Record<string, any>} schematic Native schematic model.
- * @returns {{ unnamed: number, labels: number, ports: number, pins: number, junctions: number }}
- */
-function openEnds(schematic) {
-    const { summary } = schematic.connectivityQa
-
-    return {
-        unnamed: summary.implicitNetCount,
-        labels: summary.danglingLabelCount,
-        ports: summary.orphanPortCount,
-        pins: summary.unconnectedPinCount,
-        junctions: summary.ambiguousJunctionCount
-    }
-}
-
-/**
- * Parses one fake sheet with the preserved historical parser alone.
- * @param {SchematicContactSheetTestFactory} sheet Fake sheet.
- * @returns {Record<string, any>} Native document before the contact stage.
- */
-function historicalDocument(sheet) {
-    return AltiumParser.parseArrayBuffer('contact-sheet.SchDoc', sheet.bytes())
 }
 
 /**
@@ -596,22 +536,21 @@ test('a contact with several names warns like a wire', () => {
 
 /**
  * Verifies the stage leaves a document alone when no objects touch outside
- * the wires, including ports that the wire rule leaves open.
+ * the wires and the nets of the wires hold everything that is on them.
  */
 test('a document without contacts is returned as it is', () => {
-    const apart = historicalDocument(
-        sheetWithPins([100, 180], [100, 100], [100, 60])
-            .wire(100, 100, 160, 100)
-            .netLabel('LINE_A', 130, 100)
-            .powerPort('RAIL_A', 160, 100)
-            .junction(100, 100)
-            .port('GATE_A', 20, 100, { alignment: 1 })
-            .port('GATE_B', 160, 100, { alignment: 2 })
-    )
-    const empty = historicalDocument(newSheet())
+    const apart = sheetWithPins([100, 180], [100, 100], [100, 60])
+        .wire(100, 100, 160, 100)
+        .netLabel('LINE_A', 130, 100)
+        .powerPort('RAIL_A', 160, 100)
+        .junction(100, 100)
+        .port('GATE_A', 20, 100)
+        .port('GATE_B', 160, 100)
+        .historicalDocument()
+    const empty = newSheet().historicalDocument()
     const library = { kind: 'pcb', pcb: {} }
 
-    assert.equal(apart.schematic.connectivityQa.summary.orphanPortCount, 2)
+    assert.equal(apart.schematic.connectivityQa.summary.orphanPortCount, 1)
     assert.equal(AltiumSchematicContactNetNormalizer.normalize(apart), apart)
     assert.equal(AltiumSchematicContactNetNormalizer.normalize(empty), empty)
     assert.equal(
@@ -625,14 +564,13 @@ test('a document without contacts is returned as it is', () => {
  * lists the objects of the model themselves, and changes no input.
  */
 test('contact nets share their members with the model', () => {
-    const native = historicalDocument(
-        sheetWithPins([100, 100], [100, 60], [100, 20])
-            .powerPort('RAIL_A', 100, 100)
-            .wire(100, 60, 160, 60)
-            .wire(20, 200, 60, 200)
-            .powerPort('RAIL_A', 160, 60)
-            .port('GATE_A', 100, 20)
-    )
+    const native = sheetWithPins([100, 100], [100, 60], [100, 20])
+        .powerPort('RAIL_A', 100, 100)
+        .wire(100, 60, 160, 60)
+        .wire(20, 200, 60, 200)
+        .powerPort('RAIL_A', 160, 60)
+        .port('GATE_A', 100, 20)
+        .historicalDocument()
     const before = structuredClone(native)
     const { schematic } = AltiumSchematicContactNetNormalizer.normalize(native)
     const [rail, idle, gate] = schematic.nets
@@ -657,13 +595,12 @@ test('contact nets share their members with the model', () => {
  * Verifies the connectivity report changes only what follows from the nets.
  */
 test('the connectivity report keeps the findings that nets do not decide', () => {
-    const native = historicalDocument(
-        sheetWithPins([100, 100], [100, 60], [100, 20])
-            .powerPort('RAIL_A', 100, 100)
-            .wire(100, 60, 160, 60)
-            .wire(130, 60, 130, 160)
-            .junction(100, 20)
-    )
+    const native = sheetWithPins([100, 100], [100, 60], [100, 20])
+        .powerPort('RAIL_A', 100, 100)
+        .wire(100, 60, 160, 60)
+        .wire(130, 60, 130, 160)
+        .junction(100, 20)
+        .historicalDocument()
     const { schematic } = AltiumSchematicContactNetNormalizer.normalize(native)
     const codes = (report) =>
         report.findings.map((finding) => finding.code.split('.').pop())

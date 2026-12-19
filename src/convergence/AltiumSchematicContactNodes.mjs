@@ -2,18 +2,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Two points are the same place when they differ by at most this much on
-// each axis. The historical net builder joins wire ends and finds the
-// members of a wire with this tolerance, and the connectivity report matches
-// its findings with it, so every reader of the net model agrees on what the
-// same place is. It absorbs the rounding of a stored coordinate and of a pin
-// end computed from one; points that are merely close stay apart.
+// each axis. The historical net builder joins wire ends with this tolerance,
+// and the connectivity report matches its findings with it, so every reader
+// of the net model agrees on what the same place is. It absorbs the rounding
+// of a stored coordinate and of a pin end computed from one; points that are
+// merely close stay apart.
 const TOLERANCE = 0.01
 // Edge length of the grid cells that hold the points for the search. Any
 // length above the tolerance keeps two points of one place in neighbouring
 // cells.
 const CELL = 1
-// Net list that the texts of one record type belong to.
-const TEXT_LISTS = Object.freeze({ 17: 'powerPorts', 25: 'labels' })
+// Record types of a wire, of a net label and of a power port.
+const WIRE = '27'
+const NET_LABEL = '25'
+const POWER_PORT = '17'
+// Member lists of which a net holds copies instead of the objects of the
+// model.
+const COPIED_LISTS = Object.freeze(['crossSheetConnectors', 'pins'])
 const MEMBER_LISTS = Object.freeze([
     'labels',
     'powerPorts',
@@ -32,124 +37,171 @@ const MEMBER_LISTS = Object.freeze([
  */
 
 /**
- * The objects that touch one another without a wire, by the net list they
- * belong to and in the order of the model. `x` and `y` are the lowest
- * coordinates of the touching points, and `nets` are the nets of the wires
- * that a port of the node leads to.
+ * One line of the model with its net, its start, its way to the end, and the
+ * bounds that a point on it keeps.
+ * @typedef {{ net?: Record<string, any>, recordType?: string, x: number, y: number, dx: number, dy: number, left: number, right: number, bottom: number, top: number }} LineSpan
+ */
+
+/**
+ * Objects that are connected and that their nets do not list yet, by the net
+ * list they belong to and in the order of the model. `nets` are the nets of
+ * the wires that the objects meet, in the order of the model, and `x` and
+ * `y` are the lowest coordinates of the connected points.
  * @typedef {{ x: number, y: number, nets: Record<string, any>[], labels: Record<string, any>[], powerPorts: Record<string, any>[], crossSheetConnectors: Record<string, any>[], pins: Record<string, any>[], ports: Record<string, any>[], junctions: Record<string, any>[], busEntries: Record<string, any>[], sheetEntries: Record<string, any>[] }} ContactNode
  */
 
 /**
- * Finds the places of a schematic at which the connection points of several
- * objects lie on one another without a wire.
+ * Finds the objects of a schematic that are connected by their place alone:
+ * because their connection points lie on one another, or because they lie on
+ * a wire whose net misses them.
  */
 export class AltiumSchematicContactNodes {
     /**
      * Lists the contact nodes of one schematic. The connection points are
      * the electrical end of a pin, the place of a power port, net label,
      * off-sheet connector, junction and sheet entry, and both ends of a port
-     * and of a bus entry. A place that a wire touches is left to the nets of
-     * wires, and a place on a bus carries the bus, so neither is a contact.
-     * A port carries its net from one end to the other: the contacts at its
-     * two ends are one node, and a wire at one end links the contact at the
-     * other end to the net of that wire. A bus entry carries nothing on,
-     * because the wires that leave a bus are different nets.
+     * and of a bus entry. The objects at one place are connected, and a wire
+     * that runs through the place connects them to its net, however long the
+     * wire is. A port carries its net from one end to the other, so the
+     * objects and wires at its two ends are one node. A bus entry carries
+     * nothing on, because the wires that leave a bus are different nets. For
+     * the same reason nothing is connected at a place on a bus, and nothing
+     * at the crossing of wires that are different nets. A line that is not a
+     * wire connects nothing either; the objects that the historical net
+     * builder has found on one are left as they are.
      * @param {Record<string, any>} schematic Native schematic model.
-     * @returns {ContactNode[]} Nodes of at least two objects ordered by their place, lowest first.
+     * @returns {ContactNode[]} Nodes that add an object to a net, make a net or join nets, ordered by their place, lowest first.
      */
     static of(schematic) {
-        const points = AltiumSchematicContactNodes.#points(schematic)
         const nets = schematic.nets || []
-        const lines = [
-            ...nets.flatMap((net) => net.segments || []),
-            ...(schematic.lines || []).filter((line) => line.isBus === true)
-        ]
-        const touching = new Set(
-            AltiumSchematicContactNodes.#groups(points, () => [])
-                .filter(
-                    (place) =>
-                        new Set(place.map((point) => point.object)).size > 1 &&
-                        !place.some((point) =>
-                            AltiumSchematicContactNodes.#touches(lines, point)
-                        )
-                )
-                .flat()
-        )
-        const wireNets = new Map()
-
-        for (const { list, object } of touching) {
-            if (list !== 'ports' || wireNets.has(object)) continue
-
-            wireNets.set(
-                object,
-                AltiumSchematicContactNodes.#wireNet(object, nets)
+        const segments = nets.flatMap((net) =>
+            (net.segments || []).map((line) =>
+                AltiumSchematicContactNodes.#span(line, net)
             )
+        )
+        const wires = segments.filter((span) => span.recordType === WIRE)
+        const drawings = segments.filter((span) => span.recordType !== WIRE)
+        const buses = (schematic.lines || [])
+            .filter((line) => line.isBus === true)
+            .map((line) => AltiumSchematicContactNodes.#span(line))
+        const netOf = new Map()
+
+        for (const place of AltiumSchematicContactNodes.#groups(
+            AltiumSchematicContactNodes.#points(
+                AltiumSchematicContactNodes.#lists(schematic)
+            ),
+            () => []
+        )) {
+            const at = (spans, rule) =>
+                place.flatMap((point) =>
+                    spans.filter((span) => rule(span, point))
+                )
+            const [net, ...others] = new Set(
+                at(wires, AltiumSchematicContactNodes.#runsThrough).map(
+                    (wire) => wire.net
+                )
+            )
+            const shared =
+                others.length > 0 ||
+                at(buses, AltiumSchematicContactNodes.#runsThrough).length > 0
+            const contact =
+                new Set(place.map((point) => point.object)).size > 1 &&
+                at(drawings, AltiumSchematicContactNodes.#holds).length === 0
+
+            if (shared || (!net && !contact)) continue
+
+            for (const point of place) netOf.set(point, net)
         }
 
+        const order = new Map(nets.map((net, index) => [net, index]))
+
         return AltiumSchematicContactNodes.#groups(
-            points.filter((point) => touching.has(point)),
-            ({ list, object }) =>
-                list === 'ports' ? [object, wireNets.get(object)] : []
+            [...netOf.keys()],
+            (point) => [
+                netOf.get(point),
+                point.list === 'ports' ? point.object : undefined
+            ]
         )
             .map((group) =>
                 AltiumSchematicContactNodes.#node(
                     group,
-                    nets.filter((net) =>
-                        group.some(({ object }) => wireNets.get(object) === net)
-                    )
+                    [...new Set(group.map((point) => netOf.get(point)))]
+                        .filter(Boolean)
+                        .sort(
+                            (left, right) => order.get(left) - order.get(right)
+                        )
                 )
+            )
+            .filter(
+                (node) =>
+                    node.nets.length > 1 ||
+                    MEMBER_LISTS.some((list) => node[list].length)
             )
             .sort((left, right) => left.y - right.y || left.x - right.x)
     }
 
     /**
-     * Collects the connection points of all objects, list by list in the
-     * order of the model.
+     * Sorts the objects of one schematic into the lists of a net.
      * @param {Record<string, any>} schematic Native schematic model.
+     * @returns {Record<string, Record<string, any>[]>}
+     */
+    static #lists(schematic) {
+        const texts = schematic.texts || []
+
+        return {
+            labels: texts.filter((text) => text.recordType === NET_LABEL),
+            powerPorts: texts.filter((text) => text.recordType === POWER_PORT),
+            crossSheetConnectors:
+                schematic.crossSheetConnectors?.connectors || [],
+            pins: schematic.pins || [],
+            ports: schematic.ports || [],
+            junctions: schematic.junctions || [],
+            busEntries: schematic.busEntries || [],
+            sheetEntries: schematic.sheetEntries || []
+        }
+    }
+
+    /**
+     * Collects the connection points of listed objects, list by list and in
+     * the order of each list.
+     * @param {Record<string, any>} lists Net, or the lists of a schematic.
      * @returns {ContactPoint[]}
      */
-    static #points(schematic) {
-        const points = []
-        const add = (list, object, places) => {
-            for (const place of places) {
-                const x = Number(place.x)
-                const y = Number(place.y)
+    static #points(lists) {
+        return MEMBER_LISTS.flatMap((list) =>
+            (lists[list] || []).flatMap((object) =>
+                AltiumSchematicContactNodes.#places(list, object)
+            )
+        ).filter(
+            (point) => Number.isFinite(point.x) && Number.isFinite(point.y)
+        )
+    }
 
-                if (Number.isFinite(x) && Number.isFinite(y)) {
-                    points.push({ list, object, x, y })
-                }
-            }
-        }
+    /**
+     * Resolves the connection points of one object.
+     * @param {string} list Net list that the object belongs to.
+     * @param {Record<string, any>} object Object of the model, or its copy in a net.
+     * @returns {ContactPoint[]}
+     */
+    static #places(list, object) {
+        const places =
+            list === 'pins'
+                ? [AltiumSchematicContactNodes.#pinEnd(object)]
+                : list === 'ports'
+                  ? AltiumSchematicContactNodes.#portEnds(object)
+                  : list === 'busEntries'
+                    ? [
+                          { x: object.x1, y: object.y1 },
+                          { x: object.x2, y: object.y2 }
+                      ]
+                    : [object]
 
-        for (const text of schematic.texts || []) {
-            const list = TEXT_LISTS[text.recordType]
-
-            if (list) add(list, text, [text])
-        }
-        for (const connector of schematic.crossSheetConnectors?.connectors ||
-            []) {
-            add('crossSheetConnectors', connector, [connector])
-        }
-        for (const pin of schematic.pins || []) {
-            add('pins', pin, [AltiumSchematicContactNodes.#pinEnd(pin)])
-        }
-        for (const port of schematic.ports || []) {
-            add('ports', port, AltiumSchematicContactNodes.#portEnds(port))
-        }
-        for (const junction of schematic.junctions || []) {
-            add('junctions', junction, [junction])
-        }
-        for (const busEntry of schematic.busEntries || []) {
-            add('busEntries', busEntry, [
-                { x: busEntry.x1, y: busEntry.y1 },
-                { x: busEntry.x2, y: busEntry.y2 }
-            ])
-        }
-        for (const sheetEntry of schematic.sheetEntries || []) {
-            add('sheetEntries', sheetEntry, [sheetEntry])
-        }
-
-        return points
+        return places.map((place) => ({
+            list,
+            object,
+            x: Number(place.x),
+            y: Number(place.y)
+        }))
     }
 
     /**
@@ -190,28 +242,11 @@ export class AltiumSchematicContactNodes {
     }
 
     /**
-     * Finds the net of the wire that one port hangs on with either end.
-     * @param {Record<string, any>} port Normalized port.
-     * @param {Record<string, any>[]} nets Nets of the model.
-     * @returns {Record<string, any> | undefined} The net, or undefined when no wire touches the port, or when the wires at it belong to several nets, which a contact must not join.
-     */
-    static #wireNet(port, nets) {
-        const ends = AltiumSchematicContactNodes.#portEnds(port)
-        const touched = nets.filter((net) =>
-            ends.some((end) =>
-                AltiumSchematicContactNodes.#touches(net.segments, end)
-            )
-        )
-
-        return touched.length === 1 ? touched[0] : undefined
-    }
-
-    /**
      * Groups the points that lie at the same place, directly or through
      * other points of that place, and the points that share a carrier.
      * @param {ContactPoint[]} points Connection points.
-     * @param {(point: ContactPoint) => (Record<string, any> | undefined)[]} carriersOf Lists the objects that carry a net from this point to others.
-     * @returns {ContactPoint[][]} Groups of at least two points, each in the order of the points.
+     * @param {(point: ContactPoint) => (Record<string, any> | undefined)[]} carriersOf Lists the ports and nets that carry a signal from this point to others.
+     * @returns {ContactPoint[][]} Groups that hold every point once, each in the order of the points.
      */
     static #groups(points, carriersOf) {
         const parents = points.map((_, index) => index)
@@ -269,27 +304,37 @@ export class AltiumSchematicContactNodes {
             groups.get(root).push(point)
         }
 
-        return [...groups.values()].filter((group) => group.length > 1)
+        return [...groups.values()]
     }
 
     /**
      * Sorts the objects of one group of points into the member lists of a
-     * node. An object with two points in the group is listed once.
+     * node, without the objects that a net of the node already lists. An
+     * object with two points in the group is listed once.
      * @param {ContactPoint[]} points Points of one node, in the order of the model.
-     * @param {Record<string, any>[]} nets Nets of the wires the node leads to.
+     * @param {Record<string, any>[]} nets Nets of the wires at these points.
      * @returns {ContactNode}
      */
     static #node(points, nets) {
+        const listed = new Set(
+            nets
+                .flatMap((net) => AltiumSchematicContactNodes.#points(net))
+                .map((point) => AltiumSchematicContactNodes.#identity(point))
+        )
+        const missing = points.filter(
+            (point) => !listed.has(AltiumSchematicContactNodes.#identity(point))
+        )
+
         return {
-            x: Math.min(...points.map((point) => point.x)),
-            y: Math.min(...points.map((point) => point.y)),
+            x: points.reduce((x, point) => Math.min(x, point.x), Infinity),
+            y: points.reduce((y, point) => Math.min(y, point.y), Infinity),
             nets,
             ...Object.fromEntries(
                 MEMBER_LISTS.map((list) => [
                     list,
                     [
                         ...new Set(
-                            points
+                            missing
                                 .filter((point) => point.list === list)
                                 .map((point) => point.object)
                         )
@@ -297,6 +342,20 @@ export class AltiumSchematicContactNodes {
                 ])
             )
         }
+    }
+
+    /**
+     * Returns what tells the object of one point apart from others, in the
+     * model and in a net alike. A copy is known by its list and its place:
+     * the historical net builder takes a pin or connector into a net for its
+     * place alone, so all of them at one place are in the same nets.
+     * @param {ContactPoint} point Connection point.
+     * @returns {Record<string, any> | string}
+     */
+    static #identity(point) {
+        return COPIED_LISTS.includes(point.list)
+            ? point.list + ':' + point.x + ':' + point.y
+            : point.object
     }
 
     /**
@@ -313,29 +372,74 @@ export class AltiumSchematicContactNodes {
     }
 
     /**
-     * Returns true when a point lies on one of the lines, ends included, by
-     * the rule the historical net builder finds the members of a wire with.
-     * @param {{ x1: number, y1: number, x2: number, y2: number }[] | undefined} lines Lines of the model.
+     * Prepares one line for the search: its start, its way to the end, and
+     * the bounds that a point on it keeps.
+     * @param {{ x1: number, y1: number, x2: number, y2: number, recordType?: string }} line Line of the model.
+     * @param {Record<string, any>} [net] Net that the line belongs to.
+     * @returns {LineSpan}
+     */
+    static #span({ x1, y1, x2, y2, recordType }, net) {
+        return {
+            net,
+            recordType,
+            x: x1,
+            y: y1,
+            dx: x2 - x1,
+            dy: y2 - y1,
+            left: Math.min(x1, x2) - TOLERANCE,
+            right: Math.max(x1, x2) + TOLERANCE,
+            bottom: Math.min(y1, y2) - TOLERANCE,
+            top: Math.max(y1, y2) + TOLERANCE
+        }
+    }
+
+    /**
+     * Returns true when some point of a line, ends included, is the same
+     * place as the given point.
+     * @param {LineSpan} span Line to test.
      * @param {{ x: number, y: number }} point Point to test.
      * @returns {boolean}
      */
-    static #touches(lines, point) {
-        return (lines || []).some((line) => {
-            const x1 = Number(line.x1)
-            const y1 = Number(line.y1)
-            const x2 = Number(line.x2)
-            const y2 = Number(line.y2)
-            const cross =
-                (point.y - y1) * (x2 - x1) - (point.x - x1) * (y2 - y1)
+    static #runsThrough(span, point) {
+        return (
+            point.x >= span.left &&
+            point.x <= span.right &&
+            point.y >= span.bottom &&
+            point.y <= span.top &&
+            // The cross product grows with the length of the line. A line
+            // shorter than one unit keeps the wider reach it has for the
+            // historical net builder.
+            AltiumSchematicContactNodes.#cross(span, point) <=
+                TOLERANCE * Math.max(1, Math.abs(span.dx) + Math.abs(span.dy))
+        )
+    }
 
-            return (
-                Math.abs(cross) <= TOLERANCE &&
-                point.x >= Math.min(x1, x2) - TOLERANCE &&
-                point.x <= Math.max(x1, x2) + TOLERANCE &&
-                point.y >= Math.min(y1, y2) - TOLERANCE &&
-                point.y <= Math.max(y1, y2) + TOLERANCE
-            )
-        })
+    /**
+     * Returns true when the historical net builder finds a point on a line.
+     * It compares the cross product with a fixed limit, so the sideways
+     * offset it allows shrinks with the length of the line.
+     * @param {LineSpan} span Line to test.
+     * @param {{ x: number, y: number }} point Point to test.
+     * @returns {boolean}
+     */
+    static #holds(span, point) {
+        return (
+            AltiumSchematicContactNodes.#runsThrough(span, point) &&
+            AltiumSchematicContactNodes.#cross(span, point) <= TOLERANCE
+        )
+    }
+
+    /**
+     * Returns the cross product of a line and the way from its start to a
+     * point: the sideways offset of the point times the length of the line.
+     * @param {LineSpan} span Line to test.
+     * @param {{ x: number, y: number }} point Point to test.
+     * @returns {number} Amount without its sign.
+     */
+    static #cross(span, point) {
+        return Math.abs(
+            (point.y - span.y) * span.dx - (point.x - span.x) * span.dy
+        )
     }
 }
 

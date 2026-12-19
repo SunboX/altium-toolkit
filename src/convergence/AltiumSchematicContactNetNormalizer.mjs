@@ -38,19 +38,21 @@ const NET_FINDING_COUNTERS = Object.freeze({
 })
 
 /**
- * Connects the connection points of a schematic that lie on one another
- * without a wire, without changing the preserved historical net builder,
- * which forms nets from wires alone.
+ * Connects the objects of a schematic that the preserved historical net
+ * builder leaves out, without changing it: it forms nets from wires alone,
+ * looks at one end of a port, and misses objects that lie a rounding beside
+ * a long wire.
  */
 export class AltiumSchematicContactNetNormalizer {
     /**
-     * Returns a structurally shared document view whose nets also hold the
-     * objects that touch one another without a wire. Two objects that touch
-     * are one net when at least one of them carries a signal: a pin, a power
-     * port, an off-sheet connector, a port or a sheet entry. A net label
-     * names that net, and junctions and bus entries at the place are listed
-     * with it, but none of these makes a net by itself. Where a port leads
-     * on to a wire, the objects join the net of the wire. Nets are named and
+     * Returns a structurally shared document view whose nets hold all the
+     * objects that are connected by their place. An object on a wire belongs
+     * to the net of the wire. Two objects that touch without a wire are one
+     * net when at least one of them carries a signal: a pin, a power port,
+     * an off-sheet connector, a port or a sheet entry. A net label names
+     * that net, and junctions and bus entries at the place are listed with
+     * it, but none of these makes a net by itself. Where a port leads on to
+     * a wire, the objects join the net of the wire. Nets are named and
      * joined by power port name like the nets of wires, and the connectivity
      * report follows the nets. A document whose nets hold all such objects
      * already is returned as it is.
@@ -91,7 +93,7 @@ export class AltiumSchematicContactNetNormalizer {
     }
 
     /**
-     * Builds the net list with the contact nodes in it. A node that leads to
+     * Builds the net list with the contact nodes in it. A node that meets
      * the nets of wires extends the first of them, which takes in the
      * others. Every other node is a net of its own behind them, in the order
      * of the nodes, so the nets of wires keep their place and their number.
@@ -127,9 +129,6 @@ export class AltiumSchematicContactNetNormalizer {
                       members
                   ])
                 : { segments: [], ...members }
-
-            if (joined === first) continue
-
             const names = AltiumSchematicNetNaming.explicitNames(joined)
             const net = AltiumSchematicContactNetNormalizer.#named(
                 joined,
@@ -171,11 +170,14 @@ export class AltiumSchematicContactNetNormalizer {
     }
 
     /**
-     * Decides whether the objects of one contact node make a net.
+     * Decides whether the objects of one contact node belong to a net: to
+     * the net of a wire they meet, or to the one they make.
      * @param {Record<string, any>} node Contact node.
      * @returns {boolean}
      */
     static #connects(node) {
+        if (node.nets.length) return true
+
         // An off-sheet connector is in the model as a power port and as a
         // connector row, so the two count as one object.
         const signals =
@@ -191,8 +193,7 @@ export class AltiumSchematicContactNetNormalizer {
      * Lists the objects of one node the way a net lists its members. A net
      * carries its pins with the designator of their component and a copy of
      * the off-sheet connectors on it; the other members are the objects of
-     * the model themselves. A port that a net of the node already lists is
-     * left out.
+     * the model themselves.
      * @param {Record<string, any>} node Contact node.
      * @param {Map<string, string>} designators Component designators by owner index.
      * @returns {Record<string, Record<string, any>[]>} Member lists without the segments.
@@ -219,9 +220,7 @@ export class AltiumSchematicContactNetNormalizer {
                     ? { ...pin, componentDesignator }
                     : pin
             }),
-            ports: node.ports.filter(
-                (port) => !node.nets.some((net) => net.ports?.includes(port))
-            ),
+            ports: node.ports,
             junctions: node.junctions,
             busEntries: node.busEntries,
             sheetEntries: node.sheetEntries
@@ -233,7 +232,7 @@ export class AltiumSchematicContactNetNormalizer {
      * and in the given order. The net itself is not changed.
      * @param {Record<string, any>} net Net to extend.
      * @param {Record<string, Record<string, any>[]>[]} sources Nets or member lists to append.
-     * @returns {Record<string, any>} Original net or an extended view.
+     * @returns {Record<string, any>} Original net when nothing is appended, or an extended view.
      */
     static #appended(net, sources) {
         const lists = {}

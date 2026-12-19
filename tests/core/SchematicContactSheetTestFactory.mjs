@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { Parser } from '../../src/convergence/Parser.mjs'
+import { AltiumParser } from '../../src/core/altium/AltiumParser.mjs'
 import { SchematicNativeStreamTestFactory } from './SchematicNativeStreamTestFactory.mjs'
 
 const Streams = SchematicNativeStreamTestFactory
@@ -94,6 +95,24 @@ export class SchematicContactSheetTestFactory {
     }
 
     /**
+     * Adds one part whose pins point to the right and end at the given
+     * points.
+     * @param {string} label Fake designator text.
+     * @param {...[number, number]} ends Electrical ends, for pins numbered from one.
+     * @returns {this}
+     */
+    pins(label, ...ends) {
+        return this.part(
+            label,
+            ends.map((at, index) => ({
+                number: String(index + 1),
+                name: 'SIG_' + (index + 1),
+                at
+            }))
+        )
+    }
+
+    /**
      * Adds one power port.
      * @param {string} name Net name of the port.
      * @param {number} x Horizontal position.
@@ -169,6 +188,20 @@ export class SchematicContactSheetTestFactory {
     wire(x1, y1, x2, y2) {
         return this.#add(
             SchematicContactSheetTestFactory.#line(27, x1, y1, x2, y2)
+        )
+    }
+
+    /**
+     * Adds one line that is drawn on the sheet and connects nothing.
+     * @param {number} x1 Start x.
+     * @param {number} y1 Start y.
+     * @param {number} x2 End x.
+     * @param {number} y2 End y.
+     * @returns {this}
+     */
+    drawnLine(x1, y1, x2, y2) {
+        return this.#add(
+            SchematicContactSheetTestFactory.#line(6, x1, y1, x2, y2)
         )
     }
 
@@ -290,6 +323,17 @@ export class SchematicContactSheetTestFactory {
      */
     schematic() {
         return this.parse().extensions.altium.native.schematic
+    }
+
+    /**
+     * Parses the sheet with the preserved historical parser alone.
+     * @returns {Record<string, any>} Native document before the stages of the canonical parser.
+     */
+    historicalDocument() {
+        return AltiumParser.parseArrayBuffer(
+            'contact-sheet.SchDoc',
+            this.bytes()
+        )
     }
 
     /**
