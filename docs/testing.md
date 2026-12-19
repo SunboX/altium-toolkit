@@ -100,6 +100,12 @@ The tests cover:
 - Texts and harness type labels standing on, hanging from, or centred on their
   stored point by the measures of their font, level and turned, while the rows
   of the model and texts with a place of their own stay as they are
+- Power ports pointing the way their record stores, in the native model and in
+  the drawing with their name on the same side: all four orientations and a
+  record that leaves the field out, every symbol style and off-sheet
+  connectors, under both field spellings, in compound documents and plain
+  record text, whatever wire or pin ends on them, among records that look
+  alike, with their nets unchanged, and in models of the historical parser
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request
 - Large native-extension ownership, worker round trips, and bounded rejection

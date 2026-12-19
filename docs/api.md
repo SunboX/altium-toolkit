@@ -636,6 +636,21 @@ move nothing. The facade settles the place for the drawing too, so a model of
 the historical parser, which moves and turns texts by those objects, is drawn
 the same way.
 
+A power port points the way its record stores, in the native model as well as
+in the drawing. `powerPortDirection` of its row in `schematic.texts` follows
+from the stored orientation alone, which counts quarter turns against the
+clock: 0 points to the right, 1 up, 2 to the left, and 3 down. That holds for
+every symbol style and for off-sheet connectors, which are stored as power
+ports. A record leaves out a zero, so a power port without an orientation
+points to the right. The wires and pins around the symbol turn nothing. Its
+name stands behind the symbol on the same side. A net lists the same rows in
+its `powerPorts`. The facade settles the direction for the drawing too, so a
+model of the historical parser is drawn the same way. That parser reads the
+orientation differently for different styles and leaves a missing one to the
+historical renderer, which guesses it from the wires and pins. A power port
+whose record the model does not carry and an orientation that is none of these
+four codes keep the direction of the model.
+
 The native editor lays an edge or the middle of the text cell on the stored
 point, not the baseline, so a net label stands clear of its wire with its
 descenders as well. The facade therefore draws free texts, net labels,

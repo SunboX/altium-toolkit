@@ -7,6 +7,7 @@ import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer
 import { AltiumSchematicNativeFooterOwnerAligner } from './AltiumSchematicNativeFooterOwnerAligner.mjs'
 import { AltiumSchematicFidelityNormalizer } from './AltiumSchematicFidelityNormalizer.mjs'
 import { AltiumSchematicHarnessFonts } from './AltiumSchematicHarnessFonts.mjs'
+import { AltiumSchematicPowerPortDirectionNormalizer } from './AltiumSchematicPowerPortDirectionNormalizer.mjs'
 import { AltiumSchematicSheetEntryFonts } from './AltiumSchematicSheetEntryFonts.mjs'
 import { AltiumSchematicTextBaselineNormalizer } from './AltiumSchematicTextBaselineNormalizer.mjs'
 import { AltiumSchematicTextPlacementNormalizer } from './AltiumSchematicTextPlacementNormalizer.mjs'
@@ -38,10 +39,12 @@ export class SchematicSvgRenderer {
             : documentModel
         const normalized =
             AltiumSchematicImageNormalizer.normalize(projectResolved)
-        // A model of the historical parser still holds the places that parser
-        // chose, so the stored ones are settled for the drawing as well.
-        const placed =
+        // A model of the historical parser still holds the places and the
+        // directions that parser chose, so the stored ones are settled for
+        // the drawing as well.
+        const placed = AltiumSchematicPowerPortDirectionNormalizer.normalize(
             AltiumSchematicTextPlacementNormalizer.normalize(normalized)
+        )
         const fidelityNormalized =
             AltiumSchematicFidelityNormalizer.normalize(placed)
         const aligned =

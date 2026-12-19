@@ -19,6 +19,8 @@ const HALF_TURN = 2
 // part of the text that lies on its stored point.
 const COLUMN_ANCHORS = Object.freeze(['start', 'middle', 'end'])
 const ROW_ANCHORS = Object.freeze([undefined, 'middle', 'top'])
+// Member lists of a net that hold text rows of the model themselves.
+const NET_TEXT_LISTS = Object.freeze(['labels', 'powerPorts'])
 
 /**
  * Gives net labels, designators, parameters and free texts the place their
@@ -85,8 +87,8 @@ export class AltiumSchematicTextPlacementNormalizer {
 
     /**
      * Returns a structurally shared schematic view with other rows in place
-     * of some of its texts. A net lists the rows of its net labels
-     * themselves, so it lists the new rows as well.
+     * of some of its texts. A net lists the rows of its net labels and power
+     * ports themselves, so it lists the new rows as well.
      * @param {Record<string, any>} schematic Native schematic model.
      * @param {Map<Record<string, any>, Record<string, any>>} replacements New text row by the row it replaces.
      * @returns {Record<string, any>}
@@ -94,18 +96,26 @@ export class AltiumSchematicTextPlacementNormalizer {
     static withTexts(schematic, replacements) {
         const replaced = (rows) =>
             rows.map((row) => replacements.get(row) ?? row)
+        const replacedIn = (net) => {
+            const lists = NET_TEXT_LISTS.filter((list) =>
+                net?.[list]?.some((row) => replacements.has(row))
+            )
+
+            return lists.length
+                ? {
+                      ...net,
+                      ...Object.fromEntries(
+                          lists.map((list) => [list, replaced(net[list])])
+                      )
+                  }
+                : net
+        }
 
         return {
             ...schematic,
             texts: replaced(schematic.texts),
             ...(Array.isArray(schematic.nets)
-                ? {
-                      nets: schematic.nets.map((net) =>
-                          net?.labels?.some((label) => replacements.has(label))
-                              ? { ...net, labels: replaced(net.labels) }
-                              : net
-                      )
-                  }
+                ? { nets: schematic.nets.map(replacedIn) }
                 : {})
         }
     }

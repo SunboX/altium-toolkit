@@ -13,6 +13,7 @@ import { AltiumSchematicFractionInput } from './AltiumSchematicFractionInput.mjs
 import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer.mjs'
 import { AltiumSchematicOwnedReadModelNormalizer } from './AltiumSchematicOwnedReadModelNormalizer.mjs'
 import { AltiumSchematicOwnershipNormalizer } from './AltiumSchematicOwnershipNormalizer.mjs'
+import { AltiumSchematicPowerPortDirectionNormalizer } from './AltiumSchematicPowerPortDirectionNormalizer.mjs'
 import { AltiumSchematicReadModelKeyNormalizer } from './AltiumSchematicReadModelKeyNormalizer.mjs'
 import { AltiumSchematicSheetEntryNormalizer } from './AltiumSchematicSheetEntryNormalizer.mjs'
 import { AltiumSchematicSheetSizeInput } from './AltiumSchematicSheetSizeInput.mjs'
@@ -39,13 +40,15 @@ export class AltiumDocumentBuilder {
             AltiumSchematicOwnedReadModelNormalizer.normalize(
                 AltiumSchematicContactNetNormalizer.normalize(
                     AltiumSchematicSheetEntryNormalizer.normalize(
-                        AltiumSchematicTextPlacementNormalizer.normalize(
-                            AltiumSchematicOwnershipNormalizer.normalize(
-                                AltiumSchematicImageNormalizer.normalize(
-                                    AltiumDocumentBuilder.#parseNative(
-                                        normalized.input.fileName,
-                                        buffer,
-                                        report
+                        AltiumSchematicPowerPortDirectionNormalizer.normalize(
+                            AltiumSchematicTextPlacementNormalizer.normalize(
+                                AltiumSchematicOwnershipNormalizer.normalize(
+                                    AltiumSchematicImageNormalizer.normalize(
+                                        AltiumDocumentBuilder.#parseNative(
+                                            normalized.input.fileName,
+                                            buffer,
+                                            report
+                                        )
                                     )
                                 )
                             )
