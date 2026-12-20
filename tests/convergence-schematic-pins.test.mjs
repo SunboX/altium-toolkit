@@ -445,8 +445,8 @@ test('pins without a known part have a row', () => {
 
 /**
  * Verifies a symbol whose body the historical parser draws in another display
- * mode than the part shows keeps the pins of that body, while other parts get
- * the pins they miss.
+ * mode than the part shows: the part shows the body and the pins of its own
+ * mode, and other parts get the pins they miss.
  */
 test('pins of two display modes are never mixed', () => {
     const body = (fields) =>
@@ -491,7 +491,7 @@ test('pins of two display modes are never mixed', () => {
             [1]
         )
         for (const schematic of bothSpellings(records)) {
-            assert.deepEqual(numbersOf(schematic), [1, 5])
+            assert.deepEqual(numbersOf(schematic), [3, 4, 5])
         }
     }
 })

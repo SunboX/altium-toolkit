@@ -728,6 +728,39 @@ text that is laid on the pin it names keep the place the historical renderer
 gives them, and the name of a power port follows its symbol. That renderer on
 its own keeps drawing the baseline of every text through its stored point.
 
+Every placed part shows the part and the display mode of its symbol that its
+record names, with its body, its texts, and its pins. A symbol of several parts
+or display modes stores the objects of all of them. `CurrentPartId` names the
+part that a placed part shows and `DisplayMode` its display mode. An object
+belongs to the part in its `OwnerPartId` and to the display mode in its
+`OwnerPartDisplayMode`.
+
+- A field that a record leaves out is 0, on the placed part and on its objects.
+  An object without `OwnerPartDisplayMode` belongs to the first display mode,
+  the same as one that states the 0.
+- A `DisplayMode` that names none of the `DisplayModeCount` modes of the symbol,
+  such as a text, stands for the first one.
+- An object of the part 0 is common to all parts. An object under a negative
+  part id, such as the designator or a parameter, belongs to the placed part as
+  a whole and shows in every part and display mode.
+
+The historical parser takes the second display mode when a placed part states
+none or the first one, and leaves out every object that names a display mode
+when another object of the same part names none. It matches placed parts to
+their objects partly by their place, so a later part can take the owner of an
+earlier one and show its first part. Where it shows another part or display mode
+than the record names, the canonical parser builds the rows of that placed part
+again from the records of its objects with the functions of the historical
+parser: its lines, shapes, texts, and pins, in place of the rows it had. The
+rows of other parts keep their order. Ids that count the rows before them, such
+as those of later pins and wires, follow the number of rows of the shown part.
+The designator takes the letter of the shown part, and the nets, the
+connectivity report, the canonical elements, and the drawing follow. Images keep
+the rows that the historical parser gives them. The facade shows the parts of a
+model of the historical parser in the same way for the drawing. A model whose
+rows of such a part are not the ones that the historical parser builds, because
+it is shown already or another stage has changed them, stays as it is.
+
 `schematic.pins` lists every pin that the native editor shows. The historical
 parser reads a pin only when it has a length and its `PinConglomerate` is one of
 the values that parser knows. It also drops all pins of a symbol that has more
@@ -752,8 +785,6 @@ nets, the connectivity report, the canonical elements, and the drawing.
   pins with `ShowHiddenPins=T`. The native editor can also connect a hidden pin
   to a net by the name of that net. No record seen so far stores such a name
   with its pin, so the model makes no such connection.
-- Where the historical parser takes another part or display mode of a symbol
-  for the shown one, the symbol keeps the pins that belong to the body it draws.
 
 The facade completes the pins of a model of the historical parser in the same
 way for the drawing.

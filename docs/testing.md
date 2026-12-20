@@ -132,9 +132,16 @@ The tests cover:
   behind the rows of other pins, hidden pins of parts that show them and parts
   that do not, pins without a length, which draw no dot, and without a
   coordinate, the parts and display modes of a symbol, pins without a known
-  part, symbols that the historical parser draws in another display mode,
-  symbols with many unnamed pins, several records of one pin, places between
-  the whole units, both field spellings, and models of the historical parser
+  part, symbols with the pins of two display modes, symbols with many unnamed
+  pins, several records of one pin, places between the whole units, both field
+  spellings, and models of the historical parser
+- Every placed part in the part and the display mode that its record names:
+  symbols of several parts whose owner a later part takes in the historical
+  parser, several display modes, fields that a record leaves out or states as
+  0, a text in `DisplayMode` and a mode that the symbol does not have, record
+  text, both field spellings, the letters of the designators, the nets of the
+  native and the canonical model, the place of the other rows, models of the
+  historical parser in the drawing, and models that are shown already
 - Pin names and numbers shown as the record of the pin stores it: every value of
   its label bits, hidden pins, pins that lie on each other, display modes,
   overlined names, both field spellings, pins without a stored number, the pins

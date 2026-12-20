@@ -64,6 +64,31 @@ export class AltiumSchematicSheetSizeInput {
     }
 
     /**
+     * Gives the fields that the historical parser reads from the sheet
+     * record of the copy: those of the document without the fields that
+     * name a format or ask for the custom size, followed by the size.
+     * @param {Record<string, string | string[]>} fields Fields of the sheet record in the document.
+     * @returns {Record<string, string | string[]> | null} Fields of the copy, or null when the record describes no sheet.
+     */
+    static statedFields(fields) {
+        const format = AltiumSchematicSheetFormat.ofFields(fields)
+        if (!format) return null
+
+        return {
+            ...Object.fromEntries(
+                Object.entries(fields).filter(
+                    ([name]) =>
+                        !SIZE_FIELDS.has(
+                            AltiumSchematicSheetSizeInput.#fieldName(name)
+                        )
+                )
+            ),
+            CustomX: String(format.width),
+            CustomY: String(format.height)
+        }
+    }
+
+    /**
      * Builds the copy of one schematic whose record describes its sheet.
      * @param {string} fileName Source file name.
      * @param {ArrayBuffer} arrayBuffer Document bytes.

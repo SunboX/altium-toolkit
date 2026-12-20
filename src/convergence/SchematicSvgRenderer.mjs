@@ -11,6 +11,7 @@ import { AltiumSchematicPinLabelNormalizer } from './AltiumSchematicPinLabelNorm
 import { AltiumSchematicPinNormalizer } from './AltiumSchematicPinNormalizer.mjs'
 import { AltiumSchematicPowerPortDirectionNormalizer } from './AltiumSchematicPowerPortDirectionNormalizer.mjs'
 import { AltiumSchematicSheetEntryFonts } from './AltiumSchematicSheetEntryFonts.mjs'
+import { AltiumSchematicShownPartNormalizer } from './AltiumSchematicShownPartNormalizer.mjs'
 import { AltiumSchematicTextBaselineNormalizer } from './AltiumSchematicTextBaselineNormalizer.mjs'
 import { AltiumSchematicTextPlacementNormalizer } from './AltiumSchematicTextPlacementNormalizer.mjs'
 import { SchematicSheetEntryRenderer } from './SchematicSheetEntryRenderer.mjs'
@@ -34,13 +35,18 @@ export class SchematicSvgRenderer {
      */
     static render(documentModel, options = {}) {
         const projectParameters = options.projectParameters
+        // A model of the historical parser can show a part in another part
+        // or display mode of its symbol than its record names. It gets the
+        // rows of the named one before anything else changes its rows.
+        const shown =
+            AltiumSchematicShownPartNormalizer.normalize(documentModel)
         const projectResolved = projectParameters
             ? SchematicProjectParameterResolver.applyToDocumentModel(
-                  documentModel,
+                  shown,
                   projectParameters,
                   { replaceText: true }
               )
-            : documentModel
+            : shown
         const normalized =
             AltiumSchematicImageNormalizer.normalize(projectResolved)
         // A model of the historical parser still holds the places, the

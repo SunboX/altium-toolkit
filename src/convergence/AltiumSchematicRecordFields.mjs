@@ -56,14 +56,25 @@ export class AltiumSchematicRecordFields {
             if (value !== undefined) target[name] = value
         }
 
+        return AltiumSchematicRecordFields.caseless(target)
+    }
+
+    /**
+     * Returns a view of the fields as they are stored that answers every
+     * spelling of a field name, the way the historical parser reads a record
+     * that no input stage has rewritten.
+     * @param {Record<string, string | string[]>} fields Record fields.
+     * @returns {Record<string, string | string[]>} Field view.
+     */
+    static caseless(fields) {
         const spellings = new Map()
 
-        for (const key of Object.keys(target)) {
+        for (const key of Object.keys(fields)) {
             const folded = key.toLowerCase()
             if (!spellings.has(folded)) spellings.set(folded, key)
         }
 
-        return new Proxy(target, {
+        return new Proxy(fields, {
             get(source, property, receiver) {
                 if (typeof property !== 'string' || property in source) {
                     return Reflect.get(source, property, receiver)

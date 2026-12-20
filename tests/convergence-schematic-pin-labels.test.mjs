@@ -297,15 +297,20 @@ test('canonical parser joins the labels of pins that lie on each other', () => {
     const name = USUAL + LEFT + NAME
     const number = USUAL + LEFT + NUMBER
     const cases = [
-        ['', [name, fields], [number, fields], 'name-and-number'],
-        ['', [name, fields], [number, otherMode], 'name-only'],
-        ['|DisplayMode=1', [name, fields], [number, otherMode], 'number-only'],
-        ['|DisplayMode=2', [name, fields], [number, otherMode], 'name-only'],
-        // The model has these pins although the part shows another mode.
-        ['|DisplayMode=1', [name, fields], [number, fields], 'name-and-number']
+        ['', [name, fields], [number, fields], ['name-and-number']],
+        ['', [name, fields], [number, otherMode], ['name-only']],
+        [
+            '|DisplayMode=1',
+            [name, fields],
+            [number, otherMode],
+            ['number-only']
+        ],
+        ['|DisplayMode=2', [name, fields], [number, otherMode], ['name-only']],
+        // A part that shows the other mode shows neither pin.
+        ['|DisplayMode=1', [name, fields], [number, fields], []]
     ]
 
-    for (const [partFields, first, second, labelMode] of cases) {
+    for (const [partFields, first, second, labelModes] of cases) {
         const { pins } = Records.schematic(
             Records.document([
                 part(1, partFields),
@@ -317,7 +322,7 @@ test('canonical parser joins the labels of pins that lie on each other', () => {
 
         assert.deepEqual(
             pins.map((row) => row.labelMode),
-            [labelMode],
+            labelModes,
             partFields
         )
     }

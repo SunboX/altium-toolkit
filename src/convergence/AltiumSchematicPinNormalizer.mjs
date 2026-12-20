@@ -90,9 +90,8 @@ export class AltiumSchematicPinNormalizer {
 
     /**
      * Builds the rows of the shown pins that have a record and no row. The
-     * historical parser can take another part or display mode of a symbol
-     * for the shown one. Its rows then belong to the body it draws, so such
-     * a symbol keeps them and gets no others beside them.
+     * stage that shows every part in its named part and display mode has
+     * given every part the rows of the shown one already.
      * @param {Record<string, any>[]} pins Pin rows.
      * @param {AltiumSchematicPinRecords} pinRecords Pin records.
      * @returns {Record<string, any>[]} Missing rows in the order of their records.
@@ -111,14 +110,6 @@ export class AltiumSchematicPinNormalizer {
             (record) =>
                 owners.has(record.ownerIndex) && pinRecords.isShown(record)
         )
-        const shownKeys = new Set(shown.map((record) => record.key))
-
-        for (const pin of pins) {
-            if (!keysOf(pin).some((key) => shownKeys.has(key))) {
-                owners.delete(String(pin.ownerIndex ?? ''))
-            }
-        }
-
         const rows = []
 
         for (const record of shown) {

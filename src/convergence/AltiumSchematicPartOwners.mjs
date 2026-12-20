@@ -125,13 +125,18 @@ export class AltiumSchematicPartOwners {
      * Returns true when a part shows the objects of one part and one display
      * mode of its symbol. A symbol of several parts and modes stores the
      * objects of all of them, and the record of a placed part tells which
-     * one it shows. An object that names no part is common to all parts.
+     * one it shows. An object that names no part is common to all parts,
+     * and a missing display mode is the first one. An object under a
+     * negative part id, such as the designator or a parameter, belongs to
+     * the placed part as a whole and shows in every part and mode.
      * @param {number | undefined} part Part position.
      * @param {{ ownerPartId: number, ownerPartDisplayMode: number }} object Part and display mode that the object belongs to.
      * @returns {boolean}
      */
     shows(part, { ownerPartId, ownerPartDisplayMode }) {
         const currentPartId = this.#number(part, 'CurrentPartId')
+
+        if (ownerPartId < 0) return true
 
         return (
             (ownerPartId <= 0 ||

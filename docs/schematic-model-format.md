@@ -364,8 +364,8 @@ the texts that the historical owner lookup finds for the component.
   parser gives it: a text of the component that is called `Designator`, a label
   beside it, or `U?`.
 - All parts of a multi-part component carry the same `designator`. The letter
-  of the part, as in `U1A`, stands only in the designator row of
-  `schematic.texts`, which is the label on the sheet.
+  of the part that the record names, as in `U1A`, stands only in the designator
+  row of `schematic.texts`, which is the label on the sheet.
 
 Everything that names a component follows this designator: the
 `componentDesignator` of the pins in `schematic.nets`, the `autoName` and the
@@ -424,6 +424,17 @@ of the historical parser, so a net that has a name keeps it and gets the usual
 warning when the label gives it another one. `summary.textCount` counts the
 row, and `schematic.connectivityQa` reports a label that reaches no net, such
 as the name of a bus. Hidden labels and labels without a text have no row.
+
+Every placed part shows the part and the display mode of its symbol that its
+record names in `CurrentPartId` and `DisplayMode`. Its objects state theirs in
+`OwnerPartId` and `OwnerPartDisplayMode`. A field that a record leaves out is
+0, and a `DisplayMode` that names none of the `DisplayModeCount` modes of the
+symbol stands for the first one. An object of the part 0 is common to all
+parts, and one under a negative part id belongs to the placed part as a whole.
+Where the historical parser shows another part or display mode, the rows of
+the placed part are built again from its records, in place of the rows it had:
+the lines, shapes, texts, and pins of its body. Its pins join the nets by the
+rules below, and the letter of its designator names the shown part.
 
 Every pin that a part shows has a row in `schematic.pins`. The historical
 parser leaves out a pin whose flags it does not know, a pin without a length,

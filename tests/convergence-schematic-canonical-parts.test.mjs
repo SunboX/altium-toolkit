@@ -60,16 +60,17 @@ function componentsOfParts(model) {
  * Builds one owned polyline record at a part.
  * @param {number} owner Owner index of the line.
  * @param {number} x Line x position.
+ * @param {number} [partId] Part of the symbol that the line belongs to.
  * @returns {string}
  */
-function line(owner, x) {
+function line(owner, x, partId = 1) {
     return Records.path(
         '6',
         [
             [x, 100],
             [x + 10, 100]
         ],
-        '|OwnerIndex=' + owner + '|IndexInSheet=1|OwnerPartId=1'
+        '|OwnerIndex=' + owner + '|IndexInSheet=1|OwnerPartId=' + partId
     )
 }
 
@@ -86,7 +87,7 @@ test('the parts of one component share their source component', () => {
                 partCount: 4,
                 partId: 2
             }),
-            line(4, 160),
+            line(4, 160, 2),
             ...Records.designatedPart(7, 'U2', 260, {
                 partCount: 4,
                 partId: 3
