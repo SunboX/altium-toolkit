@@ -131,6 +131,10 @@ The tests cover:
   sheets and on bordered sheets of known and unknown size, for pins of every
   length and marker, beside texts that repeat them, with names that hold markup
   or replacement patterns, and in the group that ties the pin to its net
+- The part and the line of every canonical pin: the ends of the line against the
+  native drawing on all four sides, lengths with decimals, the parts of one
+  component, parts that share a designator, pins without a known part, sheet
+  entries, composed schematics, compound documents, and plain record text
 - Component names from their own designator record beside a hidden or visible
   parameter called `Designator`, for the parts of one component, without a
   designator record, and for records without a text or a field name, under both

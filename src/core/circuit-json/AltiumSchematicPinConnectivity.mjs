@@ -31,12 +31,14 @@ export class AltiumSchematicPinConnectivity {
      * Projects the ordered source-port and schematic-port pairs emitted by the adapter.
      * The adapter takes the pin number for the designator of the owner, so its
      * owner is always replaced: by the component that owns the pin, or by none.
+     * The adapter also leaves out what the drawing of a pin needs: the part that
+     * shows it and the length of its line.
      * @param {object[]} model Canonical document elements.
      * @param {object} schematic Native schematic facts.
      * @param {string} idScope Document identifier scope.
-     * @param {{ sourceIds: Set<string>, sourceIdOfPin: (ownerIndex: unknown, designator: unknown) => string | undefined }} partIdentity Source component id lookup.
+     * @param {{ sourceIds: Set<string>, sourceIdOfPin: (ownerIndex: unknown, designator: unknown) => string | undefined, drawnIdOfPin: (ownerIndex: unknown, designator: unknown) => string | undefined }} partIdentity Component id lookup.
      * @param {{ idAt: (index: number) => string }} netIdentity Source net id by net position.
-     * @returns {object[]} Model with explicit pin ownership and membership.
+     * @returns {object[]} Model with explicit pin ownership, membership and drawing.
      */
     static project(model, schematic, idScope, partIdentity, netIdentity) {
         const connectivity = new AltiumSchematicPinConnectivity(
@@ -89,7 +91,11 @@ export class AltiumSchematicPinConnectivity {
                 schematic_port_id: Primitives.id(idScope, [
                     'schematic_port',
                     portId
-                ])
+                ]),
+                ...AltiumSchematicPinConnectivity.#drawing(
+                    pin,
+                    partIdentity.drawnIdOfPin(pin.ownerIndex, owner)
+                )
             }
             pinIndex += 1
         }
@@ -109,6 +115,22 @@ export class AltiumSchematicPinConnectivity {
                 !replacedOwnerIds.has(element.source_component_id) ||
                 usedOwnerIds.has(element.source_component_id)
         )
+    }
+
+    /**
+     * Describes how one pin is drawn. Its row stands at the body of the part,
+     * so the outer end lies the stated length away in the direction it faces.
+     * @param {object} pin Native schematic pin.
+     * @param {string | undefined} componentId Drawn component of the pin.
+     * @returns {{ schematic_component_id?: string, pin_length?: number }} Known fields.
+     */
+    static #drawing(pin, componentId) {
+        const length = Primitives.round(Primitives.number(pin.length, 0))
+
+        return {
+            ...(componentId ? { schematic_component_id: componentId } : {}),
+            ...(length > 0 ? { pin_length: length } : {})
+        }
     }
 
     /**

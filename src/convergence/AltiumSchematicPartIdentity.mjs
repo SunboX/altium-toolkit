@@ -99,22 +99,23 @@ export class AltiumSchematicPartIdentity {
     }
 
     /**
-     * Finds the component that owns one pin. Native object numbers state
-     * it. Otherwise the designator that the native nets recovered for the
-     * pin decides, and the owner index tells the parts apart that share it.
+     * Returns the component that owns one pin.
      * @param {unknown} ownerIndex Owner index of the pin.
      * @param {unknown} designator Recovered designator of the owner.
      * @returns {string | undefined} Canonical source component id.
      */
     sourceIdOfPin(ownerIndex, designator) {
-        const owner = this.#owners.partOf(ownerIndex)
-        const named = this.#owners.isNative
-            ? []
-            : this.#partsByDesignator.get(designator) || []
+        return this.#sourceIds[this.#partOfPin(ownerIndex, designator)]
+    }
 
-        return this.#sourceIds[
-            named.length && !named.includes(owner) ? named[0] : owner
-        ]
+    /**
+     * Returns the part that one pin is drawn with.
+     * @param {unknown} ownerIndex Owner index of the pin.
+     * @param {unknown} designator Recovered designator of the owner.
+     * @returns {string | undefined} Canonical drawn component id.
+     */
+    drawnIdOfPin(ownerIndex, designator) {
+        return this.#drawnIds[this.#partOfPin(ownerIndex, designator)]
     }
 
     /**
@@ -155,6 +156,23 @@ export class AltiumSchematicPartIdentity {
         }
 
         return result
+    }
+
+    /**
+     * Finds the part that owns one pin. Native object numbers state it.
+     * Otherwise the designator that the native nets recovered for the pin
+     * decides, and the owner index tells the parts apart that share it.
+     * @param {unknown} ownerIndex Owner index of the pin.
+     * @param {unknown} designator Recovered designator of the owner.
+     * @returns {number | undefined} Part position.
+     */
+    #partOfPin(ownerIndex, designator) {
+        const owner = this.#owners.partOf(ownerIndex)
+        const named = this.#owners.isNative
+            ? []
+            : this.#partsByDesignator.get(designator) || []
+
+        return named.length && !named.includes(owner) ? named[0] : owner
     }
 
     /**

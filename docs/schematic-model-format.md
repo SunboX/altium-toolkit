@@ -529,6 +529,20 @@ artwork even if they contain net-like metadata. Replacing the historical
 schematic trace projection does not remove `source_trace` rows referenced by
 PCB traces in mixed models.
 
+The `schematic_port` of a pin stands at the body of its symbol, where the native
+record stores the pin. `pin_length` is the length of the drawn line, so the
+outer end, where a wire connects, lies that far from `center` in the direction
+of `facing_direction`. This toolkit adds the field to the common element: the
+standard `distance_from_component_edge` describes a port that stands on the
+outer end, so it is not set. A pin without a line and a sheet entry, which
+stands on the edge of its symbol, state no `pin_length`.
+
+Native part records store no size, so the `size` of a `schematic_component` is
+`0` by `0`, and its `center` is the origin of the symbol, which can lie beside
+the drawing. The area a part covers on the sheet follows from the rows that name
+it in `schematic_component_id`: its lines, shapes, and texts, and its pins with
+their length.
+
 ## Canonical Ids
 
 Every id in the canonical model of a `.SchDoc` names one element of its type,
@@ -566,6 +580,9 @@ follows from the records of the source:
   An owner index that addresses nothing does not count against the others. A
   pin whose part is not known stays on the sheet with its `schematic_port` and
   names no component, and none is created for it.
+- The `schematic_component_id` of the `schematic_port` of a pin names the part
+  that draws the pin. The parts of a multi-part component share their
+  `source_component`, so only this field tells which of them shows the pin.
 - Conductors with the same net name are one `source_net`. Names that differ
   only in characters an id does not keep, such as `+5V` and `-5V`, are
   separate nets.

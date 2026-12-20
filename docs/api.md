@@ -147,6 +147,12 @@ names the `source_net` its wire belongs to.
 [`schematic-model-format.md`](schematic-model-format.md) describes how the ids
 are formed.
 
+The `schematic_port` of a pin names the part that draws it in
+`schematic_component_id` and states the length of its line in `pin_length`. Its
+`center` is the end at the body of the symbol; the outer end lies `pin_length`
+away in the direction of `facing_direction`. The rows that name a part thereby
+give the area it covers on the sheet, which native part records do not store.
+
 Public failures are `ToolkitError` instances with stable `code`, `category`,
 `format`, `source`, `details`, and `cause` fields. Worker and direct execution
 return the same serialized result. `worker: 'auto'` falls back only when worker
