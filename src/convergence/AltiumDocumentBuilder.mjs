@@ -22,6 +22,7 @@ import { AltiumSchematicSheetEntryNormalizer } from './AltiumSchematicSheetEntry
 import { AltiumSchematicSheetSizeInput } from './AltiumSchematicSheetSizeInput.mjs'
 import { AltiumSchematicSheetSizeNormalizer } from './AltiumSchematicSheetSizeNormalizer.mjs'
 import { AltiumSchematicTextPlacementNormalizer } from './AltiumSchematicTextPlacementNormalizer.mjs'
+import { AltiumSourceRecords } from './AltiumSourceRecords.mjs'
 import { ParserInput } from './ParserInput.mjs'
 
 /**
@@ -33,12 +34,20 @@ export class AltiumDocumentBuilder {
      * @param {{ input: { fileName: string, data: string | ArrayBuffer | Uint8Array } }} normalized Normalized request.
      * @param {Function} [report] Active document phase observer.
      * @returns {{ native: Record<string, any>, model: object[], nativeSidecarCount: number }} Decoded source data.
+     * @throws {import('circuitjson-toolkit/parser').ToolkitError} `ERR_FORMAT_UNRECOGNIZED` when not one Altium record could be read.
      */
     static decode(normalized, report) {
         report?.('decode')
+        const { fileName } = normalized.input
         const buffer = AltiumOleInputTailNormalizer.normalize(
             ParserInput.arrayBuffer(normalized.input.data)
         )
+        const parsed = AltiumDocumentBuilder.#parseNative(
+            fileName,
+            buffer,
+            report
+        )
+        AltiumSourceRecords.assertRead(fileName, buffer, parsed)
         const native = AltiumSchematicReadModelKeyNormalizer.normalize(
             AltiumSchematicOwnedReadModelNormalizer.normalize(
                 AltiumSchematicContactNetNormalizer.normalize(
@@ -50,12 +59,7 @@ export class AltiumDocumentBuilder {
                                         AltiumSchematicComponentNameNormalizer.normalize(
                                             AltiumSchematicOwnershipNormalizer.normalize(
                                                 AltiumSchematicImageNormalizer.normalize(
-                                                    AltiumDocumentBuilder.#parseNative(
-                                                        normalized.input
-                                                            .fileName,
-                                                        buffer,
-                                                        report
-                                                    )
+                                                    parsed
                                                 )
                                             )
                                         )

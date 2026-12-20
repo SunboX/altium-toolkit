@@ -163,6 +163,22 @@ return the same serialized result. `worker: 'auto'` falls back only when worker
 construction is unavailable; validation, parser, protocol, cancellation, post,
 and runtime failures remain visible.
 
+A file of which not one Altium record can be read is no Altium document,
+whatever its name says. Such a `.SchDoc`, `.PcbDoc`, `.SchLib`, `.PcbLib`,
+`.PrjPcb`, or `.PrjScr` fails with `ERR_FORMAT_UNRECOGNIZED` in category
+`unsupported` instead of opening as an empty sheet, board, library, or project.
+`details.reason` is `git-lfs-pointer` for a Git LFS pointer, which a clone
+without Git LFS or an archive of the repository holds in place of the file,
+`empty` for a file without bytes, and `no-records` for any other content;
+`details.byteLength` gives the size of the file. A pointer adds
+`details.gitLfs` with the `oid` and `size` of the stored object, and its
+message names the remedy. The decision follows what the native reader took from
+the file: its record count, the streams that gave records, or the content of the
+model. A sheet, board, or library that holds its header and sheet or board
+record but nothing else still opens in both storage forms. Integrated libraries
+keep failing while their container is read, and Draftsman drawings keep
+warning with `draftsman.digest.unsupported-container`.
+
 ## Projects
 
 ```js
@@ -186,8 +202,11 @@ shapes across the toolkit family. Entry paths are normalized and deduplicated;
 entry count, source and attached-asset byte size, compression ratio, and archive
 depth use shared hard ceilings that callers may tighten but cannot disable.
 Supported documents may load partially, with per-entry errors returned as
-project diagnostics. Non-Altium entries become companion assets according to
-`decodeAssets`.
+project diagnostics. An entry that holds no Altium record is such an error: the
+project opens the other entries and returns one `ERR_FORMAT_UNRECOGNIZED`
+diagnostic whose `source` names the entry. When no entry opens,
+`ERR_PROJECT_NO_DOCUMENTS` carries these rows in `details.diagnostics`.
+Non-Altium entries become companion assets according to `decodeAssets`.
 
 `tryLoad()` always returns at least one canonical error diagnostic on failure.
 If a parser/project error already provides diagnostics they are preserved;

@@ -117,6 +117,10 @@ wires, and nets refer to each other without ambiguity.
 - Exact common `Parser` and `ProjectLoader` contracts with immutable
   CircuitJSON document envelopes, common project envelopes, progress,
   cancellation, archive limits, ZIP preflight inspection, and workers
+- Files of which no Altium record can be read, such as Git LFS pointers, web
+  pages, and empty files, fail with `ERR_FORMAT_UNRECOGNIZED` instead of
+  opening as empty documents; projects open their readable entries and report
+  the others
 - Shared CircuitJSON context, rendering, interaction, query, manufacturing,
   injected simulation, and right-handed Z-up 3D scene services
 - One native Altium parse per canonical request; compact default extensions

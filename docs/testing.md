@@ -67,6 +67,13 @@ The tests cover:
 - Canonical parser/project envelopes, option modes, errors, progress,
   cancellation, archive limits, companion assets, and direct/worker parity
 - Nonempty `tryLoad()` failure diagnostics while preserving supplied rows
+- Files of which no Altium record can be read, as every document kind: Git
+  LFS pointers with either line end, web pages, empty files, and compound
+  documents of other programs, directly, through `tryParse()`, in projects
+  beside readable documents, and through the worker; documents that hold
+  records but nothing else still open in both storage forms
+- Git LFS pointers as their specification describes them: the version line
+  first, object id and size, line ends, and the size limit
 - Explicit native-model resolution without legacy fields on canonical results
 - Canonical/native project-string parity, hidden-designator rendering without
   input mutation, renderer parity, and the exact historical renderer hash
