@@ -95,7 +95,6 @@ export class CircuitJsonSchematicGraphicBuilder {
         const sheetSymbolIds =
             CircuitJsonSchematicDocumentGraphicBuilder.append(
                 groups,
-                circuitJson,
                 schematic,
                 idScope,
                 ownerIds,

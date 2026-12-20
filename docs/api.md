@@ -134,6 +134,9 @@ no name, is drawn or hidden by a record the symbol owns carries
 `show_label: false`. The drawn `schematic_text` rows stay the label of such a
 symbol, and the shared `SchematicSvgRenderer` of `circuitjson-toolkit` 1.4.8
 or later generates no second, centered one; earlier versions ignore the field.
+A sheet symbol stands for another sheet and is no component: it adds no
+`source_component`, and the ports of its entries name the symbol through
+`schematic_port.schematic_sheet_symbol_id` only.
 At the Altium convergence boundary, native record-27 segments receive
 `sourceType: 'wire'`. The common graphic builder emits electrical
 `schematic_trace`/`source_trace` rows only for that explicit classification;
@@ -143,7 +146,8 @@ relations remain unchanged when schematic graphics are rebuilt.
 Every canonical `.SchDoc` id names one element of its type, and every reference
 names exactly one element. The parts of a multi-part component are separate
 `schematic_component` rows with one `source_component`, and a `source_trace`
-names the `source_net` its wire belongs to.
+names the `source_net` its wire belongs to. Wires that share a net name are one
+`source_net`, also through a wire that carries several names.
 [`schematic-model-format.md`](schematic-model-format.md) describes how the ids
 are formed.
 

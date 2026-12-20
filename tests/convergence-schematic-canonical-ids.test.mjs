@@ -392,6 +392,136 @@ test('nets without a wire and nets with one name keep their references', () => {
 })
 
 /**
+ * Verifies conductors that share a name through a wire with several names
+ * are one net, which the wire on which the names meet names, and that other
+ * nets stay apart.
+ */
+test('a wire with several names joins the nets of all of them', () => {
+    const wire = (y, indexInSheet) =>
+        Records.path(
+            '27',
+            [
+                [80, y],
+                [140, y]
+            ],
+            '|IndexInSheet=' + indexInSheet + FREE
+        )
+    const { model } = parseDistinct([
+        ...Records.designatedPart(1, 'J1', 60),
+        Records.pin(1, '1', 60, 200),
+        Records.pin(1, '2', 60, 180),
+        Records.pin(1, '3', 60, 160),
+        wire(200, 1),
+        Records.netLabel(2, 'SIG_A', 100, 200),
+        wire(180, 3),
+        Records.netLabel(4, 'SIG_B', 100, 180),
+        wire(160, 5),
+        Records.netLabel(6, 'SIG_C', 100, 160),
+        wire(140, 7),
+        Records.netLabel(8, 'SIG_B', 90, 140),
+        Records.netLabel(9, 'SIG_A', 120, 140)
+    ])
+
+    assert.deepEqual(
+        Probe.rows(model, 'source_net').map((net) => net.name),
+        ['SIG_B', 'SIG_C']
+    )
+    assert.deepEqual(tracedNets(model), [
+        ['SIG_B'],
+        ['SIG_B'],
+        ['SIG_C'],
+        ['SIG_B']
+    ])
+    assert.deepEqual(tracedNets(model, 'source_port'), [
+        ['SIG_B'],
+        ['SIG_B'],
+        ['SIG_C']
+    ])
+})
+
+/**
+ * Verifies names meet along several wires in any order of the nets, a
+ * joined net is named like one wire with all the objects, by a power port
+ * before an off-sheet connector and before a net label, and wires and net
+ * labels refer to it by any of its names.
+ */
+test('a joined net has the strongest of its names', () => {
+    const wire = (y) => ({ recordType: '27', x1: 0, y1: y, x2: 20, y2: y })
+    const net = (names, y, members) => ({
+        name: names[0],
+        segments: [wire(y)],
+        ...members
+    })
+    const labels = (...texts) => texts.map((text) => ({ text }))
+    const nets = [
+        net(['SIG_A'], 0, { labels: labels('SIG_A', 'SIG_B') }),
+        net(['SIG_B'], 10, { labels: labels('SIG_B', 'VCC_IO') }),
+        net(['VCC_IO'], 20, { powerPorts: labels('VCC_IO') }),
+        net(['LINK'], 30, { crossSheetConnectors: [{ name: 'LINK' }] }),
+        net(['SIG_C'], 40, { labels: labels('SIG_C', 'LINK') }),
+        net(['GND'], 50, { powerPorts: labels('GND', 'GND_PLL') }),
+        net(['GND_PLL'], 60, { powerPorts: labels('GND_PLL') }),
+        net(['SIG_D'], 70, { labels: labels('SIG_D') }),
+        net(['UnknownNet8'], 80, {})
+    ]
+
+    const expected = {
+        SIG_A: 'VCC_IO',
+        SIG_B: 'VCC_IO',
+        VCC_IO: 'VCC_IO',
+        LINK: 'LINK',
+        SIG_C: 'LINK',
+        GND: 'GND',
+        GND_PLL: 'GND',
+        SIG_D: 'SIG_D',
+        UnknownNet8: 'UnknownNet8'
+    }
+
+    for (const ordered of [nets, [...nets].reverse()]) {
+        const model = Probe.projectComposed({
+            lines: ordered.flatMap((row) => row.segments),
+            texts: ordered.map((row) => ({
+                role: 'net-label',
+                text: row.name,
+                x: 5,
+                y: row.segments[0].y1
+            })),
+            nets: ordered
+        })
+        const rows = Probe.rows(model, 'source_net')
+        const nameOf = new Map(rows.map((row) => [row.source_net_id, row.name]))
+
+        assert.deepEqual(Probe.sharedIds(model), [])
+        assert.deepEqual(Probe.looseReferences({ model }), [])
+        assert.deepEqual(rows.map((row) => row.name).sort(), [
+            'GND',
+            'LINK',
+            'SIG_D',
+            'UnknownNet8',
+            'VCC_IO'
+        ])
+        assert.deepEqual(
+            Object.fromEntries(
+                tracedNets(model).map(([name], index) => [
+                    ordered[index].name,
+                    name
+                ])
+            ),
+            expected
+        )
+        assert.deepEqual(
+            Object.fromEntries(
+                Probe.rows(model, 'schematic_net_label').map((label) => [
+                    label.text,
+                    nameOf.get(label.source_net_id)
+                ])
+            ),
+            expected
+        )
+    }
+})
+
+/**
  * Verifies the ports of sheet entries with one drawing order are told apart,
  * the rows of a sheet symbol avoid the id of a part, and the labels of the
  * symbol are named by their record type.
@@ -406,24 +536,11 @@ test('sheet symbols and their entries have ids of their own', () => {
         ...Records.designatedPart(6, 'SHEET BOX1', 200)
     ])
     const [symbol] = Probe.rows(model, 'schematic_sheet_symbol')
-    const components = new Map(
-        Probe.rows(model, 'source_component').map((component) => [
-            component.source_component_id,
-            component.name
-        ])
-    )
     const ports = Probe.rows(model, 'source_port')
 
-    assert.deepEqual([...components.values()], ['SHEET BOX1', 'ALPHA'])
     assert.deepEqual(
-        ports.map((port) => [
-            port.name,
-            components.get(port.source_component_id)
-        ]),
-        [
-            ['A', 'ALPHA'],
-            ['B', 'ALPHA']
-        ]
+        ports.map((port) => port.name),
+        ['A', 'B']
     )
     assert.deepEqual(
         Probe.rows(model, 'schematic_port').map((port) => [
@@ -442,6 +559,40 @@ test('sheet symbols and their entries have ids of their own', () => {
         'owner_1_record_33',
         'owner_6_designator'
     ])
+})
+
+/**
+ * Verifies a sheet symbol stands for another sheet: neither the symbol nor its
+ * entries add a component to the document.
+ */
+test('sheet symbols are no components', () => {
+    const sheets = [
+        Records.sheetSymbol(1, 20, 280),
+        Records.sheetEntry(1, 'A', 1),
+        Records.sheetName(1, 'ALPHA', 20, 285),
+        Records.sheetSymbol(2, 120, 280),
+        Records.sheetEntry(4, 'A', 1)
+    ]
+    const componentsOf = (records) => {
+        const { model } = parseDistinct(records)
+        assert.equal(Probe.rows(model, 'schematic_sheet_symbol').length, 2)
+        assert.equal(Probe.rows(model, 'schematic_port').length, 2)
+        assert.deepEqual(
+            Probe.rows(model, 'source_port').filter(
+                (port) => 'source_component_id' in port
+            ),
+            []
+        )
+        return Probe.rows(model, 'source_component').map(
+            (component) => component.name
+        )
+    }
+
+    assert.deepEqual(componentsOf(sheets), [])
+    assert.deepEqual(
+        componentsOf([...sheets, ...Records.designatedPart(6, 'U1', 200)]),
+        ['U1']
+    )
 })
 
 /**

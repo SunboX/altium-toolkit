@@ -105,7 +105,7 @@ are owned once as `ToolkitAsset` records with `kind: 'schematic-image'`; their
 aspect policy, and order without duplicating base64 data in the model.
 A child-sheet symbol whose name the sheet draws or hides through its own
 record carries `show_label: false`, so the shared renderer adds no second
-label.
+label. It is no component, so it appears in no parts list.
 Only native wire records become canonical electrical traces; graphical lines
 remain artwork even when they carry net-like metadata, and PCB source-trace
 relations are preserved unchanged in mixed documents.

@@ -77,6 +77,12 @@ The tests cover:
   documents and plain record text, free lines and title block texts near the
   edges of the sheet, the border zones, content up to the edge, and models of
   the historical parser; sheets of unknown size stay as that parser reads them
+- Sheet symbols and their entries in the canonical model without a component
+  of their own, on sheets with and without parts
+- Canonical nets of conductors that share a name, also through wires with
+  several names, power ports, and off-sheet connectors: the name of the joined
+  net and the pins, wires, and net labels that refer to it, in any order of the
+  native nets
 - Sheet entries drawn inside their sheet symbol on all four sides: body
   shape by signal direction, arrow style, and harness type, name placement,
   record fonts, negated names, and alignment on bordered sheets of known and

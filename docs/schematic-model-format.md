@@ -517,7 +517,11 @@ Bezier curves use 24 segments and unequal ellipses use 48 points, matching the
 KiCad projection. Child references are `schematic_sheet_symbol` elements with
 `source_file_name`, not `schematic_sheet` page selectors. A sheet symbol whose
 name is drawn or hidden by a record it owns carries `show_label: false`, as
-described under the owner-linked read models above. Embedded image bytes
+described under the owner-linked read models above. A sheet symbol is no
+component and adds no `source_component`. Each of its entries is a
+`source_port` without a component and a `schematic_port` that names the symbol
+by `schematic_sheet_symbol_id`, like in the KiCad projection. Parts lists and
+pin counts therefore hold parts only. Embedded image bytes
 are decoded once into document assets with `kind: 'schematic-image'`; each
 `schematic_image` carries only its `asset_id`, center/size, source name/path,
 aspect policy, opacity/rotation when authored, and integer render order.
@@ -583,9 +587,14 @@ follows from the records of the source:
 - The `schematic_component_id` of the `schematic_port` of a pin names the part
   that draws the pin. The parts of a multi-part component share their
   `source_component`, so only this field tells which of them shows the pin.
-- Conductors with the same net name are one `source_net`. Names that differ
-  only in characters an id does not keep, such as `+5V` and `-5V`, are
-  separate nets.
+- Conductors that share a name are one `source_net`, and a wire with several
+  names joins the conductors of all of them. Wired grounds of different names
+  are one net this way, and so are the two sides of a wire that carries two
+  net labels. The net is named like one wire with all the objects: by a power
+  port before an off-sheet connector and before a net label, and among equal
+  ones by a wire on which the names meet. `schematic.nets` keeps the
+  conductors apart, each under its own name. Names that differ only in
+  characters an id does not keep, such as `+5V` and `-5V`, are separate nets.
 - `source_trace.connected_source_net_ids` names the net that runs through the
   wire segment. A wire outside every net, such as one drawn inside a part,
   names none.
