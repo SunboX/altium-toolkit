@@ -106,6 +106,13 @@ The tests cover:
   connectors, under both field spellings, in compound documents and plain
   record text, whatever wire or pin ends on them, among records that look
   alike, with their nets unchanged, and in models of the historical parser
+- Power ports drawn in the shape their record stores: every known style in all
+  four orientations and one that the record leaves out, the place and the font
+  of the name, names that the record hides in the drawing alone, styles without
+  a known shape, off-sheet connectors, power ports without a record, symbols
+  that share a place and a name, symbols of a title block, names that hold
+  markup or replacement patterns or come from a project parameter, under both
+  field spellings, and in models of the historical parser
 - Pin names and numbers shown as the record of the pin stores it: every value of
   its label bits, hidden pins, pins that lie on each other, display modes,
   overlined names, both field spellings, pins without a stored number, the pins

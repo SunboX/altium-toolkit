@@ -650,6 +650,35 @@ orientation differently for different styles and leaves a missing one to the
 historical renderer, which guesses it from the wires and pins. A power port
 whose record the model does not carry and an orientation that is none of these
 four codes keep the direction of the model.
+
+The facade draws a power port in the shape its record stores. `style` of its
+row in `schematic.texts` is the stored code, and the group
+`schematic-power-port` in the SVG names the shape in a second class:
+
+| `style` | Symbol                       | Class                                 |
+| ------- | ---------------------------- | ------------------------------------- |
+| 0       | Open circle                  | `schematic-power-port--circle`        |
+| 1       | Arrow                        | `schematic-power-port--arrow`         |
+| 2       | Bar                          | `schematic-power-port--rail`          |
+| 4       | Four bars, each one shorter  | `schematic-power-port--ground`        |
+| 5       | Triangle                     | `schematic-power-port--signal-ground` |
+| 6       | Bar with three slanted lines | `schematic-power-port--earth`         |
+
+A record leaves out a zero, so a power port without a style is a circle. The
+circle, the arrow, and the bar end 10 units from the connection point and the
+other three 20 units, as in the native editor. The name starts there. Beside a
+level symbol it stands 2 units further, with the middle of its text cell on the
+axis of the symbol. Above and below an upright one it is centred, and its text
+cell touches the symbol.
+
+The drawing leaves out a name that its record hides with `ShowNetName=F`. The
+rows of the model, the nets, and the sidecars of the SVG, which describe the
+rows, keep it. Codes other than these six have no known shape. Such a symbol and
+an off-sheet connector keep the drawing of the historical renderer, and so does
+a power port whose record the model does not carry. An off-sheet connector also
+keeps its name in any case. The historical renderer on its own draws three
+bars for the code 4 and one bar for every other one, and shows every name.
+
 The drawing shows the text rows that the model lists. A model of the canonical
 parser lists every net label of the sheet. The historical parser leaves out a
 net label to the left of a port with the same name, so a model of that parser
@@ -665,10 +694,10 @@ the cell; a font without known measures uses those of Times New Roman. A turned
 text stands beside its point in the same way. The type label of a harness
 connector stands on its stored point as well. Only the drawing changes: the
 rows of `schematic.texts` keep the stored point, while the text geometry and
-render operation sidecars name the drawn baseline. Power ports, notes, and a
-mirrored symbol text that is laid on the pin it names keep the place the
-historical renderer gives them. That renderer on its own keeps drawing the
-baseline of every text through its stored point.
+render operation sidecars name the drawn baseline. Notes and a mirrored symbol
+text that is laid on the pin it names keep the place the historical renderer
+gives them, and the name of a power port follows its symbol. That renderer on
+its own keeps drawing the baseline of every text through its stored point.
 
 A pin shows the labels its record stores. `labelMode` names them in the rows of
 `schematic.pins` and in the pins of the nets: `name-and-number`, `name-only`,

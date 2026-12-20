@@ -15,6 +15,7 @@ import { AltiumSchematicTextPlacementNormalizer } from './AltiumSchematicTextPla
 import { SchematicSheetEntryRenderer } from './SchematicSheetEntryRenderer.mjs'
 import { SchematicHarnessRenderer } from './SchematicHarnessRenderer.mjs'
 import { SchematicPinLabelRenderer } from './SchematicPinLabelRenderer.mjs'
+import { SchematicPowerPortShapeRenderer } from './SchematicPowerPortShapeRenderer.mjs'
 import { SchematicSheetBorderRenderer } from './SchematicSheetBorderRenderer.mjs'
 
 /**
@@ -75,16 +76,21 @@ export class SchematicSvgRenderer {
             ),
             renderDocument?.schematic
         )
-        const labelled = SchematicPinLabelRenderer.apply(
-            markup,
+        const contentHeight = SchematicSvgRenderer.#contentHeight(
+            renderDocument?.schematic?.sheet
+        )
+        const redrawn = SchematicPowerPortShapeRenderer.apply(
+            SchematicPinLabelRenderer.apply(
+                markup,
+                renderDocument?.schematic,
+                contentHeight
+            ),
             renderDocument?.schematic,
-            SchematicSvgRenderer.#contentHeight(
-                renderDocument?.schematic?.sheet
-            )
+            contentHeight
         )
 
         return SchematicSvgRenderer.#injectSheetEntryMarkup(
-            SchematicSvgRenderer.#injectHarnessMarkup(labelled, renderDocument),
+            SchematicSvgRenderer.#injectHarnessMarkup(redrawn, renderDocument),
             renderDocument
         )
     }

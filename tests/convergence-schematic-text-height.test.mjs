@@ -274,9 +274,9 @@ function textLayer(markup) {
 }
 
 /**
- * Verifies power ports and notes keep the place the historical renderer gives
- * them, and so does a mirrored text that names a pin and is laid on the axis
- * of that pin.
+ * Verifies notes keep the place the historical renderer gives them, and so do
+ * a power port of a style without a known shape and a mirrored text that
+ * names a pin and is laid on the axis of that pin.
  */
 test('convergence renderer leaves texts with a place of their own', () => {
     const { schematic } = parse([
@@ -284,7 +284,7 @@ test('convergence renderer leaves texts with a place of their own', () => {
             '|CurrentPartId=1|Location.X=60|Location.Y=60',
         '|RECORD=2|OwnerIndex=1|OwnerPartId=1|PinConglomerate=58' +
             '|PinLength=10|Location.X=60|Location.Y=80|Name=IN|Designator=1',
-        textRecord('17', 'RAIL', 200, 200, '|Style=2|ShowNetName=T'),
+        textRecord('17', 'RAIL', 200, 200, '|Style=3|ShowNetName=T'),
         '|RECORD=28|OwnerPartId=-1|Location.X=250|Location.Y=200' +
             '|Corner.X=350|Corner.Y=240|FontID=1|Text=REMARK'
     ])
