@@ -103,9 +103,9 @@ const STORED_LABEL_MODES = {
 }
 
 /**
- * Verifies every combination of the label bits, on all sides that the
- * historical parser reads it for. Every pin is the only one of its part, so
- * the historical parser guesses by its name and its length alone.
+ * Verifies every combination of the label bits on all sides. Every pin is the
+ * only one of its part, so the historical parser guesses by its name and its
+ * length alone.
  */
 test('canonical parser gives pins the labels their record shows', () => {
     const cases = SIDES.flatMap((side, sideBits) =>
@@ -114,11 +114,6 @@ test('canonical parser gives pins the labels their record shows', () => {
             conglomerate: USUAL + sideBits + labelBits,
             labelMode
         }))
-    ).filter(
-        // The historical parser knows no upright pin that shows its name
-        // alone, so such a pin is missing from the model.
-        ({ side, labelMode }) =>
-            labelMode !== 'name-only' || side === 'right' || side === 'left'
     )
 
     for (const name of ['', '7', 'SIGNAL']) {
@@ -138,7 +133,9 @@ test('canonical parser gives pins the labels their record shows', () => {
         )
 
         assert.deepEqual(
-            pins.map((row) => [row.orientation, row.labelMode]),
+            pins
+                .toSorted((a, b) => a.designator - b.designator)
+                .map((row) => [row.orientation, row.labelMode]),
             cases.map(({ side, labelMode }) => [side, labelMode]),
             'name "' + name + '"'
         )
@@ -291,7 +288,8 @@ test('canonical parser keeps hidden pins apart from shown ones', () => {
 /**
  * Verifies pins that differ in nothing but their labels: in one display mode
  * of a part they are drawn on each other, so the labels of all of them are
- * seen, and a pin of a display mode that is not shown adds none.
+ * seen, and a pin of a display mode that is not shown adds none. A display
+ * mode that the part does not have stands for its first one.
  */
 test('canonical parser joins the labels of pins that lie on each other', () => {
     const fields = '|Name=IN|Designator=1'
@@ -302,12 +300,9 @@ test('canonical parser joins the labels of pins that lie on each other', () => {
         ['', [name, fields], [number, fields], 'name-and-number'],
         ['', [name, fields], [number, otherMode], 'name-only'],
         ['|DisplayMode=1', [name, fields], [number, otherMode], 'number-only'],
-        [
-            '|DisplayMode=2',
-            [name, fields],
-            [number, otherMode],
-            'name-and-number'
-        ]
+        ['|DisplayMode=2', [name, fields], [number, otherMode], 'name-only'],
+        // The model has these pins although the part shows another mode.
+        ['|DisplayMode=1', [name, fields], [number, fields], 'name-and-number']
     ]
 
     for (const [partFields, first, second, labelMode] of cases) {

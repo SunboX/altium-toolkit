@@ -699,14 +699,43 @@ text that is laid on the pin it names keep the place the historical renderer
 gives them, and the name of a power port follows its symbol. That renderer on
 its own keeps drawing the baseline of every text through its stored point.
 
+`schematic.pins` lists every pin that the native editor shows. The historical
+parser reads a pin only when it has a length and its `PinConglomerate` is one of
+the values that parser knows. It also drops all pins of a symbol that has more
+than four of them on more than two sides, named by mere numbers or by the
+letters of a diode. The canonical parser builds the missing rows from the
+records of the pins. They stand behind the other rows, so these keep their place
+and their ids. Everything that follows from a row holds for them as well: their
+nets, the connectivity report, the canonical elements, and the drawing.
+
+- The two lowest bits of `PinConglomerate` name the side a pin points to: 0 is
+  the right one, 1 the top, 2 the left, and 3 the bottom. The bit 4 hides the
+  pin, and the bits 8 and 16 show its labels. The bit 32 is set in most files.
+  What it stands for is not known; it changes none of these.
+- A record leaves out a number that is zero. A pin without `PinLength` has the
+  length 0 and connects where it stands, and the drawing shows its labels
+  alone. A record without any coordinate is incomplete and gives no row.
+- Only the pins of the part and the display mode that the placed part shows
+  have a row, and those that all parts of the symbol have in common. A
+  `DisplayMode` that names none of the modes of the symbol stands for the first
+  one.
+- A hidden pin has neither a row nor a net, unless its part shows its hidden
+  pins with `ShowHiddenPins=T`. The native editor can also connect a hidden pin
+  to a net by the name of that net. No record seen so far stores such a name
+  with its pin, so the model makes no such connection.
+- Where the historical parser takes another part or display mode of a symbol
+  for the shown one, the symbol keeps the pins that belong to the body it draws.
+
+The facade completes the pins of a model of the historical parser in the same
+way for the drawing.
+
 A pin shows the labels its record stores. `labelMode` names them in the rows of
 `schematic.pins` and in the pins of the nets: `name-and-number`, `name-only`,
 `number-only`, or `hidden`. The record packs them into the bits of
-`PinConglomerate`: the bit 8 shows the name and the bit 16 the number, and the
-bit 4 hides the whole pin, which the model then leaves out. Pins of one part
-that differ in nothing but these bits lie on each other, so the labels of all of
-them are seen, except for those of a display mode that the part is not shown
-in. A pin whose record `schematic.ownership` does not carry keeps its
+`PinConglomerate`: the bit 8 shows the name and the bit 16 the number. Pins of
+one part that differ in nothing but these bits lie on each other, so the labels
+of all of them are seen, except for those of a part or a display mode that is
+not shown. A pin whose record `schematic.ownership` does not carry keeps its
 `labelMode`. The findings on pins in `schematic.connectivityQa` follow the
 labels. The facade settles the labels for the drawing too, so a model of the
 historical parser, which guesses them from the number, the names, and the sides

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { ParserUtils } from '../core/altium/ParserUtils.mjs'
 import { SchematicComponentOwnerTextResolver } from '../core/altium/SchematicComponentOwnerTextResolver.mjs'
 import { CircuitJsonModelAdapterPrimitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
 import { AltiumSchematicNativeOwnership } from './AltiumSchematicNativeOwnership.mjs'
@@ -109,7 +110,7 @@ export class AltiumSchematicPartOwners {
 
     /**
      * Reads one field of the record of a part.
-     * @param {number} part Part position.
+     * @param {number | undefined} part Part position.
      * @param {string} name Field name.
      * @returns {string} Field value, or an empty string.
      */
@@ -118,6 +119,61 @@ export class AltiumSchematicPartOwners {
             this.#records[part]?.fields,
             name
         )
+    }
+
+    /**
+     * Returns true when a part shows the objects of one part and one display
+     * mode of its symbol. A symbol of several parts and modes stores the
+     * objects of all of them, and the record of a placed part tells which
+     * one it shows. An object that names no part is common to all parts.
+     * @param {number | undefined} part Part position.
+     * @param {{ ownerPartId: number, ownerPartDisplayMode: number }} object Part and display mode that the object belongs to.
+     * @returns {boolean}
+     */
+    shows(part, { ownerPartId, ownerPartDisplayMode }) {
+        const currentPartId = this.#number(part, 'CurrentPartId')
+
+        return (
+            (ownerPartId <= 0 ||
+                currentPartId <= 0 ||
+                ownerPartId === currentPartId) &&
+            ownerPartDisplayMode === this.#displayModeOf(part)
+        )
+    }
+
+    /**
+     * Returns true when a part shows its hidden pins as well.
+     * @param {number | undefined} part Part position.
+     * @returns {boolean}
+     */
+    showsHiddenPins(part) {
+        return ParserUtils.parseBoolean(this.field(part, 'ShowHiddenPins'))
+    }
+
+    /**
+     * Returns the display mode that a part is shown in. Some programs write
+     * a text into that field. A value that names none of the modes the part
+     * has stands for the first one.
+     * @param {number | undefined} part Part position.
+     * @returns {number}
+     */
+    #displayModeOf(part) {
+        const displayMode = this.#number(part, 'DisplayMode')
+
+        return displayMode > 0 &&
+            displayMode < this.#number(part, 'DisplayModeCount')
+            ? displayMode
+            : 0
+    }
+
+    /**
+     * Reads one number from the record of a part.
+     * @param {number | undefined} part Part position.
+     * @param {string} name Field name.
+     * @returns {number} Field value, or zero for a field that is missing or holds a text.
+     */
+    #number(part, name) {
+        return Number(this.field(part, name)) || 0
     }
 
     /**

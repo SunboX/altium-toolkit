@@ -49,16 +49,28 @@ export class SchematicPinLabelRenderer {
         )
         let drawn = 0
 
-        return markup.replace(
-            PIN_GROUP,
-            (group) =>
-                group +
-                SchematicPinLabelRenderer.#labels(
-                    pins[drawn++],
-                    sheetHeight,
-                    font
-                )
-        )
+        return markup.replace(PIN_GROUP, (group) => {
+            const pin = pins[drawn++]
+
+            return (
+                SchematicPinLabelRenderer.#stroke(group, pin) +
+                SchematicPinLabelRenderer.#labels(pin, sheetHeight, font)
+            )
+        })
+    }
+
+    /**
+     * Keeps the line of a pin out of sight when the pin has no length. The
+     * group of the pins rounds the ends of their lines, and the rounded ends
+     * of a line without a length are a dot.
+     * @param {string} group Markup of the pin without its labels.
+     * @param {Record<string, any>} pin Pin row.
+     * @returns {string}
+     */
+    static #stroke(group, pin) {
+        return pin.length === 0
+            ? group.replace('<line ', '<line stroke-linecap="butt" ')
+            : group
     }
 
     /**

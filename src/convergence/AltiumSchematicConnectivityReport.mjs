@@ -13,6 +13,14 @@ const NET_FINDING_COUNTERS = Object.freeze({
     'schematic.connectivity.unconnected-pin': 'unconnectedPinCount',
     'schematic.connectivity.ambiguous-junction': 'ambiguousJunctionCount'
 })
+// Findings about the pins close the finding list of the report, and their
+// counters close its summary.
+const PIN_FINDING_CODE = 'schematic.pin.'
+const PIN_COUNTERS = Object.freeze([
+    'hiddenPinLabelCount',
+    'powerElectricalAmbiguityCount',
+    'pinEndpointSymbolCount'
+])
 
 /**
  * Keeps the connectivity report of a schematic in step with its nets and the
@@ -60,6 +68,46 @@ export class AltiumSchematicConnectivityReport {
                         ])
                     )
                 },
+                findings
+            }
+        }
+    }
+
+    /**
+     * Brings the report in step with a schematic whose pins or pin labels
+     * have changed. The historical report builder derives the findings about
+     * the pins themselves again; all other findings and counters of the
+     * report are kept.
+     * @param {Record<string, any>} schematic Native schematic model with its pins as they are now.
+     * @returns {{ connectivityQa?: Record<string, any> }} The report under its name in the model, or nothing when the model carries none.
+     */
+    static ofPins(schematic) {
+        const report = schematic.connectivityQa
+
+        if (!Array.isArray(report?.findings) || !report.summary) return {}
+
+        const current = SchematicConnectivityQaBuilder.build({
+            pins: schematic.pins
+        })
+        const isPinFinding = (finding) =>
+            String(finding?.code || '').startsWith(PIN_FINDING_CODE)
+        const findings = [
+            ...report.findings.filter((finding) => !isPinFinding(finding)),
+            ...current.findings.filter(isPinFinding)
+        ]
+
+        return {
+            connectivityQa: {
+                ...report,
+                summary: Object.fromEntries([
+                    ...Object.entries({
+                        ...report.summary,
+                        findingCount: findings.length
+                    }).filter(([counter]) => !PIN_COUNTERS.includes(counter)),
+                    ...PIN_COUNTERS.filter(
+                        (counter) => counter in current.summary
+                    ).map((counter) => [counter, current.summary[counter]])
+                ]),
                 findings
             }
         }

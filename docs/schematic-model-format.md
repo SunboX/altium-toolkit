@@ -425,6 +425,15 @@ warning when the label gives it another one. `summary.textCount` counts the
 row, and `schematic.connectivityQa` reports a label that reaches no net, such
 as the name of a bus. Hidden labels and labels without a text have no row.
 
+Every pin that a part shows has a row in `schematic.pins`. The historical
+parser leaves out a pin whose flags it does not know, a pin without a length,
+and all pins of some symbols without pin names. Their rows are built from the
+records of the pins and stand behind the others, and they join the nets by the
+rules below. A net of wires that gains such a pin keeps its name or its number,
+and one without a name can take its `autoName` and more `aliasCandidates` from
+the pin. A pin without a length connects at its own place. A hidden pin has no
+row and is on no net, unless its part shows its hidden pins.
+
 Objects are connected by their place. The canonical SchDoc import puts an
 object on the net of the wire that runs through one of its connection points,
 and puts objects on one net whose connection points lie on one another, with

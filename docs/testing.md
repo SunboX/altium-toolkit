@@ -113,6 +113,15 @@ The tests cover:
   that share a place and a name, symbols of a title block, names that hold
   markup or replacement patterns or come from a project parameter, under both
   field spellings, and in models of the historical parser
+- A row for every pin that its part shows: every stored value of its flags and
+  a record without one, pins that end up in the nets, the connectivity report,
+  the canonical elements, and the drawing like those with the usual flags and
+  behind the rows of other pins, hidden pins of parts that show them and parts
+  that do not, pins without a length, which draw no dot, and without a
+  coordinate, the parts and display modes of a symbol, pins without a known
+  part, symbols that the historical parser draws in another display mode,
+  symbols with many unnamed pins, several records of one pin, places between
+  the whole units, both field spellings, and models of the historical parser
 - Pin names and numbers shown as the record of the pin stores it: every value of
   its label bits, hidden pins, pins that lie on each other, display modes,
   overlined names, both field spellings, pins without a stored number, the pins

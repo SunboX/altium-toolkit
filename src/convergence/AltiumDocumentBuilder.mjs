@@ -15,7 +15,7 @@ import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer
 import { AltiumSchematicNetLabelNormalizer } from './AltiumSchematicNetLabelNormalizer.mjs'
 import { AltiumSchematicOwnedReadModelNormalizer } from './AltiumSchematicOwnedReadModelNormalizer.mjs'
 import { AltiumSchematicOwnershipNormalizer } from './AltiumSchematicOwnershipNormalizer.mjs'
-import { AltiumSchematicPinLabelNormalizer } from './AltiumSchematicPinLabelNormalizer.mjs'
+import { AltiumSchematicPinNormalizer } from './AltiumSchematicPinNormalizer.mjs'
 import { AltiumSchematicPowerPortDirectionNormalizer } from './AltiumSchematicPowerPortDirectionNormalizer.mjs'
 import { AltiumSchematicReadModelKeyNormalizer } from './AltiumSchematicReadModelKeyNormalizer.mjs'
 import { AltiumSchematicSheetEntryNormalizer } from './AltiumSchematicSheetEntryNormalizer.mjs'
@@ -44,7 +44,7 @@ export class AltiumDocumentBuilder {
                 AltiumSchematicContactNetNormalizer.normalize(
                     AltiumSchematicSheetEntryNormalizer.normalize(
                         AltiumSchematicNetLabelNormalizer.normalize(
-                            AltiumSchematicPinLabelNormalizer.normalize(
+                            AltiumSchematicPinNormalizer.normalize(
                                 AltiumSchematicPowerPortDirectionNormalizer.normalize(
                                     AltiumSchematicTextPlacementNormalizer.normalize(
                                         AltiumSchematicComponentNameNormalizer.normalize(

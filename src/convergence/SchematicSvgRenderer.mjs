@@ -8,6 +8,7 @@ import { AltiumSchematicNativeFooterOwnerAligner } from './AltiumSchematicNative
 import { AltiumSchematicFidelityNormalizer } from './AltiumSchematicFidelityNormalizer.mjs'
 import { AltiumSchematicHarnessFonts } from './AltiumSchematicHarnessFonts.mjs'
 import { AltiumSchematicPinLabelNormalizer } from './AltiumSchematicPinLabelNormalizer.mjs'
+import { AltiumSchematicPinNormalizer } from './AltiumSchematicPinNormalizer.mjs'
 import { AltiumSchematicPowerPortDirectionNormalizer } from './AltiumSchematicPowerPortDirectionNormalizer.mjs'
 import { AltiumSchematicSheetEntryFonts } from './AltiumSchematicSheetEntryFonts.mjs'
 import { AltiumSchematicTextBaselineNormalizer } from './AltiumSchematicTextBaselineNormalizer.mjs'
@@ -43,9 +44,10 @@ export class SchematicSvgRenderer {
         const normalized =
             AltiumSchematicImageNormalizer.normalize(projectResolved)
         // A model of the historical parser still holds the places, the
-        // directions, and the pin labels that parser chose, so the stored
-        // ones are settled for the drawing as well.
-        const settled = AltiumSchematicPinLabelNormalizer.normalize(
+        // directions, and the pin labels that parser chose, and misses the
+        // pins it left out, so the stored ones are settled for the drawing
+        // as well.
+        const settled = AltiumSchematicPinNormalizer.normalize(
             AltiumSchematicPowerPortDirectionNormalizer.normalize(
                 AltiumSchematicTextPlacementNormalizer.normalize(normalized)
             )
