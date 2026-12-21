@@ -121,6 +121,8 @@ wires, and nets refer to each other without ambiguity.
   pages, and empty files, fail with `ERR_FORMAT_UNRECOGNIZED` instead of
   opening as empty documents; projects open their readable entries and report
   the others
+- ZIP archives open like the folder that they hold, within the common archive
+  limits and without costing the other files when one of them is damaged
 - Shared CircuitJSON context, rendering, interaction, query, manufacturing,
   injected simulation, and right-handed Z-up 3D scene services
 - One native Altium parse per canonical request; compact default extensions

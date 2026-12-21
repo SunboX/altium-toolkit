@@ -22,6 +22,7 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   asset entrypoints and targets, with tested bug fixes and performance improvements
 - `.SchDoc`, `.PcbDoc`, `.PCBDwf`, `.SchLib`, `.PcbLib`, `.PrjPcb`, `.PrjScr`,
   and `.IntLib` parsing from `ArrayBuffer`
+- Projects in ZIP archives, one level deep and within the common archive limits
 - OLE and binary stream helpers needed by parser recovery
 - Schematic SVG rendering
 - PCB SVG rendering

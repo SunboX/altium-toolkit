@@ -195,7 +195,7 @@ const project = await ProjectLoader.loadAsync(entries, {
 The `/project` subpath also forwards the common `ArchiveEntryPath`,
 `ArchiveLimits`, `ProjectResult`, and `ZipArchiveInspector` utilities. ZIP
 preflight can therefore use the same central-directory limits and path policy
-as other toolkit project loaders before any inflation step.
+as this and the other toolkit project loaders before any inflation step.
 
 `load()`, `loadAsync()`, `tryLoad()`, and `supports()` use the same names and
 shapes across the toolkit family. Entry paths are normalized and deduplicated;
@@ -207,6 +207,37 @@ project opens the other entries and returns one `ERR_FORMAT_UNRECOGNIZED`
 diagnostic whose `source` names the entry. When no entry opens,
 `ERR_PROJECT_NO_DOCUMENTS` carries these rows in `details.diagnostics`.
 Non-Altium entries become companion assets according to `decodeAssets`.
+
+### ZIP archives
+
+A `.zip` entry stands for the files that it holds: they take its place under
+`<archive name without .zip>/<path in the archive>`, and the project is the same
+as for the unpacked folder. The loader checks the directory of an archive
+against the common limits and path rules before it unpacks anything. It unpacks
+a document when its turn comes, and a companion only with
+`decodeAssets: 'full'`. `supports()` decides from the names in the directory and
+unpacks nothing.
+
+- A damaged file does not cost the others. A document gives an
+  `ERR_ARCHIVE_INVALID` diagnostic whose `source` names it; a companion gives a
+  warning and keeps `data: null`.
+- An archive that cannot be read, because it is malformed, encrypted, in ZIP64
+  form, beyond a limit, or holds an unsafe path, is reported under its own name
+  and stays a companion, while the other entries open. When nothing else opens,
+  the load fails with the code of that reason and lists it in
+  `details.diagnostics`.
+- An archive inside an archive stays a closed companion, also one that the
+  caller unpacked itself and passes with `archiveDepth: 1`.
+- Altium stores older versions of a document as
+  `<name>.~(<number>).<type>.Zip`. They stay closed companions when the project
+  holds a document outside of archives and open when it holds none.
+- Where the unpacked copy of an archive lies beside it, the unpacked file is
+  used. Hidden files and folders and `__MACOSX` are left out.
+
+`source.entryNames` and `statistics.entryCount` describe the entries as passed;
+the `altium.entry-order` extension and `statistics.expandedEntryCount` describe
+the files that took the place of the archives, and `statistics.expandedBytes`
+their unpacked size.
 
 `tryLoad()` always returns at least one canonical error diagnostic on failure.
 If a parser/project error already provides diagnostics they are preserved;

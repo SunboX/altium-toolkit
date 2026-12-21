@@ -74,6 +74,13 @@ The tests cover:
   records but nothing else still open in both storage forms
 - Git LFS pointers as their specification describes them: the version line
   first, object id and size, line ends, and the size limit
+- Projects in ZIP archives against the same project as a folder, for every
+  payload type and decode mode, stored and deflated, directly and through the
+  worker; damaged and unreadable files, unreadable archives beside readable
+  entries and alone, every archive limit, archives inside archives, hidden
+  members, the unpacked copy beside an archive, older versions that Altium
+  stores, support checks without unpacking, and a second directory in the
+  comment of an archive
 - Explicit native-model resolution without legacy fields on canonical results
 - Canonical/native project-string parity, hidden-designator rendering without
   input mutation, renderer parity, and the exact historical renderer hash

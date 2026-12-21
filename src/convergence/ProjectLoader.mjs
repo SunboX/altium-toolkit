@@ -15,6 +15,7 @@ import {
 
 import { AltiumWorkerClient } from './AltiumWorkerClient.mjs'
 import { AltiumDocumentBuilder } from './AltiumDocumentBuilder.mjs'
+import { AltiumProjectArchive } from './AltiumProjectArchive.mjs'
 import { AltiumProjectDocumentResolver } from './AltiumProjectDocumentResolver.mjs'
 import { Parser } from './Parser.mjs'
 import { ParserInput } from './ParserInput.mjs'
@@ -68,7 +69,7 @@ export class ProjectLoader {
             )
             ProjectLoader.#assertCandidates(classified)
             const documents = []
-            const diagnostics = []
+            const diagnostics = ProjectLoader.#archiveFailures(classified)
             const parserOptions = ProjectLoader.#parserOptions(normalized)
             for (const entry of classified.candidates) {
                 ProjectLoader.#parseEntry(
@@ -176,7 +177,7 @@ export class ProjectLoader {
         )
 
         const documents = []
-        const diagnostics = []
+        const diagnostics = ProjectLoader.#archiveFailures(classified)
         const parserOptions = ProjectLoader.#parserOptions(normalized)
         for (let index = 0; index < classified.candidates.length; index += 1) {
             await ProjectLoader.#yieldToHost(Boolean(normalized.signal))
@@ -292,11 +293,12 @@ export class ProjectLoader {
     }
 
     /**
-     * Validates, measures, and classifies all project entries.
+     * Validates, measures, and classifies all project entries and the files of
+     * their archives.
      * @param {unknown} entries Entry candidates.
      * @param {Record<string, number>} limits Archive limits.
      * @param {'none' | 'metadata' | 'full'} assetMode Asset preparation mode.
-     * @returns {{ entries: object[], candidates: object[], entryNames: string[], totalBytes: number, projectEntry: object | null }} Classified entries.
+     * @returns {{ entries: object[], candidates: object[], sourceNames: string[], entryNames: string[], totalBytes: number, expandedBytes: number, failures: object[], projectEntry: object | null }} Classified entries.
      */
     static #classify(entries, limits, assetMode) {
         const entryDescriptors = ProjectLoader.#entryArray(entries)
@@ -372,31 +374,40 @@ export class ProjectLoader {
                     throw ProjectLoader.#inputError(error)
                 }
             }
-            const fileType = ParserInput.suffix(name)
-            prepared.push({
-                name,
-                byteLength,
-                fileType,
-                input,
-                supported: ParserInput.supportsFileType(fileType),
-                isProject: PROJECT_SUFFIXES.has(fileType)
-            })
+            prepared.push({ name, byteLength, archiveDepth, input })
         }
 
-        const entryNames = ArchiveEntryPath.unique(
+        const sourceNames = ArchiveEntryPath.unique(
             prepared.map((entry) => entry.name)
         )
-        const candidates = prepared
+        const expansion = AltiumProjectArchive.expand(
+            prepared,
+            limits,
+            totalBytes
+        )
+        const files = expansion.entries.map((entry) => {
+            const fileType = ParserInput.suffix(entry.name)
+            return {
+                ...entry,
+                fileType,
+                supported: ParserInput.supportsFileType(fileType),
+                isProject: PROJECT_SUFFIXES.has(fileType)
+            }
+        })
+        const candidates = files
             .filter((entry) => entry.supported)
             .sort((left, right) =>
                 left.name < right.name ? -1 : left.name > right.name ? 1 : 0
             )
         const projectEntry = candidates.find((entry) => entry.isProject)
         return {
-            entries: prepared,
+            entries: files,
             candidates,
-            entryNames,
+            sourceNames,
+            entryNames: files.map((entry) => entry.name),
             totalBytes,
+            expandedBytes: expansion.expandedBytes,
+            failures: expansion.failures,
             projectEntry: projectEntry || null
         }
     }
@@ -416,17 +427,18 @@ export class ProjectLoader {
                 entry,
                 parserOptions
             )
+            const input = AltiumProjectArchive.input(entry)
             documents.push(
                 selectedOptions.reports.length
-                    ? Parser.parse(entry.input, selectedOptions)
+                    ? Parser.parse(input, selectedOptions)
                     : AltiumDocumentBuilder.build(
                           {
                               input: {
                                   fileName: entry.name,
-                                  data: entry.input.data,
-                                  assets: entry.input.assets || []
+                                  data: input.data,
+                                  assets: input.assets || []
                               },
-                              sourceReference: entry.input,
+                              sourceReference: input,
                               options: selectedOptions
                           },
                           null,
@@ -438,21 +450,37 @@ export class ProjectLoader {
             if (normalized.code === 'ERR_CAPABILITY_UNAVAILABLE') {
                 throw normalized
             }
-            diagnostics.push(
-                ToolkitDiagnostic.create({
-                    code: normalized.code,
-                    severity: 'error',
-                    message: normalized.message,
-                    source: entry.name,
-                    location: normalized.location,
-                    details: {
-                        category: normalized.category,
-                        format: normalized.format,
-                        cause: normalized.cause
-                    }
-                })
-            )
+            diagnostics.push(ProjectLoader.#failure(normalized, entry.name))
         }
+    }
+
+    /**
+     * Describes why one file of the project could not be read.
+     * @param {ToolkitError} error Typed failure.
+     * @param {string} source File name.
+     * @param {'error' | 'warning'} [severity] Diagnostic severity.
+     * @returns {Record<string, any>} Diagnostic row.
+     */
+    static #failure(error, source, severity = 'error') {
+        return ToolkitDiagnostic.create({
+            code: error.code,
+            severity,
+            message: error.message,
+            source,
+            location: error.location,
+            details: {
+                category: error.category,
+                format: error.format,
+                cause: error.cause
+            }
+        })
+    }
+
+    /** @param {Record<string, any>} classified Classification. @returns {object[]} Diagnostic rows of unreadable archives. */
+    static #archiveFailures(classified) {
+        return classified.failures.map((error) =>
+            ProjectLoader.#failure(error, error.source)
+        )
     }
 
     /**
@@ -528,8 +556,13 @@ export class ProjectLoader {
                 { diagnostics }
             )
         }
+        const assets = ProjectLoader.#companionAssets(
+            classified.entries,
+            options.decodeAssets,
+            diagnostics
+        )
         return ProjectResult.create({
-            source: { format: 'altium', entryNames: classified.entryNames },
+            source: { format: 'altium', entryNames: classified.sourceNames },
             documents,
             project: classified.projectEntry
                 ? {
@@ -542,17 +575,16 @@ export class ProjectLoader {
                 options.extensions,
                 classified.entryNames
             ),
-            assets: ProjectLoader.#companionAssets(
-                classified.entries,
-                options.decodeAssets
-            ),
+            assets,
             diagnostics,
             statistics: {
-                entryCount: classified.entries.length,
+                entryCount: classified.sourceNames.length,
+                expandedEntryCount: classified.entries.length,
                 candidateCount: classified.candidates.length,
                 documentCount: documents.length,
                 failureCount: diagnostics.length,
-                totalBytes: classified.totalBytes
+                totalBytes: classified.totalBytes,
+                expandedBytes: classified.expandedBytes
             }
         })
     }
@@ -584,23 +616,37 @@ export class ProjectLoader {
     }
 
     /**
-     * Creates project-level assets for non-Altium entries.
+     * Creates project-level assets for non-Altium entries. A damaged one costs
+     * no document, so it is only warned about.
      * @param {object[]} entries Prepared entries.
      * @param {'none' | 'metadata' | 'full'} mode Decode mode.
+     * @param {object[]} diagnostics Project diagnostics.
      * @returns {object[]} Companion assets.
      */
-    static #companionAssets(entries, mode) {
+    static #companionAssets(entries, mode, diagnostics) {
         if (mode === 'none') return []
         return entries
             .filter((entry) => !entry.supported)
-            .map((entry) => ({
-                kind: 'companion',
-                name: entry.name,
-                mediaType: 'application/octet-stream',
-                byteLength: entry.byteLength,
-                data: mode === 'full' ? entry.input.data : null,
-                source: { entryName: entry.name }
-            }))
+            .map((entry) => {
+                let data = null
+                try {
+                    if (mode === 'full') {
+                        data = AltiumProjectArchive.input(entry).data
+                    }
+                } catch (error) {
+                    diagnostics.push(
+                        ProjectLoader.#failure(error, entry.name, 'warning')
+                    )
+                }
+                return {
+                    kind: 'companion',
+                    name: entry.name,
+                    mediaType: 'application/octet-stream',
+                    byteLength: entry.byteLength,
+                    data,
+                    source: { entryName: entry.name }
+                }
+            })
     }
 
     /**
@@ -821,6 +867,15 @@ export class ProjectLoader {
     /** @param {Record<string, any>} classified Classification. @returns {void} */
     static #assertCandidates(classified) {
         if (classified.candidates.length) return
+        const [failure] = classified.failures
+        if (failure) {
+            const { message, ...fields } = failure.toJSON()
+            const diagnostics = ProjectLoader.#archiveFailures(classified)
+            throw new ToolkitError(message, {
+                ...fields,
+                details: { ...fields.details, diagnostics }
+            })
+        }
         throw ProjectLoader.#error(
             'No supported Altium project entry was found.',
             'ERR_PROJECT_UNSUPPORTED',
