@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { AsciiRecordParser } from '../core/altium/AsciiRecordParser.mjs'
 import { NativeStreamInventoryBuilder } from '../core/altium/NativeStreamInventoryBuilder.mjs'
 import { SchematicStreamExtractor } from '../core/altium/SchematicStreamExtractor.mjs'
+import { AltiumByteText } from './AltiumByteText.mjs'
 import { AltiumOleStreamLocator } from './AltiumOleStreamLocator.mjs'
+import { AltiumRecordReader } from './AltiumRecordReader.mjs'
 import { AltiumSchematicSheetFormat } from './AltiumSchematicSheetFormat.mjs'
 import { ParserInput } from './ParserInput.mjs'
 
@@ -25,17 +26,16 @@ const SIZE_FIELDS = new Set([
     'customyzones',
     'custommarginwidth'
 ])
-const CHUNK = 0x8000
 
 /**
- * Lets the historical parser read a schematic on the sheet its record
- * describes. The parser takes every sheet for a custom one, and a custom
- * sheet for the paper its template is named after. It needs the size while
- * it reads: it drops free lines beyond the sheet, and it takes texts in the
- * lower right corner for the title block. It therefore parses a copy of the
- * document whose sheet record states the size, and nothing else about the
- * sheet, where the parser looks for it. The ownership row of the sheet gets
- * the fields of the document back afterwards.
+ * Lets a schematic be read on the sheet its record describes. The historical
+ * parser, whose model the reader returns, takes every sheet for a custom one,
+ * and a custom sheet for the paper its template is named after. It needs the
+ * size while it reads: it drops free lines beyond the sheet, and it takes
+ * texts in the lower right corner for the title block. The reader therefore
+ * gets a copy of the document whose sheet record states the size, and nothing
+ * else about the sheet, where the parser looks for it. The ownership row of
+ * the sheet gets the fields of the document back afterwards.
  */
 export class AltiumSchematicSheetSizeInput {
     /**
@@ -163,7 +163,7 @@ export class AltiumSchematicSheetSizeInput {
      * @returns {{ buffer: ArrayBuffer, original: string, stated: string } | null} Copy, or null.
      */
     static #textPlan(arrayBuffer) {
-        const original = AsciiRecordParser.parse(arrayBuffer).find(
+        const original = AltiumRecordReader.read(arrayBuffer).find(
             AltiumSchematicSheetFormat.isSheetRecord
         )?.raw
         const stated = original
@@ -172,11 +172,7 @@ export class AltiumSchematicSheetSizeInput {
         if (stated === null) return null
 
         const bytes = new Uint8Array(arrayBuffer)
-        const text = AltiumSchematicSheetSizeInput.#decode(
-            bytes,
-            0,
-            bytes.length
-        )
+        const text = AltiumByteText.read(bytes)
         // The parser may gather a record from several places of the text.
         const start = text.indexOf(original)
         if (start < 0) return null
@@ -203,7 +199,7 @@ export class AltiumSchematicSheetSizeInput {
      */
     static #state(text, length) {
         const format = AltiumSchematicSheetFormat.ofFields(
-            AsciiRecordParser.parseRecord(text).fields
+            AltiumRecordReader.readRecord(text).fields
         )
         if (!format) return null
 
@@ -274,14 +270,10 @@ export class AltiumSchematicSheetSizeInput {
             }
 
             if (bytes[offset + 3] === 0) {
-                const text = AltiumSchematicSheetSizeInput.#decode(
-                    bytes,
-                    start,
-                    end - 1
-                )
+                const text = AltiumByteText.read(bytes.subarray(start, end - 1))
                 if (
                     AltiumSchematicSheetFormat.isSheetRecord(
-                        AsciiRecordParser.parseRecord(text)
+                        AltiumRecordReader.readRecord(text)
                     )
                 ) {
                     return { start, text }
@@ -319,25 +311,6 @@ export class AltiumSchematicSheetSizeInput {
     }
 
     /**
-     * Reads bytes as text with one character per byte.
-     * @param {Uint8Array} bytes Source bytes.
-     * @param {number} start Start offset.
-     * @param {number} end End offset.
-     * @returns {string} Byte-preserving text.
-     */
-    static #decode(bytes, start, end) {
-        let text = ''
-
-        for (let index = start; index < end; index += CHUNK) {
-            text += String.fromCharCode(
-                ...bytes.subarray(index, Math.min(index + CHUNK, end))
-            )
-        }
-
-        return text
-    }
-
-    /**
      * Writes text with one character per byte.
      * @param {string} text Byte-preserving text.
      * @param {Uint8Array} bytes Target bytes.
@@ -362,7 +335,7 @@ export class AltiumSchematicSheetSizeInput {
         const fields = Array.isArray(rows)
             ? rows.find(AltiumSchematicSheetFormat.isSheetRecord)?.fields
             : undefined
-        const stated = AsciiRecordParser.parseRecord(plan.stated).fields
+        const stated = AltiumRecordReader.readRecord(plan.stated).fields
 
         if (
             !fields ||
@@ -376,7 +349,7 @@ export class AltiumSchematicSheetSizeInput {
         for (const key of Object.keys(fields)) delete fields[key]
         Object.assign(
             fields,
-            AsciiRecordParser.parseRecord(plan.original).fields
+            AltiumRecordReader.readRecord(plan.original).fields
         )
 
         if (plan.stream) {

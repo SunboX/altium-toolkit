@@ -184,6 +184,60 @@ Value=NEUTRAL LAB
     assert.deepEqual(schematicWithoutExtensions.extensions, {})
 })
 
+test('resolved project strings leave the nets of the drawn wires as they are', () => {
+    const project = {
+        name: 'Neutral.PrjPcb',
+        data:
+            '[Design]\nVersion=1.0\n\n[Document1]\nDocumentPath=Sheets/Neutral.SchDoc\n\n' +
+            '[Parameter1]\nName=Organization\nValue=NEUTRAL LAB\n'
+    }
+    const createSheet = (nets) => ({
+        name: 'Sheets/Neutral.SchDoc',
+        data:
+            '|HEADER=Schematic Document' +
+            '|RECORD=31|CUSTOMX=300|CUSTOMY=2100|USECUSTOMSHEET=T' +
+            '|FONTIDCOUNT=1|SIZE1=10|FONTNAME1=Arial' +
+            '|RECORD=4|LOCATION.X=200|LOCATION.Y=20|FONTID=1|TEXT==Organization' +
+            nets
+                .map((name, index) => {
+                    const y = 20 + index * 10
+                    return (
+                        `|RECORD=27|LOCATIONCOUNT=2|X1=20|Y1=${y}|X2=80|Y2=${y}` +
+                        `|RECORD=25|LOCATION.X=30|LOCATION.Y=${y}|FONTID=1|TEXT=${name}`
+                    )
+                })
+                .join('')
+    })
+    const draw = (entries) => {
+        const { documents } = ProjectLoader.load(entries, {
+            extensions: ['altium.native-model']
+        })
+        const native = AltiumExtensionResolver.nativeModel(
+            documents.find(({ source }) => source.fileType === 'schdoc')
+        )
+        const markup = SchematicSvgRenderer.render(native)
+        const [, metadata] = markup.match(/<metadata [^>]*>([^<]*)</u)
+        const { elements } = JSON.parse(metadata.replaceAll('&quot;', '"'))
+        return {
+            isResolved: markup.includes('>NEUTRAL LAB<'),
+            nets: elements
+                .filter(({ primitive }) => primitive === 'line')
+                .map(({ net }) => net)
+        }
+    }
+
+    // The drawing finds the net of a wire through the wire itself, which
+    // stands in the list of lines and in the longer list of nets. Both lists
+    // have to hold the same wires at every size.
+    for (const count of [1, 20, 40, 60, 80, 200]) {
+        const nets = Array.from({ length: count }, (_, index) => `NET_${index}`)
+        const sheet = createSheet(nets)
+
+        assert.deepEqual(draw([sheet]), { isResolved: false, nets })
+        assert.deepEqual(draw([project, sheet]), { isResolved: true, nets })
+    }
+})
+
 test('project resolution omits hidden project context before its only validated rebuild', () => {
     const schematic = Parser.parse(
         {

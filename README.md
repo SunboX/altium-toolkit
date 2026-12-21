@@ -127,6 +127,8 @@ wires, and nets refer to each other without ambiguity.
   injected simulation, and right-handed Z-up 3D scene services
 - One native Altium parse per canonical request; compact default extensions
   avoid cloning the complete native tree unless explicitly requested
+- Schematics read straight from their record streams, every record once, which
+  halves the time that large sheets take to parse
 - Explicit large native extensions are captured once as bounded immutable
   CircuitJSON document data and survive the shared worker protocol
 - Machine-readable capability inventory, packed conformance harness,

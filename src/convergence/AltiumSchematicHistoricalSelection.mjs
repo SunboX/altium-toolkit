@@ -23,6 +23,13 @@ const WHOLE_PART = '-1'
  * part can take the owner of an earlier one.
  */
 export class AltiumSchematicHistoricalSelection {
+    /**
+     * Selections that the reader of a schematic made, by the ownership rows
+     * of its model.
+     * @type {WeakMap<object[], AltiumSchematicHistoricalSelection>}
+     */
+    static #made = new WeakMap()
+
     /** @type {{ fields: Record<string, string | string[]>, recordIndex: number }[]} */
     #records
 
@@ -70,6 +77,41 @@ export class AltiumSchematicHistoricalSelection {
                 (record) => getField(record.fields, 'RECORD') === PART_RECORD
             )
         )
+    }
+
+    /**
+     * Keeps the selection that the reader of a schematic made, for the stage
+     * that asks for it next. The model tells the records only as they are
+     * stored, and not how they were read.
+     * @param {object[]} rows Ownership rows of the model.
+     * @param {AltiumSchematicHistoricalSelection} selection Selection.
+     * @returns {void}
+     */
+    static keep(rows, selection) {
+        AltiumSchematicHistoricalSelection.#made.set(rows, selection)
+    }
+
+    /**
+     * Hands out the selection that the reader of a schematic made. It goes to
+     * one stage only, so that no model holds on to the records it was read
+     * from.
+     * @param {object[]} rows Ownership rows of the model.
+     * @returns {AltiumSchematicHistoricalSelection | null}
+     */
+    static take(rows) {
+        const selection = AltiumSchematicHistoricalSelection.#made.get(rows)
+
+        AltiumSchematicHistoricalSelection.#made.delete(rows)
+
+        return selection ?? null
+    }
+
+    /**
+     * Records in file order, the way the historical parser reads them.
+     * @returns {{ fields: Record<string, string | string[]>, recordIndex: number }[]}
+     */
+    get records() {
+        return this.#records
     }
 
     /**

@@ -82,8 +82,10 @@ The tests cover:
   stores, support checks without unpacking, and a second directory in the
   comment of an archive
 - Explicit native-model resolution without legacy fields on canonical results
-- Canonical/native project-string parity, hidden-designator rendering without
-  input mutation, renderer parity, and the exact historical renderer hash
+- Canonical/native project-string parity, the nets of the drawn wires with and
+  without resolved project strings on sheets of several sizes, hidden-designator
+  rendering without input mutation, renderer parity, and the exact historical
+  renderer hash
 - Standard sheets in the size of their format and custom sheets in their
   stored size in the native model, in the canonical model, and in the drawing:
   every format lying and standing, custom sizes with decimals and beside a
@@ -172,6 +174,17 @@ The tests cover:
   the canonical elements, and the drawing, for labels of one name, on a bus,
   beside a wire, on the end of a port, and on a net with another name, under
   both field spellings, in compound documents and plain record text
+- The maintained document readers against the historical parser: repeatable
+  random sheets that fill every section of the native model, as plain record
+  text, as a compound document, and as one with scattered sectors, compared down
+  to the order of the fields; every kind of document, and no way through the
+  historical parser for a known kind; streams that do not divide into frames;
+  and the shown parts with and without the choice that the reader hands on
+- The maintained record reader against the historical one: line ends, tabs,
+  repeated fields, encodings, separators, and random texts, every spelling of a
+  field name, and a field that is named like an inherited property
+- Wire contacts of the connectivity report against the historical report, at the
+  limits of touching and on random sheets, and their place in the report
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request
 - Large native-extension ownership, worker round trips, and bounded rejection

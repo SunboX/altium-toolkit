@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { ParserUtils } from '../core/altium/ParserUtils.mjs'
+import { AltiumRecordFieldView } from './AltiumRecordFieldView.mjs'
 import { AltiumSchematicConnectivityReport } from './AltiumSchematicConnectivityReport.mjs'
 import { AltiumSchematicFractionCompanions } from './AltiumSchematicFractionCompanions.mjs'
 import { AltiumSchematicHistoricalSelection } from './AltiumSchematicHistoricalSelection.mjs'
 import { AltiumSchematicPartOwners } from './AltiumSchematicPartOwners.mjs'
-import { AltiumSchematicRecordFields } from './AltiumSchematicRecordFields.mjs'
 import { AltiumSchematicRecordRows } from './AltiumSchematicRecordRows.mjs'
 import { AltiumSchematicSheetFormat } from './AltiumSchematicSheetFormat.mjs'
 import { AltiumSchematicSheetSizeInput } from './AltiumSchematicSheetSizeInput.mjs'
@@ -92,16 +92,16 @@ export class AltiumSchematicShownPartNormalizer {
 
         const owners = AltiumSchematicPartOwners.of(schematic)
 
-        for (const reading of AltiumSchematicShownPartNormalizer.#readings(
+        for (const selection of AltiumSchematicShownPartNormalizer.#selections(
             records
         )) {
             // Every reading chooses the same records, but for the places
             // by which the parser matches parts to owners.
             const affected = AltiumSchematicShownPartNormalizer.#affected(
-                reading,
+                selection,
                 owners
             )
-            if (!affected.parts.size) {
+            if (!affected.size) {
                 if (owners.isNative) {
                     AltiumSchematicShownPartNormalizer.#settled.set(
                         records,
@@ -113,7 +113,7 @@ export class AltiumSchematicShownPartNormalizer {
 
             const shown = AltiumSchematicShownPartNormalizer.#shown(
                 schematic,
-                reading,
+                selection,
                 owners,
                 affected
             )
@@ -125,6 +125,24 @@ export class AltiumSchematicShownPartNormalizer {
     }
 
     /**
+     * Gives the choices that the historical parser may have made, one by one.
+     * The reader of the schematic knows its choice; for any other model, it
+     * follows from the ways the records may have been read.
+     * @param {Record<string, any>[]} records Ownership rows in file order.
+     * @returns {Generator<AltiumSchematicHistoricalSelection>}
+     */
+    static *#selections(records) {
+        const made = AltiumSchematicHistoricalSelection.take(records)
+        if (made) yield made
+
+        for (const reading of AltiumSchematicShownPartNormalizer.#readings(
+            records
+        )) {
+            yield AltiumSchematicHistoricalSelection.of(reading)
+        }
+    }
+
+    /**
      * Gives the ways the historical parser may have read the records, one by
      * one: with the decimals of numbers joined or as stored, and with the
      * sheet record as the input stage stated it or as stored. Readings that
@@ -133,7 +151,6 @@ export class AltiumSchematicShownPartNormalizer {
      * @returns {Generator<{ fields: Record<string, string | string[]>, recordIndex: number }[]>}
      */
     static *#readings(records) {
-        const { caseless } = AltiumSchematicRecordFields
         const stored = records.map((record) => record.fields || {})
         const merged = stored.map((fields) =>
             AltiumSchematicFractionCompanions.merge(fields)
@@ -147,7 +164,7 @@ export class AltiumSchematicShownPartNormalizer {
                 : AltiumSchematicSheetSizeInput.statedFields(stored[sheet])
         const read = (fields, sheetFields) =>
             records.map((record, index) => ({
-                fields: caseless(
+                fields: AltiumRecordFieldView.of(
                     index === sheet && sheetFields ? sheetFields : fields[index]
                 ),
                 recordIndex: record.recordIndex ?? index
@@ -167,15 +184,14 @@ export class AltiumSchematicShownPartNormalizer {
     /**
      * Finds the owners whose records the historical parser and the rule draw
      * differently, among the records that draw something.
-     * @param {{ fields: Record<string, string | string[]>, recordIndex: number }[]} reading Records as read.
+     * @param {AltiumSchematicHistoricalSelection} selection Historical choice.
      * @param {AltiumSchematicPartOwners} owners Placed parts by owner index.
-     * @returns {{ selection: AltiumSchematicHistoricalSelection, parts: Map<string, number> }} Historical choice and the part position of every affected owner.
+     * @returns {Map<string, number>} Part position of every affected owner.
      */
-    static #affected(reading, owners) {
-        const selection = AltiumSchematicHistoricalSelection.of(reading)
+    static #affected(selection, owners) {
         const parts = new Map()
 
-        for (const { fields } of reading) {
+        for (const { fields } of selection.records) {
             const ownerIndex = getField(fields, 'OwnerIndex')
             if (!ownerIndex || parts.has(ownerIndex)) continue
 
@@ -194,21 +210,20 @@ export class AltiumSchematicShownPartNormalizer {
             }
         }
 
-        return { selection, parts }
+        return parts
     }
 
     /**
      * Builds the rows of the rule for the affected owners whose rows the
      * parser's own choice builds again, under one reading.
      * @param {Record<string, any>} schematic Native schematic model.
-     * @param {{ fields: Record<string, string | string[]>, recordIndex: number }[]} reading Records as read.
+     * @param {AltiumSchematicHistoricalSelection} selection Historical choice.
      * @param {AltiumSchematicPartOwners} owners Placed parts by owner index.
-     * @param {{ selection: AltiumSchematicHistoricalSelection, parts: Map<string, number> }} affected Historical choice and affected owners.
+     * @param {Map<string, number>} parts Part position of every affected owner.
      * @returns {((documentModel: Record<string, any>) => Record<string, any>) | null} Change of the document, or null when no owner is built again.
      */
-    static #shown(schematic, reading, owners, { selection, parts }) {
-        if (!parts.size) return null
-
+    static #shown(schematic, selection, owners, parts) {
+        const reading = selection.records
         const before = AltiumSchematicRecordRows.build(
             reading,
             (record) => selection.draws(record.fields),

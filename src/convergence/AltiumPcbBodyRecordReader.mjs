@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumNativeDocumentReader } from './AltiumNativeDocumentReader.mjs'
 import { AltiumPcbComponentComments } from './AltiumPcbComponentComments.mjs'
 import { AltiumPcbTextRecords } from './AltiumPcbTextRecords.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
-import { AltiumParser } from '../core/altium/AltiumParser.mjs'
-import { AsciiRecordParser } from '../core/altium/AsciiRecordParser.mjs'
+import { AltiumRecordReader } from './AltiumRecordReader.mjs'
 import { PcbEmbeddedModelExtractor } from '../core/altium/PcbEmbeddedModelExtractor.mjs'
 import { PcbModelParser } from '../core/altium/PcbModelParser.mjs'
 import { PcbShapeBasedBodyGeometryParser } from '../core/altium/PcbShapeBasedBodyGeometryParser.mjs'
@@ -30,10 +30,7 @@ export class AltiumPcbBodyRecordReader {
             !/\.pcbdoc$/i.test(fileName) ||
             !PcbStreamExtractor.isCompoundDocument(buffer)
         ) {
-            const document = AltiumParser.parseArrayBufferToRendererModel(
-                fileName,
-                buffer
-            )
+            const document = AltiumNativeDocumentReader.read(fileName, buffer)
             AltiumPcbComponentComments.apply(document.pcb?.components)
             return document
         }
@@ -160,7 +157,7 @@ export class AltiumPcbBodyRecordReader {
                     offset = end
                     continue
                 }
-                const props = AsciiRecordParser.parseRecord(
+                const props = AltiumRecordReader.readRecord(
                     PrintableTextDecoder.decodeBytes(fields)
                 ).fields
                 const owner = view.getUint16(offset + 12, true)

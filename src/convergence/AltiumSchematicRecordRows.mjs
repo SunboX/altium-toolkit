@@ -40,6 +40,9 @@ const NO_LINE_TYPES = new Set(['211', '30', '37'])
 const POLYLINE_TYPES = new Set(['26', '27', '6'])
 const BUS = '26'
 const POLYGON = '7'
+const RECTANGLE_TYPES = new Set(['14', '225'])
+const ROUNDED_RECTANGLE = '10'
+const IEEE_SYMBOL = '3'
 const ARC_TYPES = new Set(['11', '12'])
 const BEZIER = '5'
 const PIE = '9'
@@ -71,16 +74,55 @@ export class AltiumSchematicRecordRows {
      * @returns {{ lineCount: number, rows: Record<string, Record<string, any>[]>, ports: Record<string, any>[], junctions: Record<string, any>[], nets: Record<string, any>[] }} Row lists by model key, ports, junctions, nets and the number of lines before standalone callouts.
      */
     static build(records, draws, activeParts, components) {
-        const componentRecords = records.filter(
-            (record) => getField(record.fields, 'RECORD') === PART_RECORD
+        const { lineCount, rows, ports, junctions } =
+            AltiumSchematicRecordRows.drawing(records, draws, activeParts)
+        const nets = AltiumSchematicRecordRows.nets(
+            records,
+            {
+                lines: rows.lines,
+                texts: rows.texts,
+                pins: rows.pins,
+                ports,
+                junctions
+            },
+            components
         )
-        const sheetRecord = records.find(
-            (record) => getField(record.fields, 'RECORD') === SHEET_RECORD
-        )
-        const drawn = records.filter(draws)
-        const textRecords = records.filter((record) =>
-            AltiumSchematicRecordRows.#hasDisplayText(record.fields)
-        )
+
+        AltiumSchematicArcAngleNormalizer.normalize({
+            schematic: { arcs: rows.arcs }
+        })
+
+        return { lineCount, rows, ports, junctions, nets }
+    }
+
+    /**
+     * Builds every row kind that records of placed parts produce, and the
+     * pins, with the angles of arcs as they are stored.
+     * @param {{ fields: Record<string, string | string[]>, recordIndex: number }[]} records Records the way the historical parser reads them, in file order.
+     * @param {(record: { fields: Record<string, string | string[]>, recordIndex: number }) => boolean} draws Tells whether a record is drawn.
+     * @param {Map<string, string>} activeParts Part id by owner index, for the letters of designators.
+     * @returns {{ lineCount: number, rows: Record<string, Record<string, any>[]>, ports: Record<string, any>[], junctions: Record<string, any>[], drawn: { fields: Record<string, string | string[]> }[], textRecords: { fields: Record<string, string | string[]> }[], fonts: Record<string, any> }} Row lists by model key, ports, junctions, the number of lines before standalone callouts, and what they were built from: the drawn records, all records with a text, and the fonts of the sheet.
+     */
+    static drawing(records, draws, activeParts) {
+        const componentRecords = []
+        const drawn = []
+        const textRecords = []
+        const drawnTextRecords = []
+        let sheetRecord
+
+        for (const record of records) {
+            const type = getField(record.fields, 'RECORD')
+            const isDrawn = draws(record)
+
+            if (type === PART_RECORD) componentRecords.push(record)
+            if (type === SHEET_RECORD) sheetRecord ??= record
+            if (isDrawn) drawn.push(record)
+            if (AltiumSchematicRecordRows.#hasDisplayText(record.fields)) {
+                textRecords.push(record)
+                if (isDrawn) drawnTextRecords.push(record)
+            }
+        }
+
         const kinds = AltiumSchematicRecordRows.#classify(drawn)
         const fonts = SchematicTextParser.extractSchematicFonts(
             sheetRecord?.fields
@@ -94,28 +136,13 @@ export class AltiumSchematicRecordRows {
         const geometry = AltiumSchematicRecordRows.#geometry(kinds, parts)
         const texts = AltiumSchematicRecordRows.#texts({
             records,
-            textRecords: textRecords.filter(draws),
+            textRecords: drawnTextRecords,
             allTextRecords: textRecords,
             sheetRecord,
             fonts,
             activeParts,
             pins: parts.pins,
             geometry
-        })
-        const nets = AltiumSchematicRecordRows.nets(
-            records,
-            {
-                lines: texts.lines,
-                texts: texts.texts,
-                pins: parts.pins,
-                ports: geometry.ports,
-                junctions: parts.junctions
-            },
-            components
-        )
-
-        AltiumSchematicArcAngleNormalizer.normalize({
-            schematic: { arcs: geometry.arcs }
         })
 
         return {
@@ -139,7 +166,9 @@ export class AltiumSchematicRecordRows {
             },
             ports: geometry.ports,
             junctions: parts.junctions,
-            nets
+            drawn,
+            textRecords,
+            fonts
         }
     }
 
@@ -187,10 +216,14 @@ export class AltiumSchematicRecordRows {
         for (const record of drawn) {
             const { fields } = record
             const type = getField(fields, 'RECORD')
-            const isRectangle = Primitives.isRectangleRecord(fields)
-            const isRounded = Primitives.isRoundedRectangleRecord(fields)
-            const isIeee = Primitives.isIeeeSymbolRecord(fields)
             const spans = pair(fields, 'Location') && pair(fields, 'Corner')
+            // A record of another type is a rectangle by its listed points,
+            // which has to state both of its corners as well.
+            const isRectangle =
+                RECTANGLE_TYPES.has(type) ||
+                (spans && Primitives.isListedRectangleRecord(fields))
+            const isRounded = type === ROUNDED_RECTANGLE
+            const isIeee = type === IEEE_SYMBOL
 
             if (
                 spans &&
@@ -486,32 +519,51 @@ export class AltiumSchematicRecordRows {
      * @param {{ designator?: string }[]} components Placed parts, in the order of their records.
      * @returns {Record<string, any>[]}
      */
-    static nets(records, { lines, texts, pins, ports, junctions }, components) {
-        const designators = AltiumSchematicRecordRows.#designatorsByOwnerIndex(
+    static nets(records, rows, components) {
+        return AltiumSchematicRecordRows.netlist(
             records,
-            records.filter(
-                (record) => getField(record.fields, 'RECORD') === PART_RECORD
-            ),
+            {
+                ...rows,
+                crossSheetConnectors:
+                    SchematicCrossSheetConnectorParser.parse(records)
+                        ?.connectors || [],
+                busEntries:
+                    SchematicBusEntryParser.parseSchematicBusEntries(records),
+                sheetEntries: SchematicSheetParser.parse(records).sheetEntries
+            },
             components
-        )
-        const { nets } = SchematicNetlistBuilder.build({
-            lines,
-            texts,
-            pins,
-            ports,
-            crossSheetConnectors:
-                SchematicCrossSheetConnectorParser.parse(records)?.connectors ||
-                [],
-            junctions,
-            busEntries:
-                SchematicBusEntryParser.parseSchematicBusEntries(records),
-            sheetEntries: SchematicSheetParser.parse(records).sheetEntries,
-            componentDesignatorsByOwnerIndex: designators
+        ).nets
+    }
+
+    /**
+     * Builds the nets from the wires and all the objects that can touch
+     * them, and says what the historical net builder has to remark.
+     * @param {{ fields: Record<string, string | string[]>, recordIndex: number }[]} records Records the way the historical parser reads them, in file order.
+     * @param {Record<string, Record<string, any>[]>} objects Lines, texts, pins, ports, junctions, cross-sheet connectors, bus entries and sheet entries; the pin rows change in place.
+     * @param {{ designator?: string }[]} components Placed parts, in the order of their records.
+     * @returns {{ nets: Record<string, any>[], diagnostics: Record<string, any>[] }}
+     */
+    static netlist(records, objects, components) {
+        const { nets, diagnostics } = SchematicNetlistBuilder.build({
+            ...objects,
+            componentDesignatorsByOwnerIndex:
+                AltiumSchematicRecordRows.#designatorsByOwnerIndex(
+                    records,
+                    records.filter(
+                        (record) =>
+                            getField(record.fields, 'RECORD') === PART_RECORD
+                    ),
+                    components
+                )
         })
 
-        AltiumSchematicSinglePinPowerNames.suppress(pins, nets, texts)
+        AltiumSchematicSinglePinPowerNames.suppress(
+            objects.pins,
+            nets,
+            objects.texts
+        )
 
-        return nets
+        return { nets, diagnostics }
     }
 
     /**

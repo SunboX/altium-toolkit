@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { AsciiRecordParser } from '../core/altium/AsciiRecordParser.mjs'
 import { NativeStreamInventoryBuilder } from '../core/altium/NativeStreamInventoryBuilder.mjs'
 import { SchematicStreamExtractor } from '../core/altium/SchematicStreamExtractor.mjs'
 import { OleCompoundDocument } from '../core/ole/OleCompoundDocument.mjs'
+import { AltiumByteText } from './AltiumByteText.mjs'
 import { AltiumOleStreamLocator } from './AltiumOleStreamLocator.mjs'
+import { AltiumRecordReader } from './AltiumRecordReader.mjs'
 import { AltiumSchematicFractionCompanions } from './AltiumSchematicFractionCompanions.mjs'
 import { AltiumSchematicFractionRecordText } from './AltiumSchematicFractionRecordText.mjs'
 import { ParserInput } from './ParserInput.mjs'
@@ -17,16 +18,15 @@ const AUXILIARY_STREAM = 'Additional'
 // Where the text form of a stream starts a new record.
 const RECORD_START = /(?=\|(?:HEADER|RECORD|UNICODE|SELECTION|KIND)=)/gu
 const UNDERSCORE = 0x5f
-const CHUNK = 0x8000
 
 /**
- * Lets the historical parser read schematic numbers with their decimals. A
- * record splits such a number into a whole field and a fraction companion,
- * and the historical parser reads the whole field of most records only. It
- * therefore parses a copy of the document in which every number stands in
- * one field. The copy keeps the place and the length of every record, so
- * everything else reads as before, and the ownership rows get the fields of
- * the document back afterwards.
+ * Lets a schematic be read with the decimals of its numbers. A record splits
+ * such a number into a whole field and a fraction companion, and the
+ * historical parser, whose model the reader returns, takes the whole field of
+ * most records only. The reader therefore gets a copy of the document in
+ * which every number stands in one field. The copy keeps the place and the
+ * length of every record, so everything else reads as before, and the
+ * ownership rows get the fields of the document back afterwards.
  */
 export class AltiumSchematicFractionInput {
     /**
@@ -270,7 +270,7 @@ export class AltiumSchematicFractionInput {
             if (companion < 0) break
             if (companion >= end) continue
 
-            const text = AltiumSchematicFractionInput.#decode(bytes, start, end)
+            const text = AltiumByteText.read(bytes.subarray(start, end))
             const joined = AltiumSchematicFractionRecordText.join(text)
             if (joined === text) continue
 
@@ -356,7 +356,7 @@ export class AltiumSchematicFractionInput {
      * @returns {{ bytes: Uint8Array | null, count: number, records: Map<number, string> }} Rewritten bytes or null when nothing joins, number of records, and original text of every rewritten record by its index.
      */
     static #text(bytes) {
-        const before = AsciiRecordParser.parse(
+        const before = AltiumRecordReader.read(
             AltiumSchematicFractionInput.#buffer(bytes)
         )
         const unchanged = {
@@ -384,7 +384,7 @@ export class AltiumSchematicFractionInput {
                 end += 1
             }
 
-            const text = AltiumSchematicFractionInput.#decode(bytes, start, end)
+            const text = AltiumByteText.read(bytes.subarray(start, end))
             const joined = text
                 .split(RECORD_START)
                 .map((record) => AltiumSchematicFractionRecordText.join(record))
@@ -400,7 +400,7 @@ export class AltiumSchematicFractionInput {
 
         if (!rewritten) return unchanged
 
-        const after = AsciiRecordParser.parse(rewritten.buffer)
+        const after = AltiumRecordReader.read(rewritten.buffer)
         if (after.length !== before.length) return unchanged
 
         const records = new Map()
@@ -469,25 +469,6 @@ export class AltiumSchematicFractionInput {
     }
 
     /**
-     * Reads bytes as text with one character per byte.
-     * @param {Uint8Array} bytes Source bytes.
-     * @param {number} start Start offset.
-     * @param {number} end End offset.
-     * @returns {string} Byte-preserving text.
-     */
-    static #decode(bytes, start, end) {
-        let text = ''
-
-        for (let index = start; index < end; index += CHUNK) {
-            text += String.fromCharCode(
-                ...bytes.subarray(index, Math.min(index + CHUNK, end))
-            )
-        }
-
-        return text
-    }
-
-    /**
      * Writes text with one character per byte.
      * @param {string} text Byte-preserving text.
      * @param {Uint8Array} bytes Target bytes.
@@ -529,7 +510,7 @@ export class AltiumSchematicFractionInput {
 
         for (const [index, text] of plan.records) {
             const fields = rows[index]?.fields
-            const original = AsciiRecordParser.parseRecord(text).fields
+            const original = AltiumRecordReader.readRecord(text).fields
             if (
                 rows[index]?.recordIndex !== index ||
                 !AltiumSchematicFractionInput.#matches(

@@ -119,6 +119,17 @@ full defensive copy. This is an internal ownership optimization after source
 decoding: raw caller data remains untrusted, and every public parser parameter,
 validation rule, document field, and return shape is unchanged.
 
+Native documents are read by maintained readers that return the native model of
+the historical parser, with the same content and the same order of its fields.
+A schematic in a compound document is read straight from its record streams.
+Every record is read once and sorted once, and a field is found under any
+spelling of its name without a search through the other fields. Plain record
+text, a stream that does not divide into frames, and a compound document
+without record streams are read as text. A board, a library, or a project goes
+directly to the decoder of its kind. Only a file of unknown kind still takes
+the way through the historical `AltiumParser` of the extension entry point,
+which itself is unchanged and stays the reference for the readers.
+
 Canonical `.SchDoc` models preserve native drawing order, ownership, geometry,
 and style as shared `schematic_rect`, `schematic_circle`, `schematic_arc`,
 `schematic_path`, `schematic_text`, `schematic_table`, and

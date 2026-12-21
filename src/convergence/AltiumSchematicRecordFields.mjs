@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { ParserUtils } from '../core/altium/ParserUtils.mjs'
+import { AltiumRecordFieldView } from './AltiumRecordFieldView.mjs'
 import { AltiumSchematicFractionCompanions } from './AltiumSchematicFractionCompanions.mjs'
 
 const { getField } = ParserUtils
@@ -56,42 +57,7 @@ export class AltiumSchematicRecordFields {
             if (value !== undefined) target[name] = value
         }
 
-        return AltiumSchematicRecordFields.caseless(target)
-    }
-
-    /**
-     * Returns a view of the fields as they are stored that answers every
-     * spelling of a field name, the way the historical parser reads a record
-     * that no input stage has rewritten.
-     * @param {Record<string, string | string[]>} fields Record fields.
-     * @returns {Record<string, string | string[]>} Field view.
-     */
-    static caseless(fields) {
-        const spellings = new Map()
-
-        for (const key of Object.keys(fields)) {
-            const folded = key.toLowerCase()
-            if (!spellings.has(folded)) spellings.set(folded, key)
-        }
-
-        return new Proxy(fields, {
-            get(source, property, receiver) {
-                if (typeof property !== 'string' || property in source) {
-                    return Reflect.get(source, property, receiver)
-                }
-
-                const spelling = spellings.get(property.toLowerCase())
-
-                return spelling === undefined
-                    ? undefined
-                    : Reflect.get(source, spelling, receiver)
-            },
-            has(source, property) {
-                return typeof property !== 'string' || property in source
-                    ? Reflect.has(source, property)
-                    : spellings.has(property.toLowerCase())
-            }
-        })
+        return AltiumRecordFieldView.of(target)
     }
 
     /**

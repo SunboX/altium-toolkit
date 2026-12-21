@@ -190,7 +190,9 @@ distinguish hidden directive metadata from visible sheet text.
 `OwnerIndex` and `IndexInSheet` values. It exposes stable record keys,
 `childrenByParentKey`, `parentsByChildKey`, `recordsByIndexInSheet`, and a
 nested `hierarchy` projection so consumers can inspect component, sheet-symbol,
-and directive children without reimplementing owner-index lookup rules.
+and directive children without reimplementing owner-index lookup rules. The
+entries of `recordsByRecordIndex` and `recordsByIndexInSheet` are the rows of
+`records` themselves and no copies of them.
 
 The canonical SchDoc import resolves every `OwnerIndex` as a native object
 number. Objects are numbered in serialization order, starting at zero with the

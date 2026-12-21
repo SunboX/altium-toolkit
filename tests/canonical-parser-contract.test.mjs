@@ -8,6 +8,7 @@ import { ToolkitContractFixtures } from 'circuitjson-toolkit/testing'
 
 import { AltiumParser } from '../src/core/altium/AltiumParser.mjs'
 import { AltiumDocumentBuilder } from '../src/convergence/AltiumDocumentBuilder.mjs'
+import { AltiumPcbBodyRecordReader } from '../src/convergence/AltiumPcbBodyRecordReader.mjs'
 import { Parser } from '../src/convergence/Parser.mjs'
 
 const FIXTURE = ToolkitContractFixtures.altium().parserInput
@@ -81,18 +82,18 @@ test('parser preserves the exact Uint8Array window and caller bytes', () => {
     assert.deepEqual(container, before)
 })
 
-test('parser executes the native Altium parser exactly once per request', () => {
-    const original = AltiumParser.parseArrayBufferToRendererModel
+test('parser reads the native document exactly once per request', () => {
+    const original = AltiumPcbBodyRecordReader.parseDocument
     let calls = 0
-    AltiumParser.parseArrayBufferToRendererModel = (...arguments_) => {
+    AltiumPcbBodyRecordReader.parseDocument = (...arguments_) => {
         calls += 1
-        return Reflect.apply(original, AltiumParser, arguments_)
+        return Reflect.apply(original, AltiumPcbBodyRecordReader, arguments_)
     }
     try {
         Parser.parse(FIXTURE)
         assert.equal(calls, 1)
     } finally {
-        AltiumParser.parseArrayBufferToRendererModel = original
+        AltiumPcbBodyRecordReader.parseDocument = original
     }
 })
 
@@ -141,13 +142,13 @@ test('explicit native extension owns more than fifteen thousand PCB pads', () =>
 })
 
 test('async progress reports decode before validate and honors validate cancellation', async () => {
-    const original = AltiumParser.parseArrayBufferToRendererModel
+    const original = AltiumPcbBodyRecordReader.parseDocument
     const controller = new AbortController()
     const progress = []
     let nativeCalls = 0
-    AltiumParser.parseArrayBufferToRendererModel = (...arguments_) => {
+    AltiumPcbBodyRecordReader.parseDocument = (...arguments_) => {
         nativeCalls += 1
-        return Reflect.apply(original, AltiumParser, arguments_)
+        return Reflect.apply(original, AltiumPcbBodyRecordReader, arguments_)
     }
     try {
         await assert.rejects(
@@ -168,7 +169,7 @@ test('async progress reports decode before validate and honors validate cancella
         ])
         assert.equal(nativeCalls, 1)
     } finally {
-        AltiumParser.parseArrayBufferToRendererModel = original
+        AltiumPcbBodyRecordReader.parseDocument = original
     }
 })
 

@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { AltiumParser } from '../src/core/altium/AltiumParser.mjs'
 import { CircuitJsonModelAdapter } from '../src/core/circuit-json/CircuitJsonModelAdapter.mjs'
+import { AltiumPcbBodyRecordReader } from '../src/convergence/AltiumPcbBodyRecordReader.mjs'
 import { Parser } from '../src/convergence/Parser.mjs'
 
 const MILS_PER_MM = 39.37007874015748
@@ -127,10 +127,10 @@ function createRendererModel({ includeSchematic = true } = {}) {
 }
 
 test('public parser preserves anisotropic round SMT pad geometry', () => {
-    const originalParser = AltiumParser.parseArrayBufferToRendererModel
+    const originalReader = AltiumPcbBodyRecordReader.parseDocument
     const originalAdapter = CircuitJsonModelAdapter.fromRendererModel
     let originalProjectedPad
-    AltiumParser.parseArrayBufferToRendererModel = () => createRendererModel()
+    AltiumPcbBodyRecordReader.parseDocument = () => createRendererModel()
     CircuitJsonModelAdapter.fromRendererModel = (rendererModel) =>
         originalAdapter(rendererModel).map((element) => {
             if (element?.type !== 'pcb_smtpad' || originalProjectedPad) {
@@ -195,14 +195,14 @@ test('public parser preserves anisotropic round SMT pad geometry', () => {
             }
         )
     } finally {
-        AltiumParser.parseArrayBufferToRendererModel = originalParser
+        AltiumPcbBodyRecordReader.parseDocument = originalReader
         CircuitJsonModelAdapter.fromRendererModel = originalAdapter
     }
 })
 
 test('public parser projects anisotropic round SMT pads without a schematic', () => {
-    const originalParser = AltiumParser.parseArrayBufferToRendererModel
-    AltiumParser.parseArrayBufferToRendererModel = () =>
+    const originalReader = AltiumPcbBodyRecordReader.parseDocument
+    AltiumPcbBodyRecordReader.parseDocument = () =>
         createRendererModel({ includeSchematic: false })
 
     try {
@@ -225,6 +225,6 @@ test('public parser projects anisotropic round SMT pads without a schematic', ()
             false
         )
     } finally {
-        AltiumParser.parseArrayBufferToRendererModel = originalParser
+        AltiumPcbBodyRecordReader.parseDocument = originalReader
     }
 })
