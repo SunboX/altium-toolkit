@@ -185,6 +185,10 @@ The tests cover:
   field name, and a field that is named like an inherited property
 - Wire contacts of the connectivity report against the historical report, at the
   limits of touching and on random sheets, and their place in the report
+- Names, sides, and owners of pads in the native and the canonical model of
+  boards and library footprints: plain numbers, other names, shared names,
+  names with equal ids, pads without a name or a component, damaged records
+- Numbers of schematic pins that are not numeric, and pins without a number
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request
 - Large native-extension ownership, worker round trips, and bounded rejection

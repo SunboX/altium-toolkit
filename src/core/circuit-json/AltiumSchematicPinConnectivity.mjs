@@ -1,3 +1,4 @@
+import { AltiumPinNumber } from '../../convergence/AltiumPinNumber.mjs'
 import { CircuitJsonModelAdapterPrimitives as Primitives } from './CircuitJsonModelAdapterPrimitives.mjs'
 
 /** Indexes the source model's electrical pin memberships for CircuitJSON. */
@@ -31,6 +32,8 @@ export class AltiumSchematicPinConnectivity {
      * Projects the ordered source-port and schematic-port pairs emitted by the adapter.
      * The adapter takes the pin number for the designator of the owner, so its
      * owner is always replaced: by the component that owns the pin, or by none.
+     * It also takes the name of a pin without a number for its number, and
+     * leaves out a number that is not numeric.
      * The adapter also leaves out what the drawing of a pin needs: the part that
      * shows it and the length of its line.
      * @param {object[]} model Canonical document elements.
@@ -76,8 +79,10 @@ export class AltiumSchematicPinConnectivity {
             )
             if (ownerId !== element.source_component_id)
                 replacedOwnerIds.add(element.source_component_id)
+            const { pin_number: adaptedNumber, ...port } = element
             result[index] = {
-                ...element,
+                ...port,
+                ...AltiumPinNumber.fields(pin.pinNumber || pin.designator),
                 source_component_id: ownerId,
                 source_port_id: portId,
                 ...(memberships

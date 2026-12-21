@@ -13,6 +13,7 @@ import { PrjPcbModelParser } from '../core/altium/PrjPcbModelParser.mjs'
 import { PrjScrModelParser } from '../core/altium/PrjScrModelParser.mjs'
 import { SchLibModelParser } from '../core/altium/SchLibModelParser.mjs'
 import { SchLibStreamExtractor } from '../core/altium/SchLibStreamExtractor.mjs'
+import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
 import { AltiumRecordReader } from './AltiumRecordReader.mjs'
 import { AltiumSchematicDocumentReader } from './AltiumSchematicDocumentReader.mjs'
 import { ParserInput } from './ParserInput.mjs'
@@ -37,11 +38,15 @@ const READERS = new Map([
     ],
     [
         'pcblib',
-        (fileName, buffer) =>
-            PcbLibModelParser.parse(
-                fileName,
+        (fileName, buffer) => {
+            const extraction =
                 PcbLibStreamExtractor.extractFromArrayBuffer(buffer)
-            )
+            for (const footprint of extraction?.footprints || []) {
+                AltiumPcbPadNames.apply(footprint.pads, footprint.rawRecords)
+            }
+
+            return PcbLibModelParser.parse(fileName, extraction)
+        }
     ],
     [
         'schlib',

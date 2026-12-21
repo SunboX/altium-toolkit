@@ -129,6 +129,8 @@ wires, and nets refer to each other without ambiguity.
   avoid cloning the complete native tree unless explicitly requested
 - Schematics read straight from their record streams, every record once, which
   halves the time that large sheets take to parse
+- Pads and pins with the names and numbers of the source, such as `1` or `A1`, so
+  the pins of a symbol find the pads of their footprint
 - Explicit large native extensions are captured once as bounded immutable
   CircuitJSON document data and survive the shared worker protocol
 - Machine-readable capability inventory, packed conformance harness,

@@ -546,6 +546,10 @@ artwork even if they contain net-like metadata. Replacing the historical
 schematic trace projection does not remove `source_trace` rows referenced by
 PCB traces in mixed models.
 
+The `source_port` of a pin states its number: a plain number as `pin_number`, any
+other one, such as `A1` or `01`, as the only entry of `port_hints`. A pin without
+a number has neither field, and its name never stands in for the number.
+
 The `schematic_port` of a pin stands at the body of its symbol, where the native
 record stores the pin. `pin_length` is the length of the drawn line, so the
 outer end, where a wire connects, lies that far from `center` in the direction

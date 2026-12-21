@@ -25,6 +25,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
 - Projects in ZIP archives, one level deep and within the common archive limits
 - Maintained readers of native documents that return the native model of the
   historical parser and read every record once, straight from its stream
+- Names of pads and numbers of pins as the source states them, in the native and
+  the canonical model
 - OLE and binary stream helpers needed by parser recovery
 - Schematic SVG rendering
 - PCB SVG rendering

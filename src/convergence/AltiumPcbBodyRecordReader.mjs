@@ -3,6 +3,7 @@
 
 import { AltiumNativeDocumentReader } from './AltiumNativeDocumentReader.mjs'
 import { AltiumPcbComponentComments } from './AltiumPcbComponentComments.mjs'
+import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
 import { AltiumPcbTextRecords } from './AltiumPcbTextRecords.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
 import { AltiumRecordReader } from './AltiumRecordReader.mjs'
@@ -49,6 +50,10 @@ export class AltiumPcbBodyRecordReader {
         if (bodies) extraction.embeddedModels.componentBodies = bodies
         const texts = AltiumPcbTextRecords.read(streams, extraction)
         if (texts) extraction.binaryPrimitives.texts = texts
+        AltiumPcbPadNames.apply(
+            extraction.binaryPrimitives.pads,
+            extraction.rawRecords
+        )
         AltiumPcbBodyRecordReader.#normalizePrimitiveOwners(
             extraction.binaryPrimitives,
             report
