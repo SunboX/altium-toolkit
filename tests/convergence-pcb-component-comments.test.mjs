@@ -3,6 +3,10 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {
+    AltiumExtensionResolver,
+    PcbScene3dBuilder
+} from '../src/extensions.mjs'
 import { Parser } from '../src/parser.mjs'
 import { OleCompoundDocumentWriter } from '../src/core/ole/OleCompoundDocumentWriter.mjs'
 
@@ -56,9 +60,10 @@ function textRecord(
  * Parses a synthetic board through the canonical import.
  * @param {Buffer[]} components Component records.
  * @param {Buffer[]} [texts] Text records.
- * @returns {Record<string, string>} Display values by designator.
+ * @param {object} [options] Parser options.
+ * @returns {object} Canonical document.
  */
-function displayValues(components, texts = []) {
+function parseBoard(components, texts = [], options = {}) {
     const header = Buffer.alloc(4)
     header.writeUInt32LE(texts.length)
     const file = OleCompoundDocumentWriter.write({
@@ -68,16 +73,28 @@ function displayValues(components, texts = []) {
             ['Texts6/Data', Buffer.concat(texts)]
         ]
     })
-    const document = Parser.parse({
-        fileName: 'neutral-board.PcbDoc',
-        data: file.buffer.slice(
-            file.byteOffset,
-            file.byteOffset + file.byteLength
-        )
-    })
+    return Parser.parse(
+        {
+            fileName: 'neutral-board.PcbDoc',
+            data: file.buffer.slice(
+                file.byteOffset,
+                file.byteOffset + file.byteLength
+            )
+        },
+        options
+    )
+}
+
+/**
+ * Reads the values of the source components of a synthetic board.
+ * @param {Buffer[]} components Component records.
+ * @param {Buffer[]} [texts] Text records.
+ * @returns {Record<string, string>} Display values by designator.
+ */
+function displayValues(components, texts = []) {
     return Object.fromEntries(
-        document.model
-            .filter((element) => element.type === 'source_component')
+        parseBoard(components, texts)
+            .model.filter((element) => element.type === 'source_component')
             .map((element) => [element.name, element.display_value])
     )
 }
@@ -149,5 +166,28 @@ test('PCB components without a comment get no invented value', () => {
             ]
         ),
         { J1: '', J2: '', J3: '', J4: '' }
+    )
+})
+
+test('3D scene components carry the comment as their value', () => {
+    const native = AltiumExtensionResolver.nativeModel(
+        parseBoard(
+            [componentRecord('R1'), componentRecord('J1')],
+            [
+                textRecord(0, '4k7', { comment: true }),
+                textRecord(1, 'KEEP CLEAR')
+            ],
+            { extensions: ['altium.native-model'] }
+        )
+    )
+
+    assert.deepEqual(
+        Object.fromEntries(
+            PcbScene3dBuilder.build(native).components.map((component) => [
+                component.designator,
+                component.value
+            ])
+        ),
+        { R1: '4k7', J1: '' }
     )
 })
