@@ -12,6 +12,7 @@ import { AltiumPcbOutlineExtremes } from './AltiumPcbOutlineExtremes.mjs'
 import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
 import { AltiumPcbRegionRecords } from './AltiumPcbRegionRecords.mjs'
 import { AltiumPcbShortRecords } from './AltiumPcbShortRecords.mjs'
+import { AltiumPcbStoredOutline } from './AltiumPcbStoredOutline.mjs'
 import { AltiumPcbTextDesignators } from './AltiumPcbTextDesignators.mjs'
 import { AltiumPcbTextRecords } from './AltiumPcbTextRecords.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
@@ -88,11 +89,13 @@ export class AltiumPcbBodyRecordReader {
             extraction.nativeStreams = null
         }
         report?.('index')
+        const outline = AltiumPcbStoredOutline.read(extraction.records)
         const document = PcbModelParser.parse(
             fileName,
-            extraction.records,
+            outline?.records || extraction.records,
             extraction
         )
+        outline?.restore(document)
         document.diagnostics.push(...regionWarnings)
         AltiumPcbFillCorners.followMirroredBoxes(document.pcb.fills)
         const copperLayerIds = AltiumPcbCopperLayers.read(extraction.records)
@@ -115,8 +118,8 @@ export class AltiumPcbBodyRecordReader {
         if (bodies) {
             // Framed contour vertices are absolute PCB coordinates, even when
             // the authored model origin is far from the polygon's center.
-            const outline = document.pcb.boardOutline
-            const mirrorY = 2 * outline.minY + outline.heightMil
+            const { minY, heightMil } = document.pcb.boardOutline
+            const mirrorY = 2 * minY + heightMil
             document.pcb.componentBodies.forEach((body, index) => {
                 const vertices = bodies[index].staticGeometry?.verticesMil
                 if (vertices) {

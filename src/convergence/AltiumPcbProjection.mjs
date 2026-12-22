@@ -6,6 +6,7 @@ import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 import { AltiumPcbDrawingLayers } from './AltiumPcbDrawingLayers.mjs'
 import { AltiumPcbModelProjection } from './AltiumPcbModelProjection.mjs'
 import { AltiumPcbNetIdentity } from './AltiumPcbNetIdentity.mjs'
+import { AltiumPcbOutlinePath } from './AltiumPcbOutlinePath.mjs'
 import { AltiumPcbPadProjection } from './AltiumPcbPadProjection.mjs'
 import { AltiumPcbPartCopper } from './AltiumPcbPartCopper.mjs'
 import { AltiumPcbPartDrawing } from './AltiumPcbPartDrawing.mjs'
@@ -40,7 +41,7 @@ export class AltiumPcbProjection {
         const rows = AltiumPcbPadProjection.project(
             AltiumPcbRoutingProjection.project(
                 AltiumPcbViaProjection.project(
-                    AltiumPcbProjection.#countLayers(connected, pcb),
+                    AltiumPcbProjection.#describeBoard(connected, pcb),
                     pcb
                 ),
                 native,
@@ -71,17 +72,29 @@ export class AltiumPcbProjection {
     }
 
     /**
-     * States the number of copper layers. The adapter counts every entry of
-     * the stack, so also dielectrics, solder mask, paste, and overlays.
+     * States the number of copper layers and the way of the outline. The adapter
+     * counts every entry of the stack, so also dielectrics, solder mask, paste,
+     * and overlays, and it leaves out the arcs of the outline. An outline of
+     * rows consists of points, so points along the arcs stand for them.
      * @param {object[]} rows Rows of one board.
      * @param {Record<string, any>} pcb Native board.
      * @returns {object[]}
      */
-    static #countLayers(rows, pcb) {
+    static #describeBoard(rows, pcb) {
         const { count } = new AltiumPcbCopperLayers(pcb)
+        const corners = AltiumPcbOutlinePath.corners(
+            Primitives.array(pcb.boardOutline?.segments)
+        )
+        const outline = corners.map(({ x, y }) => Primitives.milPoint(x, y))
 
         return rows.map((row) =>
-            row.type === 'pcb_board' ? { ...row, num_layers: count } : row
+            row.type === 'pcb_board'
+                ? {
+                      ...row,
+                      num_layers: count,
+                      ...(outline.length ? { outline } : {})
+                  }
+                : row
         )
     }
 }

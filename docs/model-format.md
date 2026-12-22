@@ -416,8 +416,22 @@ statistics, the `pcb_board` row, and the board of the 3D scene state the same on
 An arc that reaches beyond all corners of the outline is divided where it reaches
 farthest, so `boardOutline.segments` holds a corner there. Outlines whose arcs stay
 between the corners, such as round corners and notches, keep their stored segments.
-The `outline` of the `pcb_board` row lists the corners only and does not follow the
-arcs between them.
+The `outline` of the `pcb_board` row follows the arcs with points between their
+corners, at most 0.1 mil away from them. It has more points than the native outline
+has segments then.
+
+`pcb.boardOutline` is the outline that the file states, with all its corners and
+arcs, whenever it encloses an area and its arcs meet their corners. Only boards
+without such an outline get one that is recovered from the lines of a mechanical
+layer, and `diagnostics` says so. Up to version 1.4.80 the recovery also replaced
+stored outlines: it traced those with many corners or long arcs on a grid, which
+filled narrow slots and made the board a little larger, and it took a frame on a
+mechanical layer for the board.
+
+![The same invented board before and after, seen from the top: its narrow slots were filled and its round edges had steps, and now it has its stored outline](images/altium-stored-outline-v1.4.83.png)
+
+The picture shows an invented board in ECAD Forge with version 1.4.80 of this library
+on the left and 1.4.83 on the right, taken on 2026-12-22.
 
 ![The same invented half round board before and after in the 3D view, seen from the top: its center was taken from the straight edge and is now the middle of the board](images/altium-outline-size-v1.4.75.png)
 

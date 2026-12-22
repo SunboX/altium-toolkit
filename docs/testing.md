@@ -237,6 +237,9 @@ The tests cover:
   bulges on each side, long and flat arcs, arcs followed from their end, round
   corners and notches, the text format, both views, the 3D scene, and the place of
   objects on such boards
+- The stored outline of boards: narrow slots, long arcs, frames on mechanical
+  layers, the text format, the place of objects, boards without a usable outline
+  that still get a recovered one, and the points along arcs in the board row
 - 3D scenes with VRML, STEP, and embedded models: only VRML files of the host get
   a scale
 - Boards in the text format: every kind of drawn object with its links, units,
