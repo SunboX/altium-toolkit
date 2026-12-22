@@ -320,6 +320,40 @@ test('parts with one designator show or hide their own label', () => {
 })
 
 /**
+ * Verifies every drawn part states the library entry of its symbol, also where
+ * several parts share a designator, and that no name is made up.
+ */
+test('drawn parts name the symbol of their library', () => {
+    const model = parseDistinct(
+        Records.document([
+            ...Records.designatedPart(1, 'U1', 60, { library: 'ODD GATE' }),
+            ...Records.designatedPart(3, 'U1', 160, {
+                library: 'ODD GATE',
+                partId: 2
+            }),
+            ...Records.designatedPart(5, 'U2', 260, { library: 'EVEN/2' })
+        ])
+    )
+    const composed = projectComposed({
+        components: [
+            { designator: 'R1', libReference: ' ' },
+            { designator: 'R2' }
+        ]
+    })
+
+    assert.deepEqual(
+        Probe.rows(model, 'schematic_component').map((row) => row.symbol_name),
+        ['ODD GATE', 'ODD GATE', 'EVEN/2']
+    )
+    assert.deepEqual(
+        Probe.rows(composed, 'schematic_component').map((row) =>
+            Object.hasOwn(row, 'symbol_name')
+        ),
+        [false, false]
+    )
+})
+
+/**
  * Verifies a schematic without native records, as a caller may compose it,
  * names its parts by the same rule: each keeps its own rotation, and its
  * pins find it by their owner index where the designator is ambiguous.

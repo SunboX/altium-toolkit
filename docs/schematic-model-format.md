@@ -564,6 +564,10 @@ the drawing. The area a part covers on the sheet follows from the rows that name
 it in `schematic_component_id`: its lines, shapes, and texts, and its pins with
 their length.
 
+`symbol_name` of a `schematic_component` is the entry of the library that its symbol
+comes from, as `LibReference` states it in the part record. A part whose record
+names none has no `symbol_name`.
+
 ## Canonical Ids
 
 Every id in the canonical model of a `.SchDoc` names one element of its type,

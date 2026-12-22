@@ -211,11 +211,11 @@ export class AltiumCircuitJsonProjection {
     }
 
     /**
-     * Adds the placement of every part to its drawn component. The adapter
-     * lists the drawn components in part order.
+     * Adds the placement of every part and the name of its symbol to its drawn
+     * component. The adapter lists the drawn components in part order.
      * @param {object[]} adapted Historical adapter rows.
      * @param {Record<string, any>} schematic Native schematic.
-     * @returns {object[]} Rows with the rotation and label state of every part.
+     * @returns {object[]} Rows with the rotation, symbol, and label state of every part.
      */
     static #placedParts(adapted, schematic) {
         const parts = Primitives.array(schematic.components)
@@ -226,12 +226,14 @@ export class AltiumCircuitJsonProjection {
 
             const part = parts[index]
             index += 1
+            const symbolName = Primitives.string(part?.libReference, '').trim()
 
             return {
                 ...element,
                 rotation: -(
                     Primitives.number(part?.rotation, element.rotation) || 0
                 ),
+                ...(symbolName ? { symbol_name: symbolName } : {}),
                 ...(part?.schematicDesignatorVisible === false
                     ? { show_label: false }
                     : {})
