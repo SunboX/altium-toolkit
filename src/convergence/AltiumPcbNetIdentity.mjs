@@ -126,6 +126,18 @@ export class AltiumPcbNetIdentity {
     }
 
     /**
+     * Names the net of one native primitive as the rows of the board do.
+     * @param {Record<string, any>} primitive Arc, fill, or region.
+     * @returns {{ name: string, netId: string, traceId: string } | null} Name and ids, or nothing without a net.
+     */
+    of(primitive) {
+        const name = this.#netName(primitive)
+        const netId = this.#netIds.get(name)
+
+        return netId ? { name, netId, traceId: this.#traceIds.get(name) } : null
+    }
+
+    /**
      * Corrects the ids of one track and of its source trace.
      * @param {Record<string, any>} row Adapter row.
      * @param {number} index Position of the native track.

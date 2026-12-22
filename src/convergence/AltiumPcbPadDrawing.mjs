@@ -4,7 +4,7 @@
 import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
 import { CircuitJsonModelAdapterPcbElements as PcbElements } from '../core/circuit-json/CircuitJsonModelAdapterPcbElements.mjs'
 import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
-import { AltiumPcbPartDrawing } from './AltiumPcbPartDrawing.mjs'
+import { AltiumPcbShapes } from './AltiumPcbShapes.mjs'
 
 /**
  * The area that a pad covers, in millimeters. `turn` is below a quarter turn.
@@ -130,7 +130,7 @@ export class AltiumPcbPadDrawing {
                       type: 'pcb_silkscreen_circle',
                       center,
                       radius,
-                      ...AltiumPcbPartDrawing.filled
+                      ...AltiumPcbShapes.filled
                   }
                 : { type: 'pcb_silkscreen_pill', center, ...size }
         }
@@ -144,7 +144,7 @@ export class AltiumPcbPadDrawing {
             center,
             ...size,
             ...(shape === 'rect' ? {} : { corner_radius: radius }),
-            ...AltiumPcbPartDrawing.filled
+            ...AltiumPcbShapes.filled
         }
     }
 

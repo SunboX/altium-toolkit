@@ -358,8 +358,14 @@ Tracks, vias, and copper texts of parts name inner layers in the same way:
   `top` and `bottom`, or for a blind or buried via such as `inner4` and `bottom`.
 - Circuit JSON knows six inner layers. Everything below the sixth is stated as
   `inner6`. The native model keeps the numbers of all layers.
-- Arcs, fills, and regions on copper have no Circuit JSON rows. The native
-  `arcs`, `fills`, and `regions` state their layer by its number.
+- An arc on copper that belongs to a part is a `pcb_trace` as well. It states its
+  `shape`, `arc` or `circle`, with `start`, `mid`, and `end` or with `center` and
+  `radius`, and its `route` follows the curve.
+- A fill or a region on copper that belongs to a part is a `pcb_copper_pour` with
+  its corners as `points`. The outline and its holes are one closed line. Both
+  kinds of rows name the part, one row for each layer, and their net.
+- Arcs, fills, and regions on copper that belong to no part have no Circuit JSON
+  rows. The native `arcs`, `fills`, and `regions` state their layer by its number.
 
 Altium draws keepouts with the tools for copper. Tracks, arcs, fills, and regions
 that keep others away from a copper layer have `isKeepout: true` in the native

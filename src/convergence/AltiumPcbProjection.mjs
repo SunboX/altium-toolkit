@@ -7,6 +7,7 @@ import { AltiumPcbDrawingLayers } from './AltiumPcbDrawingLayers.mjs'
 import { AltiumPcbModelProjection } from './AltiumPcbModelProjection.mjs'
 import { AltiumPcbNetIdentity } from './AltiumPcbNetIdentity.mjs'
 import { AltiumPcbPadProjection } from './AltiumPcbPadProjection.mjs'
+import { AltiumPcbPartCopper } from './AltiumPcbPartCopper.mjs'
 import { AltiumPcbPartDrawing } from './AltiumPcbPartDrawing.mjs'
 import { AltiumPcbPartIds } from './AltiumPcbPartIds.mjs'
 import { AltiumPcbPartKeepouts } from './AltiumPcbPartKeepouts.mjs'
@@ -34,9 +35,8 @@ export class AltiumPcbProjection {
         )
         const parts = AltiumPcbPartIds.byKey(idScope, pcb)
         // Sources of tracks are told apart by their net, so nets come first.
-        const connected = new AltiumPcbNetIdentity(pcb, idScope).project(
-            adapted
-        )
+        const nets = new AltiumPcbNetIdentity(pcb, idScope)
+        const connected = nets.project(adapted)
         const rows = AltiumPcbPadProjection.project(
             AltiumPcbRoutingProjection.project(
                 AltiumPcbViaProjection.project(
@@ -58,6 +58,7 @@ export class AltiumPcbProjection {
                 parts,
                 new AltiumPcbDrawingLayers(pcb)
             ),
+            ...AltiumPcbPartCopper.rows(pcb, idScope, parts, nets, rows),
             ...AltiumPcbPartKeepouts.rows(pcb, idScope, parts),
             ...AltiumPcbTextProjection.rows(pcb, idScope, parts),
             ...AltiumPcbModelProjection.rows(
