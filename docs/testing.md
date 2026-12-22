@@ -192,6 +192,10 @@ The tests cover:
   layer, side, place, and variables of board texts, also in frames; place, angle,
   and file names of 3D models on both sides; and texts with a printable length
   or Western letters
+- Parts that only their text names: bill of materials, placement data, rows, and
+  3D scene, taken names, texts without the flag, and the outline of the board
+- Pads on layers without copper: every kind of layer, shapes, turns, holes, pads
+  without a part, and the copper pads behind them; places of inner layers
 - Numbers of schematic pins that are not numeric, and pins without a number
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request

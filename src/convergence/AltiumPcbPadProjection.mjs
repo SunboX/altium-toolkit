@@ -4,6 +4,8 @@
 import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
 import { CircuitJsonDistinctIds } from '../core/circuit-json/CircuitJsonDistinctIds.mjs'
 import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
+import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
+import { AltiumPcbPadDrawing } from './AltiumPcbPadDrawing.mjs'
 import { AltiumPcbPartIds } from './AltiumPcbPartIds.mjs'
 import { AltiumPinNumber } from './AltiumPinNumber.mjs'
 
@@ -11,12 +13,12 @@ const PAD_TYPES = new Set(['pcb_smtpad', 'pcb_plated_hole', 'pcb_hole'])
 
 /**
  * One pin of a part. `padIndex` is the place of its first pad in the file.
- * @typedef {{ name: string, padIndex: number, owner: { pcbComponentId: string, sourceComponentId: string } | undefined }} PadPin
+ * @typedef {{ name: string, padIndex: number, owner: import('./AltiumPcbPartIds.mjs').PcbPart | undefined }} PadPin
  */
 
 /**
  * What the rows of one pad state.
- * @typedef {{ pin: PadPin, sourcePortId: string, pcbPortId: string, netIds: string[] | undefined, side: 'top' | 'bottom' }} PadPlace
+ * @typedef {{ pin: PadPin, sourcePortId: string, pcbPortId: string, netIds: string[] | undefined, layer: string }} PadPlace
  */
 
 /**
@@ -24,7 +26,8 @@ const PAD_TYPES = new Set(['pcb_smtpad', 'pcb_plated_hole', 'pcb_hole'])
  * historical adapter numbers unnamed pads through, places every pad on the top
  * side, and gives pads without a part to the first one. A source port stands
  * for a pin of a part, so pads of one part that share a name share their port.
- * A pad without a name is a pin of its own that states no number.
+ * A pad without a name is a pin of its own that states no number. A pad on a
+ * layer without copper is a drawing and no pin.
  */
 export class AltiumPcbPadProjection {
     /**
@@ -40,12 +43,11 @@ export class AltiumPcbPadProjection {
             native,
             Primitives.sourceFormat(native)
         )
-        const pins = AltiumPcbPadProjection.#pins(
-            pads,
-            AltiumPcbPartIds.byKey(idScope, native.pcb)
-        )
+        const owners = AltiumPcbPartIds.byKey(idScope, native.pcb)
+        const pins = AltiumPcbPadProjection.#pins(pads, owners)
         const nets = AltiumPcbPadProjection.#nets(elements, pins)
         const ids = AltiumPcbPadProjection.#portIds(idScope, pins)
+        const layers = new AltiumPcbCopperLayers(native.pcb)
         const rows = []
         let padIndex = 0
 
@@ -61,21 +63,35 @@ export class AltiumPcbPadProjection {
                 continue
             }
 
-            const pin = pins[padIndex]
-            const place = {
-                pin,
-                sourcePortId: ids.source.get(pin),
-                pcbPortId: ids.pcb[padIndex],
-                netIds: nets.get(pin),
-                side: AltiumPcbPadProjection.#side(pads[padIndex])
+            const nativePad = pads[padIndex]
+            const pin = pins.get(padIndex)
+            if (pin) {
+                const place = {
+                    pin,
+                    sourcePortId: ids.source.get(pin),
+                    pcbPortId: ids.pcb.get(padIndex),
+                    netIds: nets.get(pin),
+                    layer: AltiumPcbPadProjection.#layer(nativePad, layers)
+                }
+                if (pin.padIndex === padIndex) {
+                    rows.push(
+                        AltiumPcbPadProjection.#sourcePort(sourcePort, place)
+                    )
+                }
+                rows.push(
+                    AltiumPcbPadProjection.#pcbPort(pcbPort, place),
+                    AltiumPcbPadProjection.#pad(pad, place)
+                )
+            } else {
+                rows.push(
+                    ...AltiumPcbPadDrawing.rows(
+                        nativePad,
+                        padIndex,
+                        idScope,
+                        owners.get(String(nativePad.componentIndex))
+                    )
+                )
             }
-            if (pin.padIndex === padIndex) {
-                rows.push(AltiumPcbPadProjection.#sourcePort(sourcePort, place))
-            }
-            rows.push(
-                AltiumPcbPadProjection.#pcbPort(pcbPort, place),
-                AltiumPcbPadProjection.#pad(pad, place)
-            )
             padIndex += 1
             index += 2
         }
@@ -86,14 +102,14 @@ export class AltiumPcbPadProjection {
     /**
      * Collects the nets of every pin. Its pads can be on several nets.
      * @param {object[]} elements Rows emitted by the native adapter.
-     * @param {PadPin[]} pins Pins in the order of the pads.
+     * @param {Map<number, PadPin>} pins Pins by the place of their pads.
      * @returns {Map<PadPin, string[]>} Net ids by pin.
      */
     static #nets(elements, pins) {
         const nets = new Map()
         const pads = elements.filter((element) => PAD_TYPES.has(element.type))
 
-        for (const [padIndex, pin] of pins.entries()) {
+        for (const [padIndex, pin] of pins) {
             const id = pads[padIndex]?.source_net_id
             if (id) nets.set(pin, [...new Set([...(nets.get(pin) || []), id])])
         }
@@ -104,11 +120,11 @@ export class AltiumPcbPadProjection {
     /**
      * Gives every pin a source port and every pad a board port of its own.
      * @param {string} idScope Document id scope.
-     * @param {PadPin[]} pins Pins in the order of the pads.
-     * @returns {{ source: Map<PadPin, string>, pcb: string[] }} Source port ids by pin and board port ids by pad.
+     * @param {Map<number, PadPin>} pins Pins by the place of their pads.
+     * @returns {{ source: Map<PadPin, string>, pcb: Map<number, string> }} Source port ids by pin and board port ids by pad.
      */
     static #portIds(idScope, pins) {
-        const distinctPins = [...new Set(pins)]
+        const distinctPins = [...new Set(pins.values())]
         const sourceIds = CircuitJsonDistinctIds.assign(
             distinctPins.map((pin) =>
                 AltiumPcbPadProjection.#sourcePortIds(idScope, pin)
@@ -117,27 +133,36 @@ export class AltiumPcbPadProjection {
         const source = new Map(
             distinctPins.map((pin, index) => [pin, sourceIds[index]])
         )
+        const pcbIds = CircuitJsonDistinctIds.assign(
+            [...pins.values()].map((pin) => [
+                Primitives.id(idScope, ['pcb_port', source.get(pin)])
+            ])
+        )
 
         return {
             source,
-            pcb: CircuitJsonDistinctIds.assign(
-                pins.map((pin) => [
-                    Primitives.id(idScope, ['pcb_port', source.get(pin)])
+            pcb: new Map(
+                [...pins.keys()].map((padIndex, index) => [
+                    padIndex,
+                    pcbIds[index]
                 ])
             )
         }
     }
 
     /**
-     * Finds the pin of every pad.
+     * Finds the pin of every pad that has copper.
      * @param {Record<string, unknown>[]} pads Native pads.
-     * @param {Map<string, { pcbComponentId: string, sourceComponentId: string }>} owners Part ids by component key.
-     * @returns {PadPin[]} Pins in the order of the pads.
+     * @param {Map<string, import('./AltiumPcbPartIds.mjs').PcbPart>} owners Parts by component key.
+     * @returns {Map<number, PadPin>} Pins by the place of their pads.
      */
     static #pins(pads, owners) {
         const known = new Map()
+        const pins = new Map()
 
-        return pads.map((pad, padIndex) => {
+        for (const [padIndex, pad] of pads.entries()) {
+            if (AltiumPcbPadDrawing.isDrawing(pad)) continue
+
             const name = Primitives.string(
                 pad.name || pad.pinName || pad.designator,
                 ''
@@ -145,12 +170,15 @@ export class AltiumPcbPadProjection {
             const owner = owners.get(String(pad.componentIndex))
             const pin = { name, padIndex, owner }
             // Only a part can have several pads on one pin.
-            if (!name || !owner) return pin
-
-            const key = JSON.stringify([String(pad.componentIndex), name])
+            const key =
+                name && owner
+                    ? JSON.stringify([String(pad.componentIndex), name])
+                    : padIndex
             if (!known.has(key)) known.set(key, pin)
-            return known.get(key)
-        })
+            pins.set(padIndex, known.get(key))
+        }
+
+        return pins
     }
 
     /**
@@ -197,26 +225,26 @@ export class AltiumPcbPadProjection {
     /**
      * Corrects the board port of one pad.
      * @param {Record<string, any>} row Adapter row.
-     * @param {PadPlace} place Pin, ports, and side of the pad.
+     * @param {PadPlace} place Pin, ports, and layer of the pad.
      * @returns {object}
      */
-    static #pcbPort(row, { pin, sourcePortId, pcbPortId, side }) {
+    static #pcbPort(row, { pin, sourcePortId, pcbPortId, layer }) {
         return AltiumPcbPadProjection.#withoutOpenFields({
             ...row,
             pcb_port_id: pcbPortId,
             source_port_id: sourcePortId,
             pcb_component_id: pin.owner?.pcbComponentId,
-            layers: row.layers.length > 1 ? row.layers : [side]
+            layers: row.layers.length > 1 ? row.layers : [layer]
         })
     }
 
     /**
      * Corrects one pad or hole. A hole without copper has no port.
      * @param {Record<string, any>} row Adapter row.
-     * @param {PadPlace} place Pin, ports, and side of the pad.
+     * @param {PadPlace} place Pin, ports, and layer of the pad.
      * @returns {object}
      */
-    static #pad(row, { pin, pcbPortId, side }) {
+    static #pad(row, { pin, pcbPortId, layer }) {
         return AltiumPcbPadProjection.#withoutOpenFields({
             ...row,
             pcb_component_id: pin.owner?.pcbComponentId,
@@ -226,20 +254,25 @@ export class AltiumPcbPadProjection {
                       pcb_port_id: pcbPortId,
                       port_hints: pin.name ? [pin.name] : undefined
                   }),
-            ...(row.type === 'pcb_smtpad' ? { layer: side } : {})
+            ...(row.type === 'pcb_smtpad' ? { layer } : {})
         })
     }
 
     /**
-     * Returns the board side of a pad. Native pads state their layer by its
+     * Names the copper layer of a pad. Native pads state their layer by its
      * number only.
      * @param {Record<string, any>} pad Native pad.
-     * @returns {'top' | 'bottom'}
+     * @param {AltiumPcbCopperLayers} layers Copper layers of the board.
+     * @returns {string}
      */
-    static #side(pad) {
+    static #layer(pad, layers) {
+        const layerId = pad.layerId ?? pad.layerCode
+        if (AltiumPcbCopperLayers.isInner(layerId)) {
+            return layers.innerName(layerId)
+        }
+
         return Primitives.side(
-            pad.layer ||
-                PcbLayerGroups.describeLayer(pad.layerId ?? pad.layerCode).side
+            pad.layer || PcbLayerGroups.describeLayer(layerId).side
         )
     }
 

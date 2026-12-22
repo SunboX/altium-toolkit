@@ -3,7 +3,9 @@
 
 import { AltiumNativeDocumentReader } from './AltiumNativeDocumentReader.mjs'
 import { AltiumPcbComponentComments } from './AltiumPcbComponentComments.mjs'
+import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
+import { AltiumPcbTextDesignators } from './AltiumPcbTextDesignators.mjs'
 import { AltiumPcbTextRecords } from './AltiumPcbTextRecords.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
 import { AltiumRecordReader } from './AltiumRecordReader.mjs'
@@ -50,6 +52,10 @@ export class AltiumPcbBodyRecordReader {
         if (bodies) extraction.embeddedModels.componentBodies = bodies
         const texts = AltiumPcbTextRecords.read(streams, extraction)
         if (texts) extraction.binaryPrimitives.texts = texts
+        const namedByText = AltiumPcbTextDesignators.apply(
+            extraction.records,
+            texts
+        )
         AltiumPcbPadNames.apply(
             extraction.binaryPrimitives.pads,
             extraction.rawRecords
@@ -64,6 +70,8 @@ export class AltiumPcbBodyRecordReader {
             extraction.records,
             extraction
         )
+        const copperLayerIds = AltiumPcbCopperLayers.read(extraction.records)
+        if (copperLayerIds.length) document.pcb.copperLayerIds = copperLayerIds
         // The compatibility parser infers visibility for older text records.
         // For modern records the explicit role and owner flags take priority.
         if (texts) {
@@ -72,6 +80,7 @@ export class AltiumPcbBodyRecordReader {
                     text.visible = texts[index].visible
             })
         }
+        AltiumPcbTextDesignators.finish(document, namedByText)
         AltiumPcbComponentComments.apply(document.pcb.components, texts)
         if (bodies) {
             // Framed contour vertices are absolute PCB coordinates, even when

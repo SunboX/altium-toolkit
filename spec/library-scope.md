@@ -29,6 +29,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   the canonical model
 - Nets of pads and vias, texts, and embedded 3D models of boards in the canonical
   model
+- Parts of a board that only their designator text names, and pads on layers
+  without copper as the paste or the drawing that they are
 - OLE and binary stream helpers needed by parser recovery
 - Schematic SVG rendering
 - PCB SVG rendering

@@ -275,6 +275,11 @@ through `WideStrings6/Data` when Altium stores the display string in that table;
 when such a Texts6 designator differs from `SOURCEDESIGNATOR`, the public
 component uses the displayed designator and preserves the original value in
 `baseDesignator` with `displayDesignator` and `designatorSource` metadata.
+A part that was placed on the board by hand states no `SOURCEDESIGNATOR`. It
+takes the text that is flagged as its designator, and `designatorSource` is
+`Texts6/Data`. Only a part without such a text, or whose name another part holds
+already, stays out of `components`. These parts can lie beside the board and do
+not take part in the recovery of the board outline.
 Component-owned Texts6 comment/value records are marked with `role: 'comment'`
 and `isComment`; unresolved annotation slots are additionally marked with
 `isPlaceholder`.
@@ -320,8 +325,28 @@ In the Circuit JSON rows of a board, a `source_port` stands for a pin of a part:
 - A pad without a name has a `source_port` of its own without `port_hints` and
   `pin_number`. Its `name`, such as `Pad 12`, counts the pads of the file and is
   no pin number.
-- `layer` and `layers` name the side the pad lies on, following its layer number.
+- `layer` and `layers` name the copper layer of the pad: `top`, `bottom`, or for a
+  pad on an inner layer its place in the stack, such as `inner2`.
 - Pads that belong to no part name no component.
+
+`pcb.copperLayerIds` lists the numbers of the copper layers from the top to the
+bottom as the board record chains them. It is absent when the board does not
+tell. The place of an inner layer then follows from its number.
+
+Altium allows pads on layers without copper as well. They connect nothing, so
+they are neither a `pcb_smtpad` nor a pin, and have no port. The native `pads`
+list all of them. The Circuit JSON rows follow the meaning of the layer:
+
+| Layer                                          | Pad of a part                                | Pad without a part |
+| ---------------------------------------------- | -------------------------------------------- | ------------------ |
+| Paste                                          | `pcb_solder_paste`                           | `pcb_solder_paste` |
+| Overlay                                        | `pcb_silkscreen_circle`, `_pill`, or `_rect` | `pcb_note_rect`    |
+| Mechanical, solder mask, and every other layer | `pcb_fabrication_note_rect`                  | `pcb_note_rect`    |
+
+`corner_radius` describes round pads where a type knows rectangles only. A layer
+without a side takes the one of the part, and a note without a part names none.
+The hole of such a pad is a `pcb_hole`. `source_layer` names the KiCad layer that
+corresponds, as in the rows of texts.
 
 Nets, texts, and 3D models of a board have rows too:
 

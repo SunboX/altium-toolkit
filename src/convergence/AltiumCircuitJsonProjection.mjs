@@ -31,47 +31,45 @@ export class AltiumCircuitJsonProjection {
      */
     static project(adapted, native) {
         if (native?.pcb) {
-            adapted = AltiumPcbProjection.project(adapted, native)
-        }
-        const nativeSchematic = native?.schematic
-        if (!nativeSchematic) {
-            return AltiumCircuitJsonProjection.#projectPcbSmtPadShapes(
-                adapted,
-                native?.pcb
+            // Shapes are matched to the native pads by their place, so they
+            // come before the pads that turn out to be drawings leave.
+            adapted = AltiumPcbProjection.project(
+                AltiumCircuitJsonProjection.#projectPcbSmtPadShapes(
+                    adapted,
+                    native.pcb
+                ),
+                native
             )
         }
+        const nativeSchematic = native?.schematic
+        if (!nativeSchematic) return adapted
+
         const schematic =
             AltiumCircuitJsonProjection.#schematicWithSourceTypes(
                 nativeSchematic
             )
-        const elementsWithProjectedPadShapes =
-            AltiumCircuitJsonProjection.#projectPcbSmtPadShapes(
-                adapted,
-                native?.pcb
-            )
-
         const sourceFormat = Primitives.sourceFormat(native)
         const idScope = Primitives.idScope(native, sourceFormat)
         const partIdentity = new AltiumSchematicPartIdentity(
-            elementsWithProjectedPadShapes,
+            adapted,
             schematic,
             idScope
         )
         const netIdentity = new AltiumSchematicNetIdentity(schematic, idScope)
         const legacySchematicSourceTraceIds = new Set(
-            elementsWithProjectedPadShapes
+            adapted
                 .filter((element) => element?.type === 'schematic_trace')
                 .map((element) => String(element.source_trace_id || ''))
                 .filter(Boolean)
         )
         const protectedPcbSourceTraceIds = new Set(
-            elementsWithProjectedPadShapes
+            adapted
                 .filter((element) => element?.type === 'pcb_trace')
                 .map((element) => String(element.source_trace_id || ''))
                 .filter(Boolean)
         )
         const adaptedRows = AltiumCircuitJsonProjection.#placedParts(
-            elementsWithProjectedPadShapes.filter((element) =>
+            adapted.filter((element) =>
                 AltiumCircuitJsonProjection.#preservesAdaptedElement(
                     element,
                     legacySchematicSourceTraceIds,
@@ -116,11 +114,11 @@ export class AltiumCircuitJsonProjection {
      * Restores native dimensions for unequal round SMT pads after the frozen
      * historical adapter has classified them as circles.
      * @param {object[]} adapted Historical adapter output.
-     * @param {Record<string, any> | undefined} pcb Native PCB model.
+     * @param {Record<string, any>} pcb Native PCB model.
      * @returns {object[]} Canonical rows with projected SMT pad shapes.
      */
     static #projectPcbSmtPadShapes(adapted, pcb) {
-        const nativeSmtPads = Primitives.array(pcb?.pads).filter(
+        const nativeSmtPads = Primitives.array(pcb.pads).filter(
             (pad) => !Primitives.isThroughHolePad(pad)
         )
         let smtPadIndex = 0
