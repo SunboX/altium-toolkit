@@ -43,6 +43,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   and their number.
   Tracks on planes, which Altium stores inverted, and tracks marked as
   keepouts are no traces
+- Tracks, arcs, fills, and regions on copper layers that are marked as keepouts:
+  drawn as keepouts, not as copper, neither in the 3D scene nor to select
 - Lines, arcs, fills, and regions of parts on layers without copper as the
   drawing of their footprint, and regions in the footprint libraries that the
   toolkit writes

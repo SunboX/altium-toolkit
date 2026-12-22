@@ -359,6 +359,28 @@ Tracks, vias, and copper texts of parts name inner layers in the same way:
 - Arcs, fills, and regions on copper have no Circuit JSON rows. The native
   `arcs`, `fills`, and `regions` state their layer by its number.
 
+Altium draws keepouts with the tools for copper. Tracks, arcs, fills, and regions
+that keep others away from a copper layer have `isKeepout: true` in the native
+model of boards and of footprint libraries. They are no copper:
+
+- `PcbSvgRenderer` draws them above the copper as `path` elements of the class
+  `pcb-keepout`, filled lightly with a dashed edge like the keepouts of KiCad
+  boards. The path is the area that the object covers, so a track has its width
+  and its round ends. `data-primitive` is `keepout`, the `data-layer-*`
+  attributes name the layer, and there is no net and no part. Keepouts of the
+  other side also have the class `pcb-keepout--opposite` and are weaker. Drawings
+  of a single layer hold the keepouts of this layer.
+- `PcbScene3dBuilder` leaves them out of the scene.
+- `PcbInteractionIndex` of the extensions does not list them, so they are nothing
+  to select.
+
+Objects on the keepout layer itself are drawn as before.
+
+![The same invented board before and after, seen from the top: keepouts were drawn like copper and are now dashed areas](images/altium-keepouts-v1.4.68.png)
+
+The picture shows an invented board in ECAD Forge 1.13.116 with version 1.4.66 of
+this library on the left and 1.4.68 on the right, taken on 2026-12-22.
+
 Lines, arcs, fills, and regions that belong to a part and lie on a layer without
 copper are the drawing of its footprint. Each one is a row with the
 `pcb_component_id` of the part. The layer decides about the type:

@@ -304,7 +304,20 @@ test('other lines and areas of a board are no drawings of parts', () => {
             track(ends, { layer: KEEPOUT, owner: 0 }),
             track(ends, { layer: TOP_OVERLAY, owner: 0, keepout: true })
         ],
-        fills: [fill([0, 0, 50, 50], { layer: TOP, owner: 0 })],
+        arcs: [
+            FakePcbBoard.keepout(
+                FakePcbBoard.arc([0, 0, 50], [0, 90], {
+                    layer: TOP_OVERLAY,
+                    owner: 0
+                })
+            )
+        ],
+        fills: [
+            fill([0, 0, 50, 50], { layer: TOP, owner: 0 }),
+            FakePcbBoard.keepout(
+                fill([0, 0, 50, 50], { layer: TOP_OVERLAY, owner: 0 })
+            )
+        ],
         regions: [
             FakeRegions.record(FakeRegions.ring(3), {
                 layer: TOP_OVERLAY,

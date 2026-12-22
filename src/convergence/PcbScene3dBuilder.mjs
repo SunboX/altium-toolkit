@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumPcbKeepouts } from './AltiumPcbKeepouts.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
 import { PcbScene3dBuilder as HistoricalPcbScene3dBuilder } from '../ui/PcbScene3dBuilder.mjs'
 import { AltiumScene3dNativeBodyPlacements } from './AltiumScene3dNativeBodyPlacements.mjs'
@@ -17,13 +18,14 @@ const POSITION_EPSILON_MIL = 1e-6
 export class PcbScene3dBuilder {
     /**
      * Builds a scene and preserves structurally negative-Z source half-turns.
+     * Keepouts on copper layers are no copper and stay out of the scene.
      * @param {object} documentModel Parsed Altium document model.
      * @param {object} [options] Native scene-builder options.
      * @returns {object}
      */
     static build(documentModel, options = {}) {
         const scene = AltiumScene3dNativeBodyPlacements.build(
-            documentModel,
+            AltiumPcbKeepouts.replaceOnCopper(documentModel, () => []),
             {
                 ...options,
                 boardThicknessMil:

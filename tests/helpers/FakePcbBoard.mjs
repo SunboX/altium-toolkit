@@ -218,6 +218,19 @@ export class FakePcbBoard {
     }
 
     /**
+     * Marks a track, an arc, a fill, or a region as a keepout.
+     * @param {Buffer} record Encoded record.
+     * @returns {Buffer} Marked copy.
+     */
+    static keepout(record) {
+        const marked = Buffer.from(record)
+        // Behind the kind and the length come the layer and two bytes of flags.
+        marked[7] |= 2
+
+        return marked
+    }
+
+    /**
      * Encodes the lines of a closed drawing.
      * @param {number} layer Layer number.
      * @param {[number, number][]} corners Corners in mil.

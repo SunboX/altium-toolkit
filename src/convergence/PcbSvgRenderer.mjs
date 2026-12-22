@@ -3,6 +3,7 @@
 
 import { PcbSvgRenderer as LegacyPcbSvgRenderer } from '../ui/PcbSvgRenderer.mjs'
 import { PcbDrawingTextComposite } from './PcbDrawingTextComposite.mjs'
+import { PcbKeepoutComposite } from './PcbKeepoutComposite.mjs'
 import { PcbTurnedFillComposite } from './PcbTurnedFillComposite.mjs'
 import { PcbVisibleLayerViewport } from './PcbVisibleLayerViewport.mjs'
 
@@ -22,9 +23,10 @@ export class PcbSvgRenderer {
      * @returns {string} Rendered SVG panel markup.
      */
     static render(documentModel, options = {}) {
-        const historicalMarkup = LegacyPcbSvgRenderer.render(
+        const historicalMarkup = PcbKeepoutComposite.render(
             documentModel,
-            options
+            (marked) => LegacyPcbSvgRenderer.render(marked, options),
+            (markup, finish) => finish(markup, options)
         )
         const drawingMarkup = PcbDrawingTextComposite.apply(
             PcbTurnedFillComposite.apply(
@@ -57,21 +59,23 @@ export class PcbSvgRenderer {
     /**
      * Renders one deterministic SVG entry per physical or primitive layer.
      * Layer exports intentionally preserve the historical layer-only output,
-     * apart from the fills that lie at an angle.
+     * apart from keepouts and the fills that lie at an angle.
      * @param {Record<string, any>} documentModel Native renderer document.
      * @returns {{ layerId?: number, layerKey: string, displayName: string, role: string, svg: string }[]}
      */
     static renderLayerSvgs(documentModel) {
-        return LegacyPcbSvgRenderer.renderLayerSvgs(documentModel).map(
-            (layer) => ({
-                ...layer,
-                svg: PcbTurnedFillComposite.apply(
-                    layer.svg,
-                    documentModel,
-                    layer
-                )
-            })
-        )
+        return PcbKeepoutComposite.render(
+            documentModel,
+            (marked) => LegacyPcbSvgRenderer.renderLayerSvgs(marked),
+            (layers, finish) =>
+                layers.map((layer) => ({
+                    ...layer,
+                    svg: finish(layer.svg, { layerView: layer })
+                }))
+        ).map((layer) => ({
+            ...layer,
+            svg: PcbTurnedFillComposite.apply(layer.svg, documentModel, layer)
+        }))
     }
 
     /**

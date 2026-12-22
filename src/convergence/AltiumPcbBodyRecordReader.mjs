@@ -7,6 +7,7 @@ import { AltiumPcbComponentComments } from './AltiumPcbComponentComments.mjs'
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 import { AltiumPcbDrawingLayers } from './AltiumPcbDrawingLayers.mjs'
 import { AltiumPcbFillCorners } from './AltiumPcbFillCorners.mjs'
+import { AltiumPcbKeepouts } from './AltiumPcbKeepouts.mjs'
 import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
 import { AltiumPcbRegionRecords } from './AltiumPcbRegionRecords.mjs'
 import { AltiumPcbShortRecords } from './AltiumPcbShortRecords.mjs'
@@ -68,6 +69,10 @@ export class AltiumPcbBodyRecordReader {
         )
         AltiumPcbFillCorners.apply(
             extraction.binaryPrimitives.fills,
+            extraction.rawRecords
+        )
+        AltiumPcbKeepouts.apply(
+            extraction.binaryPrimitives,
             extraction.rawRecords
         )
         AltiumPcbBodyRecordReader.#normalizePrimitiveOwners(

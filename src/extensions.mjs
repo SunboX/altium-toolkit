@@ -8,6 +8,7 @@ export { AltiumLibraryBatchExporter } from './convergence/AltiumLibraryBatchExpo
 export { AltiumPcbLibExporter } from './convergence/AltiumPcbLibExporter.mjs'
 export { AltiumPcbModelFiles } from './convergence/AltiumPcbModelFiles.mjs'
 export { AltiumSchLibExporter } from './convergence/AltiumSchLibExporter.mjs'
+export { PcbInteractionIndex } from './convergence/PcbInteractionIndex.mjs'
 export { PcbScene3dBuilder } from './convergence/PcbScene3dBuilder.mjs'
 export { PcbScene3dModelRegistry } from './convergence/PcbScene3dModelRegistry.mjs'
 export { PcbScene3dScenePreparator } from './convergence/PcbScene3dScenePreparator.mjs'

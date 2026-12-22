@@ -220,6 +220,10 @@ The tests cover:
   stack, gaps of planes, keepouts, tracks and pads on all layers, ends of blind
   and buried vias, oval pads, texts, more inner layers than Circuit JSON knows,
   and the number of copper layers with and without a stated stack
+- Keepouts on copper layers made of tracks, arcs, fills, and regions: their flag in
+  boards, text boards, and footprint libraries, both sides, inner and single
+  layers, the area of each kind, 3D scenes, selection, and unchanged drawings of
+  boards without them
 - 3D scenes with VRML, STEP, and embedded models: only VRML files of the host get
   a scale
 - Boards in the text format: every kind of drawn object with its links, units,
