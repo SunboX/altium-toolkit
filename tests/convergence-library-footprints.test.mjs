@@ -401,6 +401,10 @@ test('texts are as wide as the letters that Altium draws', () => {
         ['11', 7],
         ['R12', 15],
         ['PIN 1', 25],
+        ['A.', 7],
+        ['.', 1],
+        ['50 mil', 31],
+        ['Output', 31],
         ['', 0]
     ]
     for (const [text, sixths] of drawn) {

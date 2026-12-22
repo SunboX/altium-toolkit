@@ -10,17 +10,15 @@ const ADVANCE = 6
 /** Steps from one of the narrow letters to the next letter. */
 const NARROW_ADVANCE = 5
 
-/** Letters that take less room than others. */
-const NARROW = new Set('1Iiflt.()')
+/** Steps from the middle of the first line of a letter to that of its last. */
+const WIDTH = 4
 
-/** Steps between the pen of a letter and the next letter. */
-const GAP = 2
-
-/** Steps after a stem in the middle, which has short feet only. */
-const STEM_GAP = 3
-
-/** Letters that are only such a stem. */
-const STEMS = new Set('1I')
+/** Steps between these lines in letters that are narrower than others. */
+const NARROW_WIDTHS = new Map([
+    ...[...'1Iilt'].map((letter) => [letter, 2]),
+    ...[...'f()'].map((letter) => [letter, 3]),
+    ['.', 1]
+])
 
 /**
  * Knows how wide Altium Designer draws the letters of its default stroke font.
@@ -37,14 +35,15 @@ export class AltiumStrokeLetters {
      */
     static width(text, height) {
         const letters = [...text]
-        const last = letters.at(-1)
+        const last = letters.pop()
         if (last === undefined) return 0
-        const steps = letters.reduce(
+        const start = letters.reduce(
             (sum, letter) =>
-                sum + (NARROW.has(letter) ? NARROW_ADVANCE : ADVANCE),
+                sum + (NARROW_WIDTHS.has(letter) ? NARROW_ADVANCE : ADVANCE),
             0
         )
-        return ((steps - (STEMS.has(last) ? STEM_GAP : GAP)) / STEPS) * height
+        const steps = start + (NARROW_WIDTHS.get(last) ?? WIDTH)
+        return (steps / STEPS) * height
     }
 }
 
