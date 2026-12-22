@@ -15,7 +15,9 @@ const PAD_TYPES = new Set(['pcb_smtpad', 'pcb_plated_hole', 'pcb_hole'])
 
 /**
  * One pin of a part. `padIndex` is the place of its first pad in the file.
- * @typedef {{ name: string, padIndex: number, owner: import('./AltiumPcbPartIds.mjs').PcbPart | undefined }} PadPin
+ * `hints` lists its name, or nothing if the file states that it has none, and is
+ * absent if the name is not known.
+ * @typedef {{ name: string, hints: string[] | undefined, padIndex: number, owner: import('./AltiumPcbPartIds.mjs').PcbPart | undefined }} PadPin
  */
 
 /**
@@ -28,7 +30,7 @@ const PAD_TYPES = new Set(['pcb_smtpad', 'pcb_plated_hole', 'pcb_hole'])
  * historical adapter numbers unnamed pads through, places every pad on the top
  * side, and gives pads without a part to the first one. A source port stands
  * for a pin of a part, so pads of one part that share a name share their port.
- * A pad without a name is a pin of its own that states no number. A pad on a
+ * A pad without a name is a pin of its own whose list of names is empty. A pad on a
  * layer without copper is a drawing and no pin.
  */
 export class AltiumPcbPadProjection {
@@ -170,7 +172,9 @@ export class AltiumPcbPadProjection {
                 ''
             )
             const owner = owners.get(String(pad.componentIndex))
-            const pin = { name, padIndex, owner }
+            const isKnown = name || typeof pad.name === 'string'
+            const hints = isKnown ? [name].filter(Boolean) : undefined
+            const pin = { name, hints, padIndex, owner }
             // Only a part can have several pads on one pin.
             const key =
                 name && owner
@@ -218,7 +222,7 @@ export class AltiumPcbPadProjection {
             source_component_id: pin.owner?.sourceComponentId,
             // The format requires a name, which must not pass for a number.
             name: pin.name || 'Pad ' + (pin.padIndex + 1),
-            port_hints: pin.name ? [pin.name] : undefined,
+            port_hints: pin.hints && [...pin.hints],
             connected_source_net_ids: netIds,
             ...AltiumPinNumber.field(pin.name)
         })
@@ -316,7 +320,7 @@ export class AltiumPcbPadProjection {
                 ? {}
                 : {
                       pcb_port_id: pcbPortId,
-                      port_hints: pin.name ? [pin.name] : undefined
+                      port_hints: pin.hints && [...pin.hints]
                   }),
             ...(layer ? { layer } : {})
         })

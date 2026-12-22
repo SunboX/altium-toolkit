@@ -19,8 +19,9 @@ export class AltiumPcbPadNames {
     /**
      * Names the decoded pads of one board or footprint after their records.
      * The records are the retained source bytes of the pads in the same order.
-     * Pads whose records are not all known keep their rows as they are, since
-     * a name on the wrong pad is worse than none.
+     * A pad whose record states an empty name gets an empty one. Pads whose
+     * records are not all known keep their rows as they are, since a name on
+     * the wrong pad is worse than none.
      * @param {Record<string, any>[] | undefined} pads Freshly decoded pads.
      * @param {{ family?: string, parsed?: boolean, rawBase64?: string }[] | undefined} rawRecords Retained source records.
      * @returns {void}
@@ -35,21 +36,22 @@ export class AltiumPcbPadNames {
 
         for (const [index, pad] of pads.entries()) {
             const name = AltiumPcbPadNames.read(records[index].rawBase64)
-            if (name) pad.name = name
+            if (name !== null) pad.name = name
         }
     }
 
     /**
      * Reads the name that one pad record starts with.
      * @param {string | undefined} rawBase64 Bytes of the record.
-     * @returns {string} The name, or an empty text for a pad without one.
+     * @returns {string | null} The name, an empty text for a pad without one, or null if the bytes are no pad record.
      */
     static read(rawBase64) {
         const head = atob(String(rawBase64 || '').slice(0, HEAD_BASE64_LENGTH))
         const bytes = Uint8Array.from(head, (character) =>
             character.charCodeAt(0)
         )
-        if (bytes.length < TEXT_OFFSET || bytes[0] !== PAD_OBJECT_ID) return ''
+        if (bytes.length < TEXT_OFFSET || bytes[0] !== PAD_OBJECT_ID)
+            return null
 
         const blockLength = new DataView(bytes.buffer).getUint32(1, true)
         const textLength = Math.min(bytes[TEXT_LENGTH_OFFSET], blockLength - 1)

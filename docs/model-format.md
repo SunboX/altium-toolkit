@@ -313,7 +313,8 @@ selected policy flags. Room rows preserve name, unique id, members, and simple
 bounds when available.
 
 Decoded pads of boards and library footprints carry their `name` as the record
-states it, such as `1`, `01`, or `A1`. A pad without a name has no such field.
+states it, such as `1`, `01`, or `A1`. An empty `name` says that the pad has none.
+The field is absent only where the record of the pad cannot be told.
 
 In the Circuit JSON rows of a board, a `source_port` stands for a pin of a part:
 
@@ -322,9 +323,10 @@ In the Circuit JSON rows of a board, a `source_port` stands for a pin of a part:
   numbers, since `01` or `1E2` would name another pin when read as a number.
 - Pads of one part that share a name share one `source_port`. Each has a
   `pcb_port` of its own.
-- A pad without a name has a `source_port` of its own without `port_hints` and
-  `pin_number`. Its `name`, such as `Pad 12`, counts the pads of the file and is
-  no pin number.
+- A pad without a name has a `source_port` of its own. The `port_hints` of both
+  are empty, which tells it apart from a pad whose name is not known, and there is
+  no `pin_number`. The `name` of the port, such as `Pad 12`, counts the pads of the
+  file and is no pin number.
 - `layer` and `layers` name the copper layer of the pad: `top`, `bottom`, or for a
   pad on an inner layer its place in the stack, such as `inner2`. A pad on all
   layers without a hole has a `pcb_smtpad` on each of them with the shape that it

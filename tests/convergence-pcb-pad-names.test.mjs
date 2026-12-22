@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { AltiumPcbPadNames } from '../src/convergence/AltiumPcbPadNames.mjs'
+import { AltiumPcbPadProjection } from '../src/convergence/AltiumPcbPadProjection.mjs'
 import { OleCompoundDocumentWriter } from '../src/core/ole/OleCompoundDocumentWriter.mjs'
 import { Parser } from '../src/parser.mjs'
 
@@ -256,8 +257,8 @@ test('names that differ in their signs are different pins', () => {
 })
 
 /**
- * Verifies a pad without a name states none, neither a running number nor
- * the number of another pad.
+ * Verifies a pad without a name says that it has none, and states neither a
+ * running number nor the number of another pad.
  */
 test('pads without a name state no number', () => {
     const { native, rows } = board(
@@ -266,25 +267,56 @@ test('pads without a name state no number', () => {
     )
 
     assert.deepEqual(
-        native.pads.map((row) => 'name' in row),
-        [true, false, false]
+        native.pads.map((row) => row.name),
+        ['1', '', '']
     )
     assert.deepEqual(
         rows('pcb_smtpad').map((row) => row.port_hints),
-        [['1'], undefined, undefined]
+        [['1'], [], []]
     )
     assert.deepEqual(
-        rows('source_port').map((row) => [row.name, row.pin_number]),
+        rows('source_port').map((row) => [
+            row.name,
+            row.port_hints,
+            row.pin_number
+        ]),
         [
-            ['1', 1],
-            ['Pad 2', undefined],
-            ['Pad 3', undefined]
+            ['1', ['1'], 1],
+            ['Pad 2', [], undefined],
+            ['Pad 3', [], undefined]
         ]
     )
     assert.equal(
         new Set(rows('source_port').map((row) => row.source_port_id)).size,
         3
     )
+})
+
+/**
+ * Verifies only a pad that is known to have no name says so. One whose record
+ * cannot be told says nothing about it.
+ */
+test('pads whose name is not known do not claim to have none', () => {
+    const native = {
+        fileName: 'neutral-board.PcbDoc',
+        fileType: 'PcbDoc',
+        pcb: { pads: [{ layerId: TOP }, { layerId: TOP, name: '' }] }
+    }
+    const rows = native.pcb.pads.flatMap(() => [
+        { type: 'source_port' },
+        { type: 'pcb_port', layers: ['top'] },
+        { type: 'pcb_smtpad' }
+    ])
+    const projected = AltiumPcbPadProjection.project(rows, native)
+
+    for (const type of ['source_port', 'pcb_smtpad']) {
+        assert.deepEqual(
+            projected
+                .filter((row) => row.type === type)
+                .map((row) => row.port_hints),
+            [undefined, []]
+        )
+    }
 })
 
 /**
@@ -389,7 +421,7 @@ test('pads of library footprints carry their names', () => {
         ]),
         [
             ['BOX_A', ['1', 'B2']],
-            ['BOX_B', ['1', undefined]]
+            ['BOX_B', ['1', '']]
         ]
     )
 })
@@ -407,12 +439,14 @@ test('pad names are read within the bounds of their record', () => {
     assert.equal(read(pad(long)), long)
     assert.equal(read(pad(' A1 ')), 'A1')
     assert.equal(read(pad(Buffer.from([0x31, 0xb5]))), '1µ')
-    assert.equal(read([]), '')
-    assert.equal(read([2, 9, 0]), '')
-    assert.equal(read([3, 2, 0, 0, 0, 1, 0x31]), '')
+    assert.equal(read(pad('')), '')
+    assert.equal(read(pad('0')), '0')
+    assert.equal(read([]), null)
+    assert.equal(read([2, 9, 0]), null)
+    assert.equal(read([3, 2, 0, 0, 0, 1, 0x31]), null)
     // The text claims more bytes than its block holds.
     assert.equal(read([2, 2, 0, 0, 0, 9, 0x31, 0x32, 0x33]), '1')
-    assert.equal(AltiumPcbPadNames.read(undefined), '')
+    assert.equal(AltiumPcbPadNames.read(undefined), null)
 
     const pads = [{}, {}]
     const record = {

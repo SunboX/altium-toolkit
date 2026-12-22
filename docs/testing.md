@@ -191,7 +191,8 @@ The tests cover:
   limits of touching and on random sheets, and their place in the report
 - Names, sides, and owners of pads in the native and the canonical model of
   boards and library footprints: plain numbers, other names, shared names,
-  names with equal ids, pads without a name or a component, damaged records
+  names with equal ids, pads with an empty name, with one that is not known, or
+  without a component, damaged records
 - Nets of pads, vias, and pins without a track and with similar names; kind,
   layer, side, place, and variables of board texts, also in frames; place, angle,
   and file names of 3D models on both sides; and texts with a printable length
