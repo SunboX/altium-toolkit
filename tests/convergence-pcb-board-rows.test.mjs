@@ -378,6 +378,55 @@ test('texts in frames are held at the stated point', () => {
 })
 
 /**
+ * Verifies the filled area of inverted texts. One with a size of its own holds
+ * the letters as a text frame does, any other one reaches around them.
+ */
+test('inverted texts state their filled area', () => {
+    const inverted = (fields) =>
+        label('HOLES', {
+            componentIndex: 0,
+            fontType: 1,
+            isInverted: true,
+            marginBorderWidth: 20,
+            textboxRectWidth: 400,
+            textboxRectHeight: 200,
+            textboxRectJustification: 5,
+            ...fields
+        })
+    const [sized, around, plain, stroke] = board({
+        components: [part(0, 'U1')],
+        texts: [
+            inverted({ useInvertedRectangle: true }),
+            inverted({ useInvertedRectangle: false }),
+            inverted({ useInvertedRectangle: true, isInverted: false }),
+            inverted({ fontType: 0 })
+        ]
+    })('pcb_silkscreen_text')
+
+    assertPlace(sized.anchor_position, 1200, 1900)
+    assert.equal(sized.anchor_alignment, 'center')
+    assert.equal(sized.is_knockout, true)
+    assert.equal(sized.source_frame_width, 400 * MIL)
+    assert.equal(sized.source_frame_height, 200 * MIL)
+    assert.equal(sized.knockout_padding, undefined)
+    assertPlace(around.anchor_position, 1000, 2000)
+    assert.equal(around.anchor_alignment, 'bottom_left')
+    assert.equal(around.source_frame_width, undefined)
+    assert.deepEqual(around.knockout_padding, {
+        left: 20 * MIL,
+        top: 20 * MIL,
+        bottom: 20 * MIL,
+        right: 20 * MIL
+    })
+    assertPlace(plain.anchor_position, 1000, 2000)
+    assert.equal(plain.is_knockout, undefined)
+    assert.equal(plain.knockout_padding, undefined)
+    // Altium inverts no letters of stroke fonts.
+    assert.equal(stroke.is_knockout, undefined)
+    assert.equal(stroke.knockout_padding, undefined)
+})
+
+/**
  * Verifies variables that only the part and the layer can fill in, and that
  * an unknown one stays as it is written.
  */

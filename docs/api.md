@@ -554,7 +554,11 @@ The exporter surface is local-first and host-controlled:
   a number, and names that a storage cannot have are listed in `SectionKeys`.
   Pads take `holeLength` and `holeRotation` for a slot, counted from the pad, and
   `cornerRadius` for rounded corners. Texts take an `anchor` from `{ x: 0, y: 0 }`
-  at their lower left corner to `{ x: 1, y: 1 }`. `regions` are filled areas with
+  at their lower left corner to `{ x: 1, y: 1 }`. Texts with `isInverted: true` are
+  holes in a filled area. They are written in Arial, since Altium Designer inverts
+  TrueType fonts only; with a `strokeWidth` their capital letters are as high as
+  `height`. The area reaches `margin` around the letters, or has the size of `frame`
+  (`width` and `height`) and holds the text at its `anchor`. `regions` are filled areas with
   `points`, `holes`, and a `layerId`; cutouts are left out. Tracks, arcs, fills,
   and regions with `isKeepout: true` are written as keepouts, not as copper. What
   they keep away is everything, or what `keepoutTargets` lists (`tracks`, `vias`,

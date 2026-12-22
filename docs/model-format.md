@@ -512,6 +512,10 @@ Nets, texts, and 3D models of a board have rows too:
   point exactly, as notes know only the corners and the center.
 - `font_size` is the height that Altium states, `stroke_width` the pen of stroke
   fonts. `is_hidden` marks texts that the board does not show.
+- `is_knockout` marks a text whose letters are holes in a filled area. An area with a
+  size of its own holds the text as a frame does, and `source_frame_width` and
+  `source_frame_height` state its size. Any other area reaches `knockout_padding`
+  around the letters.
 - `source_layer` names the corresponding KiCad layer, such as `F.SilkS`, as in the
   rows of `kicad-toolkit`. The place in the stack tells the name of inner layers,
   such as `In2.Cu`. The multi-layer has none.

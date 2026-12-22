@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumArialLetters } from './AltiumArialLetters.mjs'
 import { AltiumByteWriter } from './AltiumByteWriter.mjs'
 import { AltiumFootprintRegions } from './AltiumFootprintRegions.mjs'
 import { AltiumKeepoutTargets } from './AltiumKeepoutTargets.mjs'
@@ -43,6 +44,9 @@ const FROM_RULES = 1
 
 /** Width of a stroke if a drawing states none, in mil. */
 const DEFAULT_STROKE = 10
+
+/** The value that says that a text has a TrueType font. */
+const TRUE_TYPE = 1
 
 /** The value that says that a text starts at its lower left corner. */
 const LOWER_LEFT = 3
@@ -333,15 +337,17 @@ export class AltiumFootprintRecords {
     }
 
     /**
-     * Builds a text in the stroke font.
+     * Builds a text in the stroke font. Altium Designer inverts the letters of
+     * TrueType fonts only, so an inverted text takes Arial.
      * @param {object} text Text with its place in mil.
      * @param {number} index Number of the text in the list of wide texts.
      * @returns {Uint8Array}
      */
     static #text(text, index) {
         const layer = AltiumLibraryLayers.of(text, LAYERS.overlay)
-        const height = AltiumFootprintRecords.#number(text.height, 40)
-        const place = AltiumFootprintRecords.#textCorner(text, height)
+        const height = AltiumFootprintRecords.#textHeight(text)
+        const frame = AltiumFootprintRecords.#textFrame(text)
+        const place = AltiumFootprintRecords.#textCorner(text, height, frame)
         const font = new AltiumByteWriter()
         for (const character of 'Arial') font.u8(character.charCodeAt(0), 0)
         const fontName = font.fill(64 - 10).toBytes()
@@ -353,12 +359,22 @@ export class AltiumFootprintRecords {
             .f64(AltiumFootprintRecords.#degrees(text.rotation))
             .u8(text.isMirrored ? 1 : 0)
             .mil(text.strokeWidth || height * 0.15)
-            .fill(6)
+            .fill(3)
+            .u8(text.isInverted ? TRUE_TYPE : 0)
+            .fill(2)
             .bytes(fontName)
-            .fill(5)
+            .u8(text.isInverted ? 1 : 0)
+            .mil(AltiumFootprintRecords.#textMargin(text, frame))
             .u32(index)
-            .fill(13)
-            .u8(LOWER_LEFT)
+            .fill(4)
+            .u8(frame ? 1 : 0)
+            .mil(frame?.width)
+            .mil(frame?.height)
+            .u8(
+                frame
+                    ? AltiumFootprintRecords.#justification(text.anchor)
+                    : LOWER_LEFT
+            )
             // Settings of a bar code, which a text states in any case.
             .fill(8)
             .mil(BAR_CODE_HEIGHT)
@@ -373,20 +389,81 @@ export class AltiumFootprintRecords {
     }
 
     /**
-     * Finds the lower left corner of a text, which Altium Designer stores.
+     * Returns the height that a text states. The height of a text with a pen
+     * is the one of its capital letters, which TrueType fonts do not state.
      * @param {object} text Text with its place in mil.
-     * @param {number} height Height of the text in mil.
+     * @returns {number}
+     */
+    static #textHeight(text) {
+        const height = AltiumFootprintRecords.#number(text.height, 40)
+        return text.isInverted && text.strokeWidth > 0
+            ? AltiumArialLetters.heightFor(height)
+            : height
+    }
+
+    /**
+     * Returns how far the filled area of an inverted text reaches around its
+     * letters. Without a stated margin it is the one that KiCad takes.
+     * @param {object} text Text with its place in mil.
+     * @param {object | null} frame Frame with a size of its own, which needs no margin.
+     * @returns {number}
+     */
+    static #textMargin(text, frame) {
+        if (!text.isInverted || frame) return 0
+        const margin = AltiumFootprintRecords.#number(text.margin, -1)
+        return margin >= 0
+            ? margin
+            : AltiumFootprintRecords.#number(text.height, 40) / 9 +
+                  AltiumFootprintRecords.#number(text.strokeWidth) / 2
+    }
+
+    /**
+     * Returns the filled area of an inverted text that states its size.
+     * @param {object} text Text with its place in mil.
+     * @returns {{ width: number, height: number } | null}
+     */
+    static #textFrame(text) {
+        const width = AltiumFootprintRecords.#number(text.frame?.width)
+        const height = AltiumFootprintRecords.#number(text.frame?.height)
+        return text.isInverted && width > 0 && height > 0
+            ? { width, height }
+            : null
+    }
+
+    /**
+     * Returns the number of the point that holds a text in its frame. They
+     * count down the left side, the middle, and the right side.
+     * @param {{ x?: number, y?: number }} [anchor] Point from 0 at the lower left corner up to 1.
+     * @returns {number}
+     */
+    static #justification({ x = 0, y = 0 } = {}) {
+        return Math.round(x * 2) * 3 + Math.round((1 - y) * 2) + 1
+    }
+
+    /**
+     * Finds the lower left corner of a text or of its frame, which Altium
+     * Designer stores.
+     * @param {object} text Text with its place in mil.
+     * @param {number} height Height that the text states, in mil.
+     * @param {{ width: number, height: number } | null} frame Frame with a size of its own.
      * @returns {{ x: number, y: number }}
      */
-    static #textCorner(text, height) {
+    static #textCorner(text, height, frame) {
         // A place for the comment takes the room of the comment itself.
         const shown = String(text.shownText ?? text.text)
-        const width = shown.length * height * CHARACTER_WIDTH
+        const size =
+            frame ??
+            (text.isInverted
+                ? {
+                      width: AltiumArialLetters.width(shown, height),
+                      height: AltiumArialLetters.capitalHeight(height)
+                  }
+                : { width: shown.length * height * CHARACTER_WIDTH, height })
         const { x: right = 0, y: up = 0 } = text.anchor || {}
         const radians =
             (AltiumFootprintRecords.#number(text.rotation) * Math.PI) / 180
-        const along = -right * width * (text.isMirrored ? -1 : 1)
-        const across = -up * height
+        const along = -right * size.width * (text.isMirrored ? -1 : 1)
+        const across = -up * size.height
         return {
             x:
                 AltiumFootprintRecords.#number(text.x) +

@@ -43,6 +43,35 @@ export class AltiumPcbTextAnchor {
             column: COLUMNS[column]
         }
     }
+
+    /**
+     * Resolves the anchor of the letters alone. The views place the filled
+     * area of an inverted text and find its letters themselves. The area holds
+     * its text as a text frame does.
+     * @param {Record<string, any>} text Native text.
+     * @returns {{ x: number, y: number, row: 'top' | 'center' | 'bottom', column: 'left' | 'center' | 'right' }} Place in mils.
+     */
+    static resolveLetters(text) {
+        return AltiumPcbTextAnchor.resolve(
+            AltiumPcbTextAnchor.filledFrame(text)
+                ? { ...text, isFrame: true }
+                : text
+        )
+    }
+
+    /**
+     * Returns the filled area of an inverted text that has a size of its own.
+     * @param {Record<string, any>} text Native text.
+     * @returns {{ width: number, height: number } | null} Size in mils.
+     */
+    static filledFrame(text) {
+        const width = Primitives.number(text.textboxRectWidth, 0)
+        const height = Primitives.number(text.textboxRectHeight, 0)
+        const isSized =
+            text.isInverted === true &&
+            (text.useInvertedRectangle === true || text.isFrame === true)
+        return isSized && width > 0 && height > 0 ? { width, height } : null
+    }
 }
 
 Object.freeze(AltiumPcbTextAnchor.prototype)

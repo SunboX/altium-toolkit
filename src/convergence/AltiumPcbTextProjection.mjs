@@ -64,7 +64,7 @@ export class AltiumPcbTextProjection {
         const type = AltiumPcbTextProjection.#type(text, part)
         const size = Primitives.milNumber(text.height, 0)
         const stroke = Primitives.milNumber(text.strokeWidth, 0)
-        const place = AltiumPcbTextAnchor.resolve(text)
+        const place = AltiumPcbTextAnchor.resolveLetters(text)
         const alignment =
             place.row === 'center' && place.column === 'center'
                 ? 'center'
@@ -102,11 +102,44 @@ export class AltiumPcbTextProjection {
             ...(stroke > 0 && text.fontType === STROKE_FONT
                 ? { stroke_width: stroke }
                 : {}),
-            ...(text.isInverted === true ? { is_knockout: true } : {}),
+            ...AltiumPcbTextProjection.#knockout(text),
             ...(TEXT_KINDS.has(text.role)
                 ? { source_text_kind: TEXT_KINDS.get(text.role) }
                 : {}),
             ...(layerName ? { source_layer: layerName } : {})
+        }
+    }
+
+    /**
+     * Tells that the letters are holes in a filled area, and how large it is.
+     * An area without a size of its own reaches around the letters.
+     * @param {Record<string, any>} text Native text.
+     * @returns {object}
+     */
+    static #knockout(text) {
+        // Altium draws the letters of stroke fonts as lines in any case.
+        if (text.isInverted !== true || text.fontType === STROKE_FONT) return {}
+        const frame = AltiumPcbTextAnchor.filledFrame(text)
+        if (frame) {
+            return {
+                is_knockout: true,
+                source_frame_width: Primitives.milNumber(frame.width, 0),
+                source_frame_height: Primitives.milNumber(frame.height, 0)
+            }
+        }
+        const margin = Primitives.milNumber(text.marginBorderWidth, -1)
+        return {
+            is_knockout: true,
+            ...(margin >= 0
+                ? {
+                      knockout_padding: {
+                          left: margin,
+                          top: margin,
+                          bottom: margin,
+                          right: margin
+                      }
+                  }
+                : {})
         }
     }
 

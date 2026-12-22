@@ -391,6 +391,80 @@ test('texts start left below the point that their place states', () => {
     )
 })
 
+test('inverted texts take the only kind of font that Altium inverts', () => {
+    const written = (fields) => {
+        const { records } = footprintOf(
+            part({
+                texts: [{ x: 0, y: 0, text: 'HH', height: 64, ...fields }]
+            })
+        )
+        const bytes = records[0].parts[0]
+        const [x, y, height] = AltiumLibraryReader.mils(bytes, 13, 3)
+        return {
+            place: [x, y].map(Math.round),
+            height,
+            isTrueType: bytes[43] === 1,
+            isInverted: bytes[110] === 1,
+            margin: AltiumLibraryReader.mils(bytes, 111, 1)[0],
+            isSized: bytes[123] === 1,
+            size: AltiumLibraryReader.mils(bytes, 124, 2),
+            point: bytes[132]
+        }
+    }
+    const inverted = { isInverted: true, margin: 20 }
+    const frame = { width: 400, height: 200 }
+
+    const plain = written({ margin: 20, frame })
+    assert.equal(plain.isTrueType, false)
+    assert.equal(plain.isInverted, false)
+    assert.deepEqual([plain.margin, plain.isSized], [0, false])
+
+    const around = written(inverted)
+    assert.equal(around.isTrueType, true)
+    assert.equal(around.isInverted, true)
+    assert.equal(around.isSized, false)
+    assert.deepEqual(
+        [around.place, around.height, around.margin],
+        [[0, 0], 64, 20]
+    )
+    // Capital letters of a pen are as high as the text, those of Arial are not.
+    const pen = written({ isInverted: true, strokeWidth: 10 })
+    assert.ok(Math.abs(pen.height - 99.8) < 0.1)
+    assert.ok(Math.abs(pen.margin - (64 / 9 + 5)) < 0.001)
+    // Two letters of 0.722 with a font size of 57.3 and capitals of 41.
+    const middle = { x: 0.5, y: 0.5 }
+    assert.deepEqual(written({ ...inverted, anchor: middle }).place, [-41, -21])
+    assert.deepEqual(
+        written({ ...inverted, anchor: middle, isMirrored: true }).place,
+        [41, -21]
+    )
+
+    // A frame lies with its corner at the place, and tells where its text is.
+    const points = [0, 0.5, 1].flatMap((x) =>
+        [1, 0.5, 0].map((y) =>
+            written({ ...inverted, frame, anchor: { x, y } })
+        )
+    )
+    assert.deepEqual(
+        points.map(({ point }) => point),
+        [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    )
+    assert.ok(points.every(({ isSized }) => isSized))
+    assert.deepEqual(points[4].size, [400, 200])
+    assert.deepEqual(points[4].place, [-200, -100])
+    assert.deepEqual(points[6].place, [-400, -200])
+    assert.deepEqual(
+        written({
+            ...inverted,
+            frame,
+            anchor: { x: 1, y: 1 },
+            rotation: 90,
+            isMirrored: true
+        }).place,
+        [200, 400]
+    )
+})
+
 test('footprints embed STEP files with their checksum and a body', () => {
     const { records, streams } = footprintOf(
         part(
