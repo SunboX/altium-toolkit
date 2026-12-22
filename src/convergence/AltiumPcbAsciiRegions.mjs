@@ -163,10 +163,6 @@ export class AltiumPcbAsciiRegions {
             AltiumPcbBinaryStreams.join([
                 Primitive.bytes(head),
                 AltiumPcbBinaryStreams.block(text),
-                // The reader of regions leaves out one zero byte in front
-                // of the contour. Without this byte it would take the first
-                // one of a count like 256, and lose all further regions.
-                new Uint8Array(objectId === REGION ? 1 : 0),
                 contour,
                 ...holes.map((hole) => AltiumPcbAsciiRegions.#points(hole))
             ])

@@ -164,10 +164,17 @@ export class FakePcbBoard {
 
     /**
      * Parses a board made of fake records.
-     * @param {{ board?: Record<string, string | number>, components?: Buffer[], texts?: Buffer[], pads?: Buffer[], tracks?: Buffer[] }} records Records by kind.
+     * @param {{ board?: Record<string, string | number>, components?: Buffer[], texts?: Buffer[], pads?: Buffer[], tracks?: Buffer[], streams?: [string, Buffer][] }} records Records by kind, and further streams of the file.
      * @returns {{ native: Record<string, any>, rows: (type: string) => Record<string, any>[], model: Record<string, any>[] }} Native document and canonical rows.
      */
-    static parse({ board, components = [], texts, pads, tracks }) {
+    static parse({
+        board,
+        components = [],
+        texts,
+        pads,
+        tracks,
+        streams = []
+    }) {
         const counted = (name, records) => {
             if (!records) return []
             const count = Buffer.alloc(4)
@@ -184,7 +191,8 @@ export class FakePcbBoard {
                 ['Components6/Data', Buffer.concat(components)],
                 ...counted('Texts6', texts),
                 ...counted('Pads6', pads),
-                ...counted('Tracks6', tracks)
+                ...counted('Tracks6', tracks),
+                ...streams
             ]
         })
         const { extensions, model } = Parser.parse(

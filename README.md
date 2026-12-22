@@ -139,6 +139,8 @@ wires, and nets refer to each other without ambiguity.
   text shows, and pads on layers without copper as paste or drawing
 - Boards in Altium's text format with everything they draw: pads, tracks, arcs,
   vias, fills, texts, regions, and the bodies of parts
+- All regions of binary boards and footprints, whatever their number of corners;
+  a damaged region costs only itself and is reported
 - Explicit large native extensions are captured once as bounded immutable
   CircuitJSON document data and survive the shared worker protocol
 - Machine-readable capability inventory, packed conformance harness,

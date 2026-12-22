@@ -201,6 +201,9 @@ The tests cover:
 - Pads on layers without copper: every kind of layer, shapes, turns, holes, pads
   without a part, and the copper pads behind them; places of inner layers
 - Numbers of schematic pins that are not numeric, and pins without a number
+- Regions with 255, 256, 257, 512, and more corners, with and without a zero
+  byte in front of the contour, with holes, arcs, and bytes at the end, in boards
+  and footprints; damaged records and broken frames between them
 - Boards in the text format: every kind of drawn object with its links, units,
   layer names, pad shapes and mask openings, contours with arcs and holes,
   strings by character codes and over several lines, parameters of parts,

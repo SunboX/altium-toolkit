@@ -6,6 +6,7 @@ import { AltiumPcbAsciiBoard } from './AltiumPcbAsciiBoard.mjs'
 import { AltiumPcbComponentComments } from './AltiumPcbComponentComments.mjs'
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
+import { AltiumPcbRegionRecords } from './AltiumPcbRegionRecords.mjs'
 import { AltiumPcbTextDesignators } from './AltiumPcbTextDesignators.mjs'
 import { AltiumPcbTextRecords } from './AltiumPcbTextRecords.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
@@ -46,6 +47,10 @@ export class AltiumPcbBodyRecordReader {
         report?.('decode')
         const extraction = PcbStreamExtractor.extractFromStreams(streams)
         AltiumPcbStackThickness.normalizeLayers(extraction.records)
+        const regionWarnings = AltiumPcbRegionRecords.applyToBoard(
+            streams,
+            extraction
+        )
         const bodies = AltiumPcbBodyRecordReader.read(streams)
         if (bodies) extraction.embeddedModels.componentBodies = bodies
         const texts = AltiumPcbTextRecords.read(streams, extraction)
@@ -74,6 +79,7 @@ export class AltiumPcbBodyRecordReader {
             extraction.records,
             extraction
         )
+        document.diagnostics.push(...regionWarnings)
         const copperLayerIds = AltiumPcbCopperLayers.read(extraction.records)
         if (copperLayerIds.length) document.pcb.copperLayerIds = copperLayerIds
         if (textStreams) AltiumPcbAsciiBoard.describeSource(document)

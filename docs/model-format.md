@@ -469,6 +469,20 @@ topology/corners/priority, fanout, length, matched length, solder-mask sliver,
 silkscreen clearances, component clearance, annular ring, vias-under-SMD,
 testpoint style, and testpoint usage rules.
 
+Regions of binary boards are read by the lengths and counts of their records:
+
+- The length in front of a record leads to the next one, whatever it holds. A
+  record whose counts exceed its length is left out. The warning
+  `pcb.region.unreadable-record` then states how many of how many are missing,
+  and the record stays in `rawRecords` with `parsed: false`.
+- The facts of a region end with a zero byte, which their length may or may not
+  count. The contour begins where its count of corners and those of the holes
+  add up to the length of the record.
+- Regions of footprints follow the same rules. A damaged one stays in
+  `unknownRecords`.
+- The historical `PcbBinaryPrimitiveParser.parseRegionStream()` of `/extensions`
+  is unchanged and still ends at a contour with 256, 512, … corners.
+
 Board-planning regions are decoded separately from copper regions through
 `pcb.boardRegions`. These entries retain their contour geometry and now add
 rigid-flex semantics from BoardRegions/Data properties: `objectKind`, `name`,
