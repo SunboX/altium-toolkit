@@ -27,6 +27,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   historical parser and read every record once, straight from its stream
 - Names of pads and numbers of pins as the source states them, in the native and
   the canonical model
+- Nets of pads and vias, texts, and embedded 3D models of boards in the canonical
+  model
 - OLE and binary stream helpers needed by parser recovery
 - Schematic SVG rendering
 - PCB SVG rendering

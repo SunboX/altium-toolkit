@@ -60,7 +60,10 @@ const SHARED_EXTENSION_EXPORTS = [
     'SpiceCompatibilityPreprocessor',
     'SpiceSimulationService'
 ]
-const ALTIUM_CONVERGENCE_EXTENSION_EXPORTS = ['AltiumExtensionResolver']
+const ALTIUM_CONVERGENCE_EXTENSION_EXPORTS = [
+    'AltiumExtensionResolver',
+    'AltiumPcbModelFiles'
+]
 
 test('package exposes the common layout plus namespaced native assets only', async () => {
     const pkg = JSON.parse(

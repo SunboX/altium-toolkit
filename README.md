@@ -131,6 +131,8 @@ wires, and nets refer to each other without ambiguity.
   halves the time that large sheets take to parse
 - Pads and pins with the names and numbers of the source, such as `1` or `A1`, so
   the pins of a symbol find the pads of their footprint
+- Boards whose CircuitJSON rows state the net of every pad and via, all texts, and
+  the 3D models that the file carries
 - Explicit large native extensions are captured once as bounded immutable
   CircuitJSON document data and survive the shared worker protocol
 - Machine-readable capability inventory, packed conformance harness,

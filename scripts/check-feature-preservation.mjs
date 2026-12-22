@@ -82,7 +82,10 @@ const SHARED_EXTENSION_EXPORTS = Object.freeze([
     'SpiceCompatibilityPreprocessor',
     'SpiceSimulationService'
 ])
-const CONVERGENCE_EXTENSION_EXPORTS = Object.freeze(['AltiumExtensionResolver'])
+const CONVERGENCE_EXTENSION_EXPORTS = Object.freeze([
+    'AltiumExtensionResolver',
+    'AltiumPcbModelFiles'
+])
 
 /**
  * Validates maintained APIs against 1.1.41 and packed source against the candidate.

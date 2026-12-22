@@ -188,6 +188,10 @@ The tests cover:
 - Names, sides, and owners of pads in the native and the canonical model of
   boards and library footprints: plain numbers, other names, shared names,
   names with equal ids, pads without a name or a component, damaged records
+- Nets of pads, vias, and pins without a track and with similar names; kind,
+  layer, side, place, and variables of board texts, also in frames; place, angle,
+  and file names of 3D models on both sides; and texts with a printable length
+  or Western letters
 - Numbers of schematic pins that are not numeric, and pins without a number
 - Worker auto-fallback authorization and visible parser/protocol failures
 - CircuitJSON conversion with exactly one native parse per request

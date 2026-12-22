@@ -191,3 +191,20 @@ test('3D scene components carry the comment as their value', () => {
         { R1: '4k7', J1: '' }
     )
 })
+
+test('PCB texts are read without their length and with Western letters', () => {
+    const long = 'A text whose length is a printable character'
+    const latin = Buffer.concat([
+        textRecord(0, 'Pr').subarray(0, -2),
+        Buffer.from([0xfc, 0xb5])
+    ])
+    const rows = parseBoard(
+        [componentRecord('R1')],
+        [textRecord(0, long), latin, textRecord(0, 'OK', { payloadSize: 110 })]
+    ).model.filter((row) => row.type === 'pcb_silkscreen_text')
+
+    assert.deepEqual(
+        rows.map((row) => row.text),
+        [long, 'üµ', 'OK']
+    )
+})

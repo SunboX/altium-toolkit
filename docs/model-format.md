@@ -323,6 +323,36 @@ In the Circuit JSON rows of a board, a `source_port` stands for a pin of a part:
 - `layer` and `layers` name the side the pad lies on, following its layer number.
 - Pads that belong to no part name no component.
 
+Nets, texts, and 3D models of a board have rows too:
+
+- `source_net_id` on pads and vias names their net, also where no track reaches
+  them. Holes without copper have none. A `source_port` lists the nets of all its
+  pads in `connected_source_net_ids`. Nets whose names differ only in characters
+  that an id does not keep, such as `+5V` and `-5V`, have different ids.
+- Texts of a part are `pcb_silkscreen_text`, `pcb_copper_text`, or, on all other
+  layers, `pcb_fabrication_note_text`. `source_text_kind` marks its `reference` and
+  its `value`. Texts of the board are `pcb_note_text`.
+- `anchor_position` is the lower left corner of a text. A text in a frame stands
+  at the point of the frame that holds it. `source_anchor_alignment` names this
+  point exactly, as notes know only the corners and the center.
+- `font_size` is the height that Altium states, `stroke_width` the pen of stroke
+  fonts. `is_hidden` marks texts that the board does not show.
+- `source_layer` names the corresponding KiCad layer, such as `F.SilkS`, as in the
+  rows of `kicad-toolkit`. Internal planes and the multi-layer have none.
+- `.Designator`, `.Comment`, and `.Layer_Name` are filled in from the part and the
+  layer of the text. Other special strings stay as the board parser resolves
+  them.
+- A `cad_component` stands for each 3D body of a part whose file is in the board.
+  `model_offset` and `model_rotation` tell how the model lies in the footprint, as
+  KiCad counts it. Extruded bodies have no file and no row. The files themselves
+  stay in the native model, where `AltiumPcbModelFiles` lists them.
+
+As in the other rows of Altium boards, `y` points down and angles count
+clockwise.
+
+Texts of boards are read by the length that their record states, or from the
+table of wide strings, so letters of all scripts survive.
+
 Boards in Altium's text format keep their pads, tracks, arcs, vias, and fills in
 text records, which are not read yet.
 

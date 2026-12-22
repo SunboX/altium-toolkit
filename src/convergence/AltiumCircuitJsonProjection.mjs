@@ -5,8 +5,7 @@ import { CircuitJsonDistinctIds } from '../core/circuit-json/CircuitJsonDistinct
 import { CircuitJsonModelAdapterPrimitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
 import { AltiumSchematicPinConnectivity } from '../core/circuit-json/AltiumSchematicPinConnectivity.mjs'
 import { CircuitJsonSchematicGraphicBuilder } from '../core/circuit-json/CircuitJsonSchematicGraphicBuilder.mjs'
-import { AltiumPcbPadProjection } from './AltiumPcbPadProjection.mjs'
-import { AltiumPcbRoutingProjection } from './AltiumPcbRoutingProjection.mjs'
+import { AltiumPcbProjection } from './AltiumPcbProjection.mjs'
 import { AltiumSchematicCoordinateProjection } from './AltiumSchematicCoordinateProjection.mjs'
 import { AltiumSchematicNetIdentity } from './AltiumSchematicNetIdentity.mjs'
 import { AltiumSchematicPartIdentity } from './AltiumSchematicPartIdentity.mjs'
@@ -32,10 +31,7 @@ export class AltiumCircuitJsonProjection {
      */
     static project(adapted, native) {
         if (native?.pcb) {
-            adapted = AltiumPcbPadProjection.project(
-                AltiumPcbRoutingProjection.project(adapted, native),
-                native
-            )
+            adapted = AltiumPcbProjection.project(adapted, native)
         }
         const nativeSchematic = native?.schematic
         if (!nativeSchematic) {

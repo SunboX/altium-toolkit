@@ -50,22 +50,28 @@ export class AltiumPcbTextRecords {
             const end = tail + 4 + view.getUint32(tail, true)
             if (end > bytes.length) return null
 
+            const content = AltiumPcbTextRecords.#content(
+                view,
+                { start, size, tail, end },
+                extraction.wideStrings?.byIndex
+            )
             let text
             if (decoded.length === count) {
                 text = decoded[index]
             } else {
-                // Empty strings have no decoded row. Decode their bounded
-                // frames individually so subsequent roles never shift owners.
+                // Empty strings have no decoded row, and neither have texts
+                // without a plain letter. Decode their bounded frames
+                // individually so subsequent roles never shift owners.
                 const key =
                     size >= 119 ? view.getUint32(start + 115, true) : null
-                const wideText = extraction.wideStrings?.byIndex?.[key]
                 text = PcbTextPrimitiveParser.parseTextStream(
                     ONE_RECORD,
                     bytes.subarray(offset, end),
-                    { wideStrings: wideText ? { [key]: wideText } : {} }
+                    { wideStrings: content ? { [key]: content } : {} }
                 )[0]
             }
-            if (text) {
+            if (text && content) {
+                text = { ...text, text: content }
                 texts.push(
                     size < 123
                         ? text
@@ -81,6 +87,38 @@ export class AltiumPcbTextRecords {
             offset = end
         }
         return offset === bytes.length ? texts : null
+    }
+
+    /**
+     * Reads the characters of one text. The table of wide strings holds them
+     * in full. The record itself states their number in front of them, which
+     * must not pass for a character, and knows Western letters only.
+     * @param {DataView} view Text stream.
+     * @param {{ start: number, size: number, tail: number, end: number }} frame Place of the record in the stream.
+     * @param {Record<string, string> | undefined} wideStrings Wide strings by index.
+     * @returns {string}
+     */
+    static #content(view, { start, size, tail, end }, wideStrings) {
+        const wide =
+            size >= 119
+                ? wideStrings?.[view.getUint32(start + 115, true)]
+                : undefined
+        const from = tail + 5
+        const length = from <= end ? view.getUint8(from - 1) : 0
+        const text =
+            wide ||
+            new TextDecoder('windows-1252').decode(
+                new Uint8Array(
+                    view.buffer,
+                    view.byteOffset + from,
+                    Math.max(0, Math.min(length, end - from))
+                )
+            )
+
+        return text
+            .replace(/\u0000/gu, '')
+            .replace(/\r\n?/gu, '\n')
+            .trim()
     }
 
     /** Resolves the text role independently of the selected stroke font. */

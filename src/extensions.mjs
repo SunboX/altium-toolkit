@@ -4,6 +4,7 @@
 export * from 'circuitjson-toolkit/extensions'
 
 export { AltiumExtensionResolver } from './convergence/AltiumExtensionResolver.mjs'
+export { AltiumPcbModelFiles } from './convergence/AltiumPcbModelFiles.mjs'
 export { PcbScene3dBuilder } from './convergence/PcbScene3dBuilder.mjs'
 export { PcbScene3dModelRegistry } from './convergence/PcbScene3dModelRegistry.mjs'
 export { PcbScene3dScenePreparator } from './convergence/PcbScene3dScenePreparator.mjs'

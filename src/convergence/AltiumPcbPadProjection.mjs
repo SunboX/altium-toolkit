@@ -4,6 +4,7 @@
 import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
 import { CircuitJsonDistinctIds } from '../core/circuit-json/CircuitJsonDistinctIds.mjs'
 import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
+import { AltiumPcbPartIds } from './AltiumPcbPartIds.mjs'
 import { AltiumPinNumber } from './AltiumPinNumber.mjs'
 
 const PAD_TYPES = new Set(['pcb_smtpad', 'pcb_plated_hole', 'pcb_hole'])
@@ -15,7 +16,7 @@ const PAD_TYPES = new Set(['pcb_smtpad', 'pcb_plated_hole', 'pcb_hole'])
 
 /**
  * What the rows of one pad state.
- * @typedef {{ pin: PadPin, sourcePortId: string, pcbPortId: string, side: 'top' | 'bottom' }} PadPlace
+ * @typedef {{ pin: PadPin, sourcePortId: string, pcbPortId: string, netIds: string[] | undefined, side: 'top' | 'bottom' }} PadPlace
  */
 
 /**
@@ -41,8 +42,9 @@ export class AltiumPcbPadProjection {
         )
         const pins = AltiumPcbPadProjection.#pins(
             pads,
-            AltiumPcbPadProjection.#owners(idScope, native.pcb)
+            AltiumPcbPartIds.byKey(idScope, native.pcb)
         )
+        const nets = AltiumPcbPadProjection.#nets(elements, pins)
         const ids = AltiumPcbPadProjection.#portIds(idScope, pins)
         const rows = []
         let padIndex = 0
@@ -64,6 +66,7 @@ export class AltiumPcbPadProjection {
                 pin,
                 sourcePortId: ids.source.get(pin),
                 pcbPortId: ids.pcb[padIndex],
+                netIds: nets.get(pin),
                 side: AltiumPcbPadProjection.#side(pads[padIndex])
             }
             if (pin.padIndex === padIndex) {
@@ -81,27 +84,21 @@ export class AltiumPcbPadProjection {
     }
 
     /**
-     * Lists the ids that the adapter gives the parts of the board.
-     * @param {string} idScope Document id scope.
-     * @param {Record<string, any>} pcb Native board.
-     * @returns {Map<string, { pcbComponentId: string, sourceComponentId: string }>} Ids by component key.
+     * Collects the nets of every pin. Its pads can be on several nets.
+     * @param {object[]} elements Rows emitted by the native adapter.
+     * @param {PadPin[]} pins Pins in the order of the pads.
+     * @returns {Map<PadPin, string[]>} Net ids by pin.
      */
-    static #owners(idScope, pcb) {
-        const id = (type, component, index) =>
-            Primitives.id(idScope, [
-                type,
-                component.designator || component.name || index
-            ])
+    static #nets(elements, pins) {
+        const nets = new Map()
+        const pads = elements.filter((element) => PAD_TYPES.has(element.type))
 
-        return new Map(
-            Primitives.array(pcb.components).map((component, index) => [
-                Primitives.componentKey(component, index),
-                {
-                    pcbComponentId: id('pcb_component', component, index),
-                    sourceComponentId: id('source_component', component, index)
-                }
-            ])
-        )
+        for (const [padIndex, pin] of pins.entries()) {
+            const id = pads[padIndex]?.source_net_id
+            if (id) nets.set(pin, [...new Set([...(nets.get(pin) || []), id])])
+        }
+
+        return nets
     }
 
     /**
@@ -182,7 +179,7 @@ export class AltiumPcbPadProjection {
      * @param {PadPlace} place Pin and ports of its first pad.
      * @returns {object}
      */
-    static #sourcePort(row, { pin, sourcePortId }) {
+    static #sourcePort(row, { pin, sourcePortId, netIds }) {
         const { pin_number: countedNumber, ...port } = row
 
         return AltiumPcbPadProjection.#withoutOpenFields({
@@ -192,6 +189,7 @@ export class AltiumPcbPadProjection {
             // The format requires a name, which must not pass for a number.
             name: pin.name || 'Pad ' + (pin.padIndex + 1),
             port_hints: pin.name ? [pin.name] : undefined,
+            connected_source_net_ids: netIds,
             ...AltiumPinNumber.field(pin.name)
         })
     }

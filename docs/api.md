@@ -291,8 +291,8 @@ I/O; asset and simulation runtimes are injected explicitly.
 
 The complete 1.1.41 namespace remains available from the explicit extension
 entrypoint. Its 167 native exports are combined, without collisions, with the
-37 source-neutral CircuitJSON extension helpers and
-`AltiumExtensionResolver` for 205 total extension exports. The generated
+37 source-neutral CircuitJSON extension helpers, `AltiumExtensionResolver`, and
+`AltiumPcbModelFiles` for 206 total extension exports. The generated
 [migration guide](migration.md) maps every historical native export, member,
 worker, stylesheet, and implementation contract.
 
@@ -316,6 +316,11 @@ const nativeModel = AltiumExtensionResolver.nativeModel(document)
 
 The resolver returns `null` when the extension was not selected and never
 attaches native fields to the canonical document.
+
+`AltiumPcbModelFiles.list(document)` returns the STEP files that a board carries
+for its parts, as `{ name, relativePath, format, text }`. Each has the name that
+the `cad_component` rows of the board state in `model_step_url` and
+`model_asset`. It needs the native model and returns an empty list without it.
 
 Validated canonical documents own selected native extensions as a separate,
 bounded immutable snapshot. Large native renderer graphs are captured once at
