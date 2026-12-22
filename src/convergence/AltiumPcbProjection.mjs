@@ -8,10 +8,11 @@ import { AltiumPcbPadProjection } from './AltiumPcbPadProjection.mjs'
 import { AltiumPcbPartIds } from './AltiumPcbPartIds.mjs'
 import { AltiumPcbRoutingProjection } from './AltiumPcbRoutingProjection.mjs'
 import { AltiumPcbTextProjection } from './AltiumPcbTextProjection.mjs'
+import { AltiumPcbViaProjection } from './AltiumPcbViaProjection.mjs'
 
 /**
  * Completes the board rows of the historical adapter with what the native
- * board states about nets, pads, texts, and 3D models.
+ * board states about nets, copper layers, pads, texts, and 3D models.
  */
 export class AltiumPcbProjection {
     /**
@@ -32,7 +33,10 @@ export class AltiumPcbProjection {
             adapted
         )
         const rows = AltiumPcbPadProjection.project(
-            AltiumPcbRoutingProjection.project(connected, native),
+            AltiumPcbRoutingProjection.project(
+                AltiumPcbViaProjection.project(connected, pcb),
+                native
+            ),
             native
         )
         const board = rows.find((row) => row.type === 'pcb_board')

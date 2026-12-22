@@ -3,6 +3,7 @@
 
 import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
 import { CircuitJsonDistinctIds } from '../core/circuit-json/CircuitJsonDistinctIds.mjs'
+import { CircuitJsonModelAdapterPcbElements as PcbElements } from '../core/circuit-json/CircuitJsonModelAdapterPcbElements.mjs'
 import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 import { AltiumPcbPadDrawing } from './AltiumPcbPadDrawing.mjs'
@@ -18,7 +19,7 @@ const PAD_TYPES = new Set(['pcb_smtpad', 'pcb_plated_hole', 'pcb_hole'])
 
 /**
  * What the rows of one pad state.
- * @typedef {{ pin: PadPin, sourcePortId: string, pcbPortId: string, netIds: string[] | undefined, layer: string }} PadPlace
+ * @typedef {{ pin: PadPin, sourcePortId: string, pcbPortId: string, netIds: string[] | undefined, layers: string[] }} PadPlace
  */
 
 /**
@@ -71,7 +72,7 @@ export class AltiumPcbPadProjection {
                     sourcePortId: ids.source.get(pin),
                     pcbPortId: ids.pcb.get(padIndex),
                     netIds: nets.get(pin),
-                    layer: AltiumPcbPadProjection.#layer(nativePad, layers)
+                    layers: AltiumPcbPadProjection.#layers(nativePad, layers)
                 }
                 if (pin.padIndex === padIndex) {
                     rows.push(
@@ -80,7 +81,7 @@ export class AltiumPcbPadProjection {
                 }
                 rows.push(
                     AltiumPcbPadProjection.#pcbPort(pcbPort, place),
-                    AltiumPcbPadProjection.#pad(pad, place)
+                    ...AltiumPcbPadProjection.#pads(pad, nativePad, place)
                 )
             } else {
                 rows.push(
@@ -225,26 +226,84 @@ export class AltiumPcbPadProjection {
     /**
      * Corrects the board port of one pad.
      * @param {Record<string, any>} row Adapter row.
-     * @param {PadPlace} place Pin, ports, and layer of the pad.
+     * @param {PadPlace} place Pin, ports, and layers of the pad.
      * @returns {object}
      */
-    static #pcbPort(row, { pin, sourcePortId, pcbPortId, layer }) {
+    static #pcbPort(row, { pin, sourcePortId, pcbPortId, layers }) {
         return AltiumPcbPadProjection.#withoutOpenFields({
             ...row,
             pcb_port_id: pcbPortId,
             source_port_id: sourcePortId,
             pcb_component_id: pin.owner?.pcbComponentId,
-            layers: row.layers.length > 1 ? row.layers : [layer]
+            layers: row.layers.length > 1 ? row.layers : layers
         })
+    }
+
+    /**
+     * Corrects one pad or hole. A row without a hole knows one layer, so a pad
+     * on several layers has a row on each of them, all with the same port. The
+     * first one keeps the id.
+     * @param {Record<string, any>} row Adapter row, with the shape on the top.
+     * @param {Record<string, any>} pad Native pad.
+     * @param {PadPlace} place Pin, ports, and layers of the pad.
+     * @returns {object[]}
+     */
+    static #pads(row, pad, place) {
+        if (row.type !== 'pcb_smtpad') {
+            return [AltiumPcbPadProjection.#pad(row, place)]
+        }
+
+        return place.layers.map((layer, index) =>
+            AltiumPcbPadProjection.#pad(
+                index
+                    ? {
+                          ...AltiumPcbPadProjection.#shapeOn(row, pad, layer),
+                          pcb_smtpad_id: row.pcb_smtpad_id + '_' + layer
+                      }
+                    : row,
+                place,
+                layer
+            )
+        )
+    }
+
+    /**
+     * Gives the row of a pad the shape that it has below the top.
+     * @param {Record<string, any>} row Adapter row, with the shape on the top.
+     * @param {Record<string, any>} pad Native pad.
+     * @param {string} layer Name of the layer.
+     * @returns {object}
+     */
+    static #shapeOn(row, pad, layer) {
+        const side = layer === 'bottom' ? 'Bottom' : 'Mid'
+        const { source_net_id: netId } = row
+        const shaped = PcbElements.smtPad(
+            '',
+            {
+                ...pad,
+                sizeTopX: pad['size' + side + 'X'] || pad.sizeTopX,
+                sizeTopY: pad['size' + side + 'Y'] || pad.sizeTopY,
+                shapeTopName: pad['shape' + side + 'Name'] || pad.shapeTopName
+            },
+            0,
+            row.pcb_component_id,
+            row.pcb_port_id,
+            { x: row.x, y: row.y },
+            layer,
+            row.port_hints
+        )
+
+        return { ...shaped, ...(netId ? { source_net_id: netId } : {}) }
     }
 
     /**
      * Corrects one pad or hole. A hole without copper has no port.
      * @param {Record<string, any>} row Adapter row.
-     * @param {PadPlace} place Pin, ports, and layer of the pad.
+     * @param {PadPlace} place Pin and ports of the pad.
+     * @param {string} [layer] Copper layer of a pad without a hole.
      * @returns {object}
      */
-    static #pad(row, { pin, pcbPortId, layer }) {
+    static #pad(row, { pin, pcbPortId }, layer) {
         return AltiumPcbPadProjection.#withoutOpenFields({
             ...row,
             pcb_component_id: pin.owner?.pcbComponentId,
@@ -254,26 +313,27 @@ export class AltiumPcbPadProjection {
                       pcb_port_id: pcbPortId,
                       port_hints: pin.name ? [pin.name] : undefined
                   }),
-            ...(row.type === 'pcb_smtpad' ? { layer } : {})
+            ...(layer ? { layer } : {})
         })
     }
 
     /**
-     * Names the copper layer of a pad. Native pads state their layer by its
+     * Names the copper layers of a pad. Native pads state their layer by its
      * number only.
      * @param {Record<string, any>} pad Native pad.
      * @param {AltiumPcbCopperLayers} layers Copper layers of the board.
-     * @returns {string}
+     * @returns {string[]}
      */
-    static #layer(pad, layers) {
+    static #layers(pad, layers) {
         const layerId = pad.layerId ?? pad.layerCode
-        if (AltiumPcbCopperLayers.isInner(layerId)) {
-            return layers.innerName(layerId)
-        }
+        if (PcbLayerGroups.isMultiLayer(layerId)) return layers.names
 
-        return Primitives.side(
-            pad.layer || PcbLayerGroups.describeLayer(layerId).side
-        )
+        return [
+            layers.name(layerId) ||
+                Primitives.side(
+                    pad.layer || PcbLayerGroups.describeLayer(layerId).side
+                )
+        ]
     }
 
     /**

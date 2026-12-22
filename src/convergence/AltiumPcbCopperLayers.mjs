@@ -6,6 +6,7 @@ import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
 
 const BOARD_STREAM = 'Board6/Data'
 const TOP_LAYER = 1
+const BOTTOM_LAYER = 32
 
 // Circuit JSON knows six inner layers.
 const LAST_INNER_LAYER = 6
@@ -71,19 +72,102 @@ export class AltiumPcbCopperLayers {
     }
 
     /**
-     * Names one inner layer. On a board that does not state its stack, the
-     * number of the layer has to stand for its place.
+     * Names every copper layer from the top to the bottom.
+     * @returns {string[]}
+     */
+    get names() {
+        return this.#distinctNames([
+            TOP_LAYER,
+            ...this.#innerLayers,
+            BOTTOM_LAYER
+        ])
+    }
+
+    /**
+     * Names one copper layer.
+     * @param {unknown} layerId Altium layer number.
+     * @returns {string} Name, or an empty text for a layer without copper.
+     */
+    name(layerId) {
+        if (PcbLayerGroups.isTopCopper(layerId)) return 'top'
+        if (PcbLayerGroups.isBottomCopper(layerId)) return 'bottom'
+
+        return AltiumPcbCopperLayers.isInner(layerId)
+            ? this.innerName(layerId)
+            : ''
+    }
+
+    /**
+     * Names one inner layer.
      * @param {unknown} layerId Altium layer number.
      * @returns {string} Name such as `inner1`.
      */
     innerName(layerId) {
+        return 'inner' + Math.min(this.#innerPlace(layerId), LAST_INNER_LAYER)
+    }
+
+    /**
+     * Names one inner layer as KiCad does, which counts all of them.
+     * @param {unknown} layerId Altium layer number.
+     * @returns {string} Name such as `In1.Cu`.
+     */
+    innerKicadName(layerId) {
+        return 'In' + this.#innerPlace(layerId) + '.Cu'
+    }
+
+    /**
+     * Names the two layers at which a via ends, the upper one first. A via
+     * that does not state both of them goes through the board.
+     * @param {unknown} startId Altium number of one layer.
+     * @param {unknown} endId Altium number of the other layer.
+     * @returns {string[]}
+     */
+    span(startId, endId) {
+        const ends = [startId, endId]
+        if (!ends.every((layerId) => this.name(layerId))) {
+            return ['top', 'bottom']
+        }
+
+        return this.#distinctNames(
+            ends.sort((left, right) => this.#place(left) - this.#place(right))
+        )
+    }
+
+    /**
+     * Names layers and leaves out repeated names.
+     * @param {unknown[]} layerIds Altium layer numbers.
+     * @returns {string[]}
+     */
+    #distinctNames(layerIds) {
+        return [...new Set(layerIds.map((layerId) => this.name(layerId)))]
+    }
+
+    /**
+     * Counts the place of one copper layer from the top.
+     * @param {unknown} layerId Altium layer number.
+     * @returns {number}
+     */
+    #place(layerId) {
+        if (PcbLayerGroups.isTopCopper(layerId)) return 0
+
+        return PcbLayerGroups.isBottomCopper(layerId)
+            ? Number.MAX_SAFE_INTEGER
+            : this.#innerPlace(layerId)
+    }
+
+    /**
+     * Counts the place of one inner layer below the top. On a board that does
+     * not state its stack, the number of the layer has to stand for it.
+     * @param {unknown} layerId Altium layer number.
+     * @returns {number}
+     */
+    #innerPlace(layerId) {
         const layer = Number(layerId)
         const first = PcbLayerGroups.isInternalPlane(layer)
             ? FIRST_PLANE
             : FIRST_MID_LAYER
-        const place = this.#innerLayers.indexOf(layer) + 1 || layer - first + 1
 
-        return 'inner' + Math.min(place, LAST_INNER_LAYER)
+        return this.#innerLayers.indexOf(layer) + 1 || layer - first + 1
     }
 }
 

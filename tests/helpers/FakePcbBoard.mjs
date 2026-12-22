@@ -80,7 +80,7 @@ export class FakePcbBoard {
     /**
      * Encodes one pad.
      * @param {string} name Name of the pad.
-     * @param {{ owner?: number, x?: number, y?: number, layer?: number, width?: number, height?: number, shape?: number, rotation?: number, hole?: number }} [options] Properties in mil and degrees. Shape 1 is round, 2 is rectangular.
+     * @param {{ owner?: number, x?: number, y?: number, layer?: number, width?: number, height?: number, shape?: number, rotation?: number, hole?: number, midWidth?: number, bottomWidth?: number, bottomShape?: number }} [options] Properties in mil and degrees. Shape 1 is round, 2 is rectangular.
      * @returns {Buffer}
      */
     static pad(
@@ -94,18 +94,22 @@ export class FakePcbBoard {
             height = 40,
             shape = 2,
             rotation = 0,
-            hole = 0
+            hole = 0,
+            midWidth = width,
+            bottomWidth = width,
+            bottomShape = shape
         } = {}
     ) {
         const main = Buffer.alloc(61)
         main[0] = layer
         main.fill(0xff, 3, 7)
         main.writeUInt16LE(owner, 7)
-        const sizes = [width, height, width, height, width, height]
+        const sizes = [width, height, midWidth, height, bottomWidth, height]
         for (const [index, value] of [x, y, ...sizes, hole].entries()) {
             main.writeInt32LE(value * UNITS_PER_MIL, 13 + index * 4)
         }
-        main.fill(shape, 49, 52)
+        main.fill(shape, 49, 51)
+        main[51] = bottomShape
         main.writeDoubleLE(rotation, 52)
         main[60] = 1
 
@@ -118,6 +122,26 @@ export class FakePcbBoard {
             FakePcbBoard.#framed(main),
             FakePcbBoard.#framed(Buffer.alloc(0))
         ])
+    }
+
+    /**
+     * Encodes one via.
+     * @param {number} x Place in mil.
+     * @param {number} start Number of the layer at one end.
+     * @param {number} end Number of the layer at the other end.
+     * @returns {Buffer}
+     */
+    static via(x, start, end) {
+        const main = Buffer.alloc(321)
+        main[0] = 74
+        main.fill(0xff, 3, 13)
+        for (const [index, value] of [x, 100, 24, 12].entries()) {
+            main.writeInt32LE(value * UNITS_PER_MIL, 13 + index * 4)
+        }
+        main[29] = start
+        main[30] = end
+
+        return Buffer.concat([Buffer.from([3]), FakePcbBoard.#framed(main)])
     }
 
     /**
@@ -164,7 +188,7 @@ export class FakePcbBoard {
 
     /**
      * Parses a board made of fake records.
-     * @param {{ board?: Record<string, string | number>, components?: Buffer[], texts?: Buffer[], pads?: Buffer[], tracks?: Buffer[], streams?: [string, Buffer][] }} records Records by kind, and further streams of the file.
+     * @param {{ board?: Record<string, string | number>, components?: Buffer[], texts?: Buffer[], pads?: Buffer[], tracks?: Buffer[], vias?: Buffer[], streams?: [string, Buffer][] }} records Records by kind, and further streams of the file.
      * @returns {{ native: Record<string, any>, rows: (type: string) => Record<string, any>[], model: Record<string, any>[] }} Native document and canonical rows.
      */
     static parse({
@@ -173,6 +197,7 @@ export class FakePcbBoard {
         texts,
         pads,
         tracks,
+        vias,
         streams = []
     }) {
         const counted = (name, records) => {
@@ -192,6 +217,7 @@ export class FakePcbBoard {
                 ...counted('Texts6', texts),
                 ...counted('Pads6', pads),
                 ...counted('Tracks6', tracks),
+                ...counted('Vias6', vias),
                 ...streams
             ]
         })

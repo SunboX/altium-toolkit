@@ -326,12 +326,28 @@ In the Circuit JSON rows of a board, a `source_port` stands for a pin of a part:
   `pin_number`. Its `name`, such as `Pad 12`, counts the pads of the file and is
   no pin number.
 - `layer` and `layers` name the copper layer of the pad: `top`, `bottom`, or for a
-  pad on an inner layer its place in the stack, such as `inner2`.
+  pad on an inner layer its place in the stack, such as `inner2`. A pad on all
+  layers without a hole has a `pcb_smtpad` on each of them with the shape that it
+  has there. They share one `pcb_port`, which lists all layers.
 - Pads that belong to no part name no component.
 
 `pcb.copperLayerIds` lists the numbers of the copper layers from the top to the
 bottom as the board record chains them. It is absent when the board does not
 tell. The place of an inner layer then follows from its number.
+
+Tracks, vias, and copper texts of parts name inner layers in the same way:
+
+- A `pcb_trace` on an inner layer states its place, such as `inner2`, at every
+  point of its `route`. A track on all layers has a `pcb_trace` on each of them
+  with the same `source_trace_id`.
+- Altium stores planes inverted, so a track on a plane is a gap in its copper and
+  has no `pcb_trace`. The native `tracks` keep it.
+- `layers` of a `pcb_via` names the two layers at its ends, the upper one first:
+  `top` and `bottom`, or for a blind or buried via such as `inner4` and `bottom`.
+- Circuit JSON knows six inner layers. Everything below the sixth is stated as
+  `inner6`. The native model keeps the numbers of all layers.
+- Arcs, fills, and regions have no Circuit JSON rows. The native `arcs`, `fills`,
+  and `regions` state their layer by its number.
 
 Altium allows pads on layers without copper as well. They connect nothing, so
 they are neither a `pcb_smtpad` nor a pin, and have no port. The native `pads`
@@ -363,7 +379,8 @@ Nets, texts, and 3D models of a board have rows too:
 - `font_size` is the height that Altium states, `stroke_width` the pen of stroke
   fonts. `is_hidden` marks texts that the board does not show.
 - `source_layer` names the corresponding KiCad layer, such as `F.SilkS`, as in the
-  rows of `kicad-toolkit`. Internal planes and the multi-layer have none.
+  rows of `kicad-toolkit`. The place in the stack tells the name of inner layers,
+  such as `In2.Cu`. The multi-layer has none.
 - `.Designator`, `.Comment`, and `.Layer_Name` are filled in from the part and the
   layer of the text. Other special strings stay as the board parser resolves
   them.
