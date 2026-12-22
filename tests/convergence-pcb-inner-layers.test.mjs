@@ -193,7 +193,7 @@ test('pads on all layers without a hole lie on each of them', () => {
             ['inner1', 'rect', 1.524, '1'],
             ['inner2', 'rect', 1.524, '1'],
             ['inner3', 'rect', 1.524, '1'],
-            ['bottom', 'circle', 2.032, '1'],
+            ['bottom', 'pill', 2.032, '1'],
             ['top', 'rect', 1.016, '3']
         ]
     )
@@ -212,6 +212,48 @@ test('pads on all layers without a hole lie on each of them', () => {
     )
     assert.equal(rows('pcb_plated_hole').length, 1)
     assert.equal(rows('source_port').length, 3)
+})
+
+/**
+ * Verifies round pads whose width and height differ stay oval below the top.
+ */
+test('oval pads on all layers are oval on each of them', () => {
+    const oval = { layer: MULTI_LAYER, shape: 1, width: 80 }
+    const { rows } = parse({
+        board: { LAYER1NEXT: 2, LAYER2NEXT: BOTTOM, LAYER32NEXT: 0 },
+        components: [component('U1')],
+        pads: [
+            pad('1', oval),
+            pad('2', { ...oval, rotation: 30 }),
+            pad('3', { ...oval, midWidth: 40, bottomWidth: 60 })
+        ]
+    })
+    const shapes = (name) =>
+        rows('pcb_smtpad')
+            .filter((row) => row.port_hints[0] === name)
+            .map(({ layer, shape, width, height, radius, ccw_rotation }) => [
+                layer,
+                shape,
+                ...[width, height, radius, ccw_rotation].filter(
+                    (value) => value !== undefined
+                )
+            ])
+    const layers = ['top', 'inner1', 'bottom']
+
+    assert.deepEqual(
+        shapes('1'),
+        layers.map((layer) => [layer, 'pill', 2.032, 1.016, 0.508])
+    )
+    assert.deepEqual(
+        shapes('2'),
+        // The model has its y axis downwards, so angles count the other way.
+        layers.map((layer) => [layer, 'rotated_pill', 2.032, 1.016, 0.508, 330])
+    )
+    assert.deepEqual(shapes('3'), [
+        ['top', 'pill', 2.032, 1.016, 0.508],
+        ['inner1', 'circle', 0.508],
+        ['bottom', 'pill', 1.524, 1.016, 0.508]
+    ])
 })
 
 /**

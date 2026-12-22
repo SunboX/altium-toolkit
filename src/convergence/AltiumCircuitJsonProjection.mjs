@@ -5,6 +5,7 @@ import { CircuitJsonDistinctIds } from '../core/circuit-json/CircuitJsonDistinct
 import { CircuitJsonModelAdapterPrimitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
 import { AltiumSchematicPinConnectivity } from '../core/circuit-json/AltiumSchematicPinConnectivity.mjs'
 import { CircuitJsonSchematicGraphicBuilder } from '../core/circuit-json/CircuitJsonSchematicGraphicBuilder.mjs'
+import { AltiumPcbPadShape } from './AltiumPcbPadShape.mjs'
 import { AltiumPcbProjection } from './AltiumPcbProjection.mjs'
 import { AltiumSchematicCoordinateProjection } from './AltiumSchematicCoordinateProjection.mjs'
 import { AltiumSchematicNetIdentity } from './AltiumSchematicNetIdentity.mjs'
@@ -128,59 +129,8 @@ export class AltiumCircuitJsonProjection {
 
             const nativePad = nativeSmtPads[smtPadIndex]
             smtPadIndex += 1
-            if (
-                !AltiumCircuitJsonProjection.#isAnisotropicRoundSmtPad(
-                    nativePad
-                )
-            ) {
-                return element
-            }
-
-            const width = Primitives.milNumber(
-                nativePad.sizeTopX || nativePad.sizeX || nativePad.width,
-                0
-            )
-            const height = Primitives.milNumber(
-                nativePad.sizeTopY || nativePad.sizeY || nativePad.height,
-                0
-            )
-            const rotation =
-                Primitives.number(
-                    nativePad.rotation || nativePad.holeRotation,
-                    0
-                ) || 0
-            const hasRotation = Math.abs(rotation) > 0.000001
-
-            return {
-                ...element,
-                shape: hasRotation ? 'rotated_pill' : 'pill',
-                width,
-                height,
-                radius: Primitives.round(Math.min(width, height) / 2),
-                ...(hasRotation ? { ccw_rotation: rotation } : {})
-            }
+            return AltiumPcbPadShape.restore(element, nativePad)
         })
-    }
-
-    /**
-     * Returns whether a native SMT pad requires a dimension-preserving pill.
-     * @param {Record<string, any> | undefined} pad Native PCB pad.
-     * @returns {boolean} Whether the native pad is an unequal round SMT pad.
-     */
-    static #isAnisotropicRoundSmtPad(pad) {
-        const shape = String(
-            pad?.shapeTopName || pad?.shapeName || pad?.shape || ''
-        )
-            .trim()
-            .toLowerCase()
-        if (shape !== 'round' && shape !== 'circle') return false
-
-        const width =
-            Primitives.number(pad?.sizeTopX ?? pad?.sizeX ?? pad?.width, 0) || 0
-        const height =
-            Primitives.number(pad?.sizeTopY ?? pad?.sizeY ?? pad?.height, 0) ||
-            0
-        return width > 0 && height > 0 && width !== height
     }
 
     /**

@@ -7,6 +7,7 @@ import { CircuitJsonModelAdapterPcbElements as PcbElements } from '../core/circu
 import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 import { AltiumPcbPadDrawing } from './AltiumPcbPadDrawing.mjs'
+import { AltiumPcbPadShape } from './AltiumPcbPadShape.mjs'
 import { AltiumPcbPartIds } from './AltiumPcbPartIds.mjs'
 import { AltiumPinNumber } from './AltiumPinNumber.mjs'
 
@@ -277,20 +278,24 @@ export class AltiumPcbPadProjection {
     static #shapeOn(row, pad, layer) {
         const side = layer === 'bottom' ? 'Bottom' : 'Mid'
         const { source_net_id: netId } = row
-        const shaped = PcbElements.smtPad(
-            '',
-            {
-                ...pad,
-                sizeTopX: pad['size' + side + 'X'] || pad.sizeTopX,
-                sizeTopY: pad['size' + side + 'Y'] || pad.sizeTopY,
-                shapeTopName: pad['shape' + side + 'Name'] || pad.shapeTopName
-            },
-            0,
-            row.pcb_component_id,
-            row.pcb_port_id,
-            { x: row.x, y: row.y },
-            layer,
-            row.port_hints
+        const padOnLayer = {
+            ...pad,
+            sizeTopX: pad['size' + side + 'X'] || pad.sizeTopX,
+            sizeTopY: pad['size' + side + 'Y'] || pad.sizeTopY,
+            shapeTopName: pad['shape' + side + 'Name'] || pad.shapeTopName
+        }
+        const shaped = AltiumPcbPadShape.restore(
+            PcbElements.smtPad(
+                '',
+                padOnLayer,
+                0,
+                row.pcb_component_id,
+                row.pcb_port_id,
+                { x: row.x, y: row.y },
+                layer,
+                row.port_hints
+            ),
+            padOnLayer
         )
 
         return { ...shaped, ...(netId ? { source_net_id: netId } : {}) }
