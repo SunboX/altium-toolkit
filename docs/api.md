@@ -908,6 +908,7 @@ import {
 
 - `PcbScene3dBuilder.build(documentModel, options)` returns procedural board,
   placement, copper, silkscreen, and external-model scene-description data.
+  Texts on the outer copper layers are in `detail.copperTexts`.
   It includes refined board-region outlines when a recovered outline is a
   rasterized stair-step fallback, and each silkscreen side exposes
   `drillCutouts` plus fill holes for drilled pads and vias. External model

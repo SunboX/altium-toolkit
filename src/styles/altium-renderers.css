@@ -397,6 +397,11 @@
     fill: var(--pcb-text-knockout-fill);
 }
 
+.pcb-copper-texts .pcb-text,
+.pcb-copper-texts .pcb-text__knockout-fill {
+    fill: var(--pcb-surface-track-color);
+}
+
 .pcb-text__knockout-glyphs {
     fill: #000;
 }

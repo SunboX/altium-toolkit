@@ -3,6 +3,7 @@
 
 import { PcbSvgRenderer as LegacyPcbSvgRenderer } from '../ui/PcbSvgRenderer.mjs'
 import { PcbArcComposite } from './PcbArcComposite.mjs'
+import { PcbCopperTextComposite } from './PcbCopperTextComposite.mjs'
 import { PcbDrawingTextComposite } from './PcbDrawingTextComposite.mjs'
 import { PcbKeepoutComposite } from './PcbKeepoutComposite.mjs'
 import { PcbTurnedFillComposite } from './PcbTurnedFillComposite.mjs'
@@ -25,7 +26,7 @@ export class PcbSvgRenderer {
      */
     static render(documentModel, options = {}) {
         const historicalMarkup = PcbArcComposite.render(
-            documentModel,
+            PcbCopperTextComposite.withoutCopperTexts(documentModel, options),
             (turned) =>
                 PcbKeepoutComposite.render(
                     turned,
@@ -34,11 +35,15 @@ export class PcbSvgRenderer {
                 ),
             (markup, finish) => finish(markup)
         )
-        const drawingMarkup = PcbDrawingTextComposite.apply(
-            PcbTurnedFillComposite.apply(
-                historicalMarkup,
+        const drawingMarkup = PcbCopperTextComposite.apply(
+            PcbDrawingTextComposite.apply(
+                PcbTurnedFillComposite.apply(
+                    historicalMarkup,
+                    documentModel,
+                    options?.layerView
+                ),
                 documentModel,
-                options?.layerView
+                options
             ),
             documentModel,
             options

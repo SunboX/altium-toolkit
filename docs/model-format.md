@@ -743,6 +743,19 @@ on the top and as all other details of a scene. pcb-scene3d-viewer needs 1.3.27
 for that: earlier versions turned the bottom face the wrong way, so scenes up to
 1.4.73 stated reversed angles for pads on the bottom layer.
 
+`scene.detail.copperTexts` holds the texts on both outer copper layers, with the fields
+of the texts on the silkscreen: `text`, `x`, `y`, `rotation`, `rotationFrame: 'board'`,
+`mirrored`, `sizeX`, `sizeY`, `thickness`, the font, `layerId`, and `side`. `x` and `y`
+are the point that holds the text, `hAlign` and `vAlign` say how the text lies around it.
+A text without a frame starts at its place on its first baseline (`left`, `baseline`). A
+text frame holds its text at one of nine points. Inner layers cannot be seen and stay
+out, as do hidden and empty texts. pcb-scene3d-viewer draws all of them from 1.3.34 on,
+earlier versions only the ones in the stroke font.
+
+`PcbSvgRenderer.render()` draws the texts on the copper of the shown side in the group
+`pcb-copper-texts`, in the color of the copper and below pads and vias. Boards whose
+overlay has its usual name showed them only in the view of a single layer before.
+
 `PcbSvgRenderer.renderLayerSvgs(documentModel)` returns one layer descriptor and
 SVG string per recovered display layer. Layer SVGs use the same PCB semantic
 metadata sidecar as the composite SVG, with `view.kind` set to `layer`, a

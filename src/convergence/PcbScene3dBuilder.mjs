@@ -7,6 +7,7 @@ import { AltiumPcbKeepouts } from './AltiumPcbKeepouts.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
 import { PcbScene3dBuilder as HistoricalPcbScene3dBuilder } from '../ui/PcbScene3dBuilder.mjs'
 import { AltiumScene3dNativeBodyPlacements } from './AltiumScene3dNativeBodyPlacements.mjs'
+import { AltiumScene3dTexts } from './AltiumScene3dTexts.mjs'
 import { AltiumScene3dVrmlUnits } from './AltiumScene3dVrmlUnits.mjs'
 import { AltiumScene3dBottomPadRotationAdapter } from '../ui/AltiumScene3dBottomPadRotationAdapter.mjs'
 import { AltiumScene3dGeometricOwnerRecovery } from '../ui/AltiumScene3dGeometricOwnerRecovery.mjs'
@@ -24,6 +25,7 @@ export class PcbScene3dBuilder {
      * Keepouts on copper layers are no copper and stay out of the scene.
      * Arcs whose angles do not tell their way state it as `sweepAngle`.
      * Pads turn in board axes on both sides.
+     * Texts on the outer copper layers stand in `detail.copperTexts`.
      * @param {object} documentModel Parsed Altium document model.
      * @param {object} [options] Native scene-builder options.
      * @returns {object}
@@ -39,14 +41,16 @@ export class PcbScene3dBuilder {
             },
             PcbScene3dBuilder.#buildInferredScene
         )
-        // Overlay angles are board-relative even when the glyphs are mirrored.
         const silk = scene.detail?.silkscreen
         PcbScene3dBuilder.#stateArcs(scene)
         for (const side of [silk?.top, silk?.bottom]) {
-            for (const text of side?.texts ?? []) {
-                text.rotationFrame = 'board'
-                PcbScene3dBuilder.#applyMeasuredStrokeSpan(text)
-            }
+            side?.texts?.forEach(AltiumScene3dTexts.state)
+        }
+        if (scene.detail) {
+            // The native builder knows the texts of the overlays only.
+            scene.detail.copperTexts = AltiumScene3dTexts.copper(
+                documentModel?.pcb
+            )
         }
         return AltiumScene3dVrmlUnits.apply(scene)
     }
@@ -82,34 +86,6 @@ export class PcbScene3dBuilder {
                       }
                     : polygon
             )
-        }
-    }
-
-    /**
-     * Transfers an auto-sized single-line envelope onto the stroke glyph run.
-     * Each end includes the border and one pen width outside its centerlines.
-     * @param {object} text Scene-owned overlay primitive.
-     */
-    static #applyMeasuredStrokeSpan(text) {
-        if (
-            text.isFrame !== false ||
-            text.fontType !== 0 ||
-            text.isInverted ||
-            text.useInvertedRectangle ||
-            text.isPlaceholder ||
-            !(
-                text.textboxRectWidth > 0 &&
-                text.strokeWidth > 0 &&
-                text.textBorderMil >= 0
-            ) ||
-            /^\s|\s$|[\r\n]/u.test(text.text)
-        ) {
-            return
-        }
-        const span =
-            text.textboxRectWidth - 2 * (text.strokeWidth + text.textBorderMil)
-        if (Number.isFinite(span) && span >= 0) {
-            text.strokeSpanMil = span
         }
     }
 

@@ -148,6 +148,8 @@ wires, and nets refer to each other without ambiguity.
   exported footprints
 - Tracks, vias, pads, and texts on inner copper layers with their place in the
   layer stack, and the number of copper layers of a board
+- Texts on the outer copper layers in board drawings and 3D scenes, in both fonts and
+  at the place that their text frame gives them
 - Explicit large native extensions are captured once as bounded immutable
   CircuitJSON document data and survive the shared worker protocol
 - Machine-readable capability inventory, packed conformance harness,

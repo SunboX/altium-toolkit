@@ -39,8 +39,8 @@ export class PcbDrawingTextComposite {
         if (!texts.length) return markup
 
         const textMarkup = PcbTextPrimitiveRenderer.render(texts, {
-            semanticContext: PcbDrawingTextComposite.#semanticContext(
-                pcb,
+            semanticContext: PcbDrawingTextComposite.semanticContext(
+                documentModel,
                 lookup
             )
         })
@@ -50,11 +50,16 @@ export class PcbDrawingTextComposite {
     /**
      * Builds the public semantic context consumed by the historical text
      * primitive renderer.
-     * @param {object} pcb PCB model.
-     * @param {{ byId: Map<number, object> }} lookup Layer lookup.
+     * @param {object} documentModel PCB document.
+     * @param {{ byId: Map<number, object> }} [lookup] Layer lookup.
      * @returns {object}
      */
-    static #semanticContext(pcb, lookup) {
+    static semanticContext(
+        documentModel,
+        lookup = PcbConvergenceLayerModel.buildLookup(documentModel)
+    ) {
+        const { pcb } = documentModel
+
         return {
             layersById: lookup.byId,
             primitiveIndexes: {

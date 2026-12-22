@@ -6,14 +6,13 @@ import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 import { AltiumPcbDrawingLayers } from './AltiumPcbDrawingLayers.mjs'
 import { AltiumPcbLayerNames } from './AltiumPcbLayerNames.mjs'
+import { AltiumPcbTextAnchor } from './AltiumPcbTextAnchor.mjs'
 
 const TEXT_KINDS = new Map([
     ['designator', 'reference'],
     ['comment', 'value']
 ])
 const STROKE_FONT = 0
-const ROWS = ['top', 'center', 'bottom']
-const COLUMNS = ['left', 'center', 'right']
 
 /**
  * Projects the texts of a board, which the historical adapter leaves out.
@@ -65,7 +64,11 @@ export class AltiumPcbTextProjection {
         const type = AltiumPcbTextProjection.#type(text, part)
         const size = Primitives.milNumber(text.height, 0)
         const stroke = Primitives.milNumber(text.strokeWidth, 0)
-        const place = AltiumPcbTextProjection.#place(text)
+        const place = AltiumPcbTextAnchor.resolve(text)
+        const alignment =
+            place.row === 'center' && place.column === 'center'
+                ? 'center'
+                : place.row + '_' + place.column
         const isInner = AltiumPcbCopperLayers.isInner(text.layerId)
         const layerName = isInner
             ? copper.innerKicadName(text.layerId)
@@ -81,10 +84,10 @@ export class AltiumPcbTextProjection {
             anchor_position: Primitives.milPoint(place.x, place.y),
             // Notes know the corners and the center only.
             anchor_alignment:
-                /note/u.test(type) && /^center_|_center$/u.test(place.alignment)
+                /note/u.test(type) && /^center_|_center$/u.test(alignment)
                     ? 'center'
-                    : place.alignment,
-            source_anchor_alignment: place.alignment,
+                    : alignment,
+            source_anchor_alignment: alignment,
             // The other types know the two sides only.
             layer:
                 type === 'pcb_copper_text' && isInner
@@ -135,43 +138,6 @@ export class AltiumPcbTextProjection {
                 part?.component.layer ||
                 (text.mirrored === true ? 'bottom' : 'top')
         )
-    }
-
-    /**
-     * Resolves the anchor of a text. A plain text starts at its place. A text
-     * frame has its place in the lower left corner and holds its text at one
-     * of nine points.
-     * @param {Record<string, any>} text Native text.
-     * @returns {{ x: number, y: number, alignment: string }} Place in mils.
-     */
-    static #place(text) {
-        const place = {
-            x: Primitives.number(text.x, 0),
-            y: Primitives.number(text.y, 0),
-            alignment: 'bottom_left'
-        }
-        const point = Number(text.textboxRectJustification) - 1
-        if (text.isFrame !== true || !(point >= 0 && point < 9)) return place
-
-        const column = Math.floor(point / 3)
-        const row = point % 3
-        const right =
-            ((Primitives.number(text.textboxRectWidth, 0) * column) / 2) *
-            (text.mirrored === true ? -1 : 1)
-        const down =
-            (Primitives.number(text.textboxRectHeight, 0) * (row - 2)) / 2
-        const angle = (Primitives.number(text.rotation, 0) * Math.PI) / 180
-        const cos = Math.cos(angle)
-        const sin = Math.sin(angle)
-
-        return {
-            x: place.x + right * cos - down * sin,
-            y: place.y + right * sin + down * cos,
-            alignment:
-                row === 1 && column === 1
-                    ? 'center'
-                    : ROWS[row] + '_' + COLUMNS[column]
-        }
     }
 
     /**
