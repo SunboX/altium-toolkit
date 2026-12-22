@@ -215,6 +215,8 @@ The tests cover:
   stack, gaps of planes, tracks and pads on all layers, ends of blind and buried
   vias, oval pads, texts, more inner layers than Circuit JSON knows, and the
   number of copper layers with and without a stated stack
+- 3D scenes with VRML, STEP, and embedded models: only VRML files of the host get
+  a scale
 - Boards in the text format: every kind of drawn object with its links, units,
   layer names, pad shapes and mask openings, contours with arcs and holes,
   strings by character codes and over several lines, parameters of parts,

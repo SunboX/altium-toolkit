@@ -4,6 +4,7 @@
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
 import { PcbScene3dBuilder as HistoricalPcbScene3dBuilder } from '../ui/PcbScene3dBuilder.mjs'
 import { AltiumScene3dNativeBodyPlacements } from './AltiumScene3dNativeBodyPlacements.mjs'
+import { AltiumScene3dVrmlUnits } from './AltiumScene3dVrmlUnits.mjs'
 import { AltiumScene3dGeometricOwnerRecovery } from '../ui/AltiumScene3dGeometricOwnerRecovery.mjs'
 
 const NEGATIVE_SOURCE_Z_DOMINANCE_RATIO = 0.8
@@ -39,7 +40,7 @@ export class PcbScene3dBuilder {
                 PcbScene3dBuilder.#applyMeasuredStrokeSpan(text)
             }
         }
-        return scene
+        return AltiumScene3dVrmlUnits.apply(scene)
     }
 
     /**

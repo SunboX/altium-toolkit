@@ -137,6 +137,7 @@ wires, and nets refer to each other without ambiguity.
   slots, rounded corners, texts, and STEP models
 - Parts that were placed on the board by hand, with the designator that their
   text shows, and pads on layers without copper as paste or drawing
+- 3D scenes with VRML models of part libraries in their true size
 - Boards in Altium's text format with everything they draw: pads, tracks, arcs,
   vias, fills, texts, regions, and the bodies of parts
 - All regions of binary boards and footprints, whatever their number of corners;

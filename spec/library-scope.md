@@ -42,6 +42,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
 - Copper layers of tracks, vias, pads, and texts by their place in the stack,
   and their number.
   Tracks on planes, which Altium stores inverted, are no traces
+- The unit of VRML models that a host adds to the 3D scene of a board: tenths of
+  an inch, as part libraries write them
 - OLE and binary stream helpers needed by parser recovery
 - Schematic SVG rendering
 - PCB SVG rendering
