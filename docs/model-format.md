@@ -348,6 +348,8 @@ Tracks, vias, and copper texts of parts name inner layers in the same way:
 - A `pcb_trace` on an inner layer states its place, such as `inner2`, at every
   point of its `route`. A track on all layers has a `pcb_trace` on each of them
   with the same `source_trace_id`.
+- A `pcb_trace` of a track that belongs to a part has the `pcb_component_id` of
+  the part, so that its footprint keeps the copper line.
 - Altium stores planes inverted, so a track on a plane is a gap in its copper and
   has no `pcb_trace`. The native `tracks` keep it.
 - A track that is marked as a keepout is no copper on any layer and has no

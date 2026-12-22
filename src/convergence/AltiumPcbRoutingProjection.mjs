@@ -7,7 +7,8 @@ import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 /**
  * Selects electrical tracks from native PCB artwork for CircuitJSON and names
  * their copper layers. A track that is marked as a keepout is no copper on any
- * layer: it keeps other objects away from its place.
+ * layer: it keeps other objects away from its place. A track that belongs to a
+ * part names it, as pads do.
  */
 export class AltiumPcbRoutingProjection {
     /**
@@ -15,9 +16,10 @@ export class AltiumPcbRoutingProjection {
      * shared with a copper trace keeps its original identity and connectivity.
      * @param {object[]} elements Rows emitted by the native adapter.
      * @param {object} native Native PCB, retaining artwork for rendering.
+     * @param {Map<string, import('./AltiumPcbPartIds.mjs').PcbPart>} parts Parts by component key.
      * @returns {object[]} Canonical rows.
      */
-    static project(elements, native) {
+    static project(elements, native, parts) {
         const scope = Primitives.idScope(
             native,
             Primitives.sourceFormat(native)
@@ -25,10 +27,14 @@ export class AltiumPcbRoutingProjection {
         const copper = new AltiumPcbCopperLayers(native.pcb)
         const drawingIds = new Set()
         const layerNames = new Map()
+        const owners = new Map()
         for (const [index, track] of (native.pcb.tracks || []).entries()) {
             const layer = track.layerId ?? track.layerCode
             const isDrawing =
                 track.isKeepout || AltiumPcbRoutingProjection.#isDrawing(layer)
+            const owner = parts.get(String(track.componentIndex))
+            const id = Primitives.id(scope, ['pcb_trace', index])
+            if (owner && !isDrawing) owners.set(id, owner.pcbComponentId)
             // The adapter knows the outer layers.
             if (
                 !isDrawing &&
@@ -36,7 +42,6 @@ export class AltiumPcbRoutingProjection {
                     PcbLayerGroups.isBottomCopper(layer))
             )
                 continue
-            const id = Primitives.id(scope, ['pcb_trace', index])
             if (isDrawing) {
                 drawingIds.add(id)
             } else if (PcbLayerGroups.isMidCopper(layer)) {
@@ -45,7 +50,9 @@ export class AltiumPcbRoutingProjection {
                 layerNames.set(id, copper.names)
             }
         }
-        if (!drawingIds.size && !layerNames.size) return elements
+        if (!drawingIds.size && !layerNames.size && !owners.size) {
+            return elements
+        }
 
         const drawingSources = new Set()
         const routedSources = new Set()
@@ -60,12 +67,15 @@ export class AltiumPcbRoutingProjection {
             if (element.type === 'pcb_trace') {
                 const id = element.pcb_trace_id
                 if (drawingIds.has(id)) return []
+                const trace = owners.has(id)
+                    ? { ...element, pcb_component_id: owners.get(id) }
+                    : element
                 return layerNames.has(id)
                     ? AltiumPcbRoutingProjection.#onLayers(
-                          element,
+                          trace,
                           layerNames.get(id)
                       )
-                    : [element]
+                    : [trace]
             }
             if (
                 element.type !== 'source_trace' ||

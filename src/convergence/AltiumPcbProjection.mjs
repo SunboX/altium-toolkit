@@ -41,7 +41,8 @@ export class AltiumPcbProjection {
                     AltiumPcbProjection.#countLayers(connected, pcb),
                     pcb
                 ),
-                native
+                native,
+                parts
             ),
             native
         )

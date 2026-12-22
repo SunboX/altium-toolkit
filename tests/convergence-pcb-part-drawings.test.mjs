@@ -15,6 +15,7 @@ const TOP_PASTE = 35
 const BOTTOM_MASK = 38
 const KEEPOUT = 56
 const MECHANICAL = 57
+const MULTI_LAYER = 74
 const CUTOUT = 1
 
 /**
@@ -328,4 +329,33 @@ test('other lines and areas of a board are no drawings of parts', () => {
     })
 
     assert.deepEqual(drawn(model), [])
+})
+
+/**
+ * Verifies the copper lines of a part name it, so that its footprint has them.
+ */
+test('copper tracks of parts name their part', () => {
+    const { rows } = boardWith({
+        tracks: [
+            track([0, 0, 100, 0], { layer: TOP, owner: 0 }),
+            track([0, 0, 100, 0], { layer: TOP }),
+            track([0, 0, 100, 0], { layer: MULTI_LAYER, owner: 1 }),
+            track([0, 0, 100, 0], { layer: TOP, owner: 0, keepout: true })
+        ]
+    })
+    const [first, second] = rows('pcb_component').map(
+        (row) => row.pcb_component_id
+    )
+    const traces = rows('pcb_trace')
+
+    assert.deepEqual(
+        traces.map((row) => [row.pcb_component_id, row.route[0].layer]),
+        [
+            [first, 'top'],
+            [undefined, 'top'],
+            [second, 'top'],
+            [second, 'bottom']
+        ]
+    )
+    assert.equal('pcb_component_id' in traces[1], false)
 })

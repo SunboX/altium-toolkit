@@ -50,6 +50,7 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
 - Lines, arcs, fills, and regions of parts on layers without copper as the
   drawing of their footprint, and regions in the footprint libraries that the
   toolkit writes
+- Copper tracks of parts as traces that name their part
 - The unit of VRML models that a host adds to the 3D scene of a board: tenths of
   an inch, as part libraries write them
 - OLE and binary stream helpers needed by parser recovery
