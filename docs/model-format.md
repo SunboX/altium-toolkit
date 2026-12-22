@@ -447,6 +447,23 @@ hold shorter ones, which are complete for their version:
   `parseFillStream()` of `/extensions` are unchanged and still ask for the length
   of the later versions.
 
+A fill record states two opposite corners and an angle, by which the fill turns
+counter-clockwise around its center. The native `fills` of boards and footprints
+state the result:
+
+- `x1`, `y1`, `x2`, and `y2` are the box around the turned fill. For a fill that is
+  turned by quarters, this is the fill itself.
+- A fill at any other angle also lists its four corners in `points`, one side after
+  the other. Drawings, 3D scenes, and exported footprint libraries use them.
+- No field states the angle, because it is already applied. A reader that turned
+  the box again would be wrong. `rawRecords` keeps the record of the file.
+- The angle counts from the board, also for the fills of a part that is turned
+  itself.
+- As for all shapes, Y counts down in the rows of boards and up in those of
+  footprint libraries.
+- The footprint exporter also takes a fill with two corners and a `rotation` in
+  degrees, which turns counter-clockwise around the center.
+
 Decoded via primitives preserve stack mode, per-layer diameters, removed-pad
 metadata, solder-mask-from-hole-edge flags, back solder-mask expansion,
 `drillLayerPairType`, optional `propagationDelayPs`, and sidecar-linked

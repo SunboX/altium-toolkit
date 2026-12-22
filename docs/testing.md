@@ -207,6 +207,10 @@ The tests cover:
 - Vias and fills of earlier versions of the format against the same ones of the
   current version, in boards and footprints: links, layers, mask openings, mixed
   lengths, bytes of the listed records, cut records, and wrong counts
+- Turned fills by quarters and at other angles: both sides of the board, short
+  records, turned parts, the text format, footprint libraries and their export,
+  the box around a footprint, drawings of the board and of single layers, and 3D
+  scenes
 - Inner copper layers in the rows of boards: tracks with and without a stated
   stack, gaps of planes, tracks and pads on all layers, ends of blind and buried
   vias, texts, and more inner layers than Circuit JSON knows

@@ -3,6 +3,7 @@
 
 import { AltiumByteWriter } from './AltiumByteWriter.mjs'
 import { AltiumLibraryLayers } from './AltiumLibraryLayers.mjs'
+import { AltiumPcbFillCorners } from './AltiumPcbFillCorners.mjs'
 
 const OBJECTS = Object.freeze({
     arc: 1,
@@ -111,9 +112,15 @@ export class AltiumFootprintRecords {
             )
             add(pad.x, pad.y, reach / 2)
         }
-        for (const { x1, y1, x2, y2 } of [...tracks, ...fills]) {
+        for (const { x1, y1, x2, y2 } of tracks) {
             add(x1, y1)
             add(x2, y2)
+        }
+        for (const fill of fills) {
+            const corners = AltiumPcbFillCorners.corners(
+                AltiumFootprintRecords.#rectangle(fill)
+            )
+            for (const { x, y } of corners) add(x, y)
         }
         for (const { x, y, radius } of arcs) add(x, y, radius)
         const known = (values) => values.filter(Number.isFinite)
@@ -257,23 +264,48 @@ export class AltiumFootprintRecords {
 
     /**
      * Builds a filled rectangle.
-     * @param {object} fill Rectangle with two corners in mil.
+     * @param {object} fill Rectangle with two corners in mil, or with all four corners when it lies at an angle.
      * @returns {Uint8Array}
      */
     static #fill(fill) {
         const layer = AltiumLibraryLayers.of(fill, LAYERS.overlay)
+        const { x, y, width, height, rotation } =
+            AltiumFootprintRecords.#rectangle(fill)
         return AltiumFootprintRecords.#record(
             OBJECTS.fill,
             AltiumFootprintRecords.#head(layer)
-                .mil(Math.min(fill.x1, fill.x2))
-                .mil(Math.min(fill.y1, fill.y2))
-                .mil(Math.max(fill.x1, fill.x2))
-                .mil(Math.max(fill.y1, fill.y2))
-                .f64(AltiumFootprintRecords.#degrees(fill.rotation))
+                .mil(x - width / 2)
+                .mil(y - height / 2)
+                .mil(x + width / 2)
+                .mil(y + height / 2)
+                .f64(rotation)
                 .fill(5)
                 .u32(AltiumLibraryLayers.long(layer))
                 .fill(4)
         )
+    }
+
+    /**
+     * Finds the sides and the angle of a fill, which turns around its center.
+     * @param {object} fill Rectangle with two or four corners in mil.
+     * @returns {{ x: number, y: number, width: number, height: number, rotation: number }}
+     */
+    static #rectangle(fill) {
+        const [x1, y1, x2, y2] = [fill.x1, fill.y1, fill.x2, fill.y2].map(
+            Number
+        )
+        const rectangle = AltiumPcbFillCorners.measure(fill) || {
+            x: (x1 + x2) / 2,
+            y: (y1 + y2) / 2,
+            width: Math.abs(x2 - x1),
+            height: Math.abs(y2 - y1),
+            rotation: fill.rotation
+        }
+
+        return {
+            ...rectangle,
+            rotation: AltiumFootprintRecords.#degrees(rectangle.rotation)
+        }
     }
 
     /**

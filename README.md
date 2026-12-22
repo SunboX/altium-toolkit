@@ -143,6 +143,8 @@ wires, and nets refer to each other without ambiguity.
   a damaged region costs only itself and is reported
 - Vias and fills of boards and footprint libraries that earlier versions of
   Altium saved
+- Fills at any angle in boards, footprint libraries, drawings, 3D scenes, and
+  exported footprints
 - Tracks, vias, pads, and texts on inner copper layers with their place in the
   layer stack
 - Explicit large native extensions are captured once as bounded immutable

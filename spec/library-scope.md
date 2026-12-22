@@ -37,6 +37,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   state. A record that contradicts itself is left out with a warning
 - Vias and fills of boards and footprints in the shorter records of earlier
   versions of Altium
+- The angle of fills in boards and footprints, by which they turn around their
+  center
 - Copper layers of tracks, vias, pads, and texts by their place in the stack.
   Tracks on planes, which Altium stores inverted, are no traces
 - OLE and binary stream helpers needed by parser recovery

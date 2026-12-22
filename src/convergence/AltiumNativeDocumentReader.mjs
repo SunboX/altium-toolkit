@@ -12,6 +12,7 @@ import { PrjPcbModelParser } from '../core/altium/PrjPcbModelParser.mjs'
 import { PrjScrModelParser } from '../core/altium/PrjScrModelParser.mjs'
 import { SchLibModelParser } from '../core/altium/SchLibModelParser.mjs'
 import { SchLibStreamExtractor } from '../core/altium/SchLibStreamExtractor.mjs'
+import { AltiumPcbFillCorners } from './AltiumPcbFillCorners.mjs'
 import { AltiumPcbLibShortRecords } from './AltiumPcbLibShortRecords.mjs'
 import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
 import { AltiumPcbRegionRecords } from './AltiumPcbRegionRecords.mjs'
@@ -43,6 +44,10 @@ const READERS = new Map([
             const extraction = AltiumPcbLibShortRecords.extract(buffer)
             for (const footprint of extraction?.footprints || []) {
                 AltiumPcbPadNames.apply(footprint.pads, footprint.rawRecords)
+                AltiumPcbFillCorners.apply(
+                    footprint.fills,
+                    footprint.rawRecords
+                )
                 AltiumPcbRegionRecords.applyToFootprint(footprint)
             }
 

@@ -145,6 +145,31 @@ export class FakePcbBoard {
     }
 
     /**
+     * Encodes one fill.
+     * @param {[number, number, number, number]} corners Two opposite corners in mil.
+     * @param {{ rotation?: number, layer?: number, owner?: number, size?: number }} [options] Angle in degrees, layer number, index of the part, and the number of bytes that the version of the format holds.
+     * @returns {Buffer}
+     */
+    static fill(
+        corners,
+        { rotation = 0, layer = 1, owner = NOTHING, size = 50 } = {}
+    ) {
+        const main = Buffer.alloc(50)
+        main[0] = layer
+        main.fill(0xff, 3, 13)
+        main.writeUInt16LE(owner, 7)
+        for (const [index, value] of corners.entries()) {
+            main.writeInt32LE(value * UNITS_PER_MIL, 13 + index * 4)
+        }
+        main.writeDoubleLE(rotation, 29)
+
+        return Buffer.concat([
+            Buffer.from([6]),
+            FakePcbBoard.#framed(main.subarray(0, size))
+        ])
+    }
+
+    /**
      * Encodes the lines of a closed drawing.
      * @param {number} layer Layer number.
      * @param {[number, number][]} corners Corners in mil.
@@ -188,7 +213,7 @@ export class FakePcbBoard {
 
     /**
      * Parses a board made of fake records.
-     * @param {{ board?: Record<string, string | number>, components?: Buffer[], texts?: Buffer[], pads?: Buffer[], tracks?: Buffer[], vias?: Buffer[], streams?: [string, Buffer][] }} records Records by kind, and further streams of the file.
+     * @param {{ board?: Record<string, string | number>, components?: Buffer[], texts?: Buffer[], pads?: Buffer[], tracks?: Buffer[], vias?: Buffer[], fills?: Buffer[], streams?: [string, Buffer][] }} records Records by kind, and further streams of the file.
      * @returns {{ native: Record<string, any>, rows: (type: string) => Record<string, any>[], model: Record<string, any>[] }} Native document and canonical rows.
      */
     static parse({
@@ -198,6 +223,7 @@ export class FakePcbBoard {
         pads,
         tracks,
         vias,
+        fills,
         streams = []
     }) {
         const counted = (name, records) => {
@@ -218,6 +244,7 @@ export class FakePcbBoard {
                 ...counted('Pads6', pads),
                 ...counted('Tracks6', tracks),
                 ...counted('Vias6', vias),
+                ...counted('Fills6', fills),
                 ...streams
             ]
         })

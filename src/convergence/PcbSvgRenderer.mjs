@@ -3,6 +3,7 @@
 
 import { PcbSvgRenderer as LegacyPcbSvgRenderer } from '../ui/PcbSvgRenderer.mjs'
 import { PcbDrawingTextComposite } from './PcbDrawingTextComposite.mjs'
+import { PcbTurnedFillComposite } from './PcbTurnedFillComposite.mjs'
 import { PcbVisibleLayerViewport } from './PcbVisibleLayerViewport.mjs'
 
 /**
@@ -26,7 +27,11 @@ export class PcbSvgRenderer {
             options
         )
         const drawingMarkup = PcbDrawingTextComposite.apply(
-            historicalMarkup,
+            PcbTurnedFillComposite.apply(
+                historicalMarkup,
+                documentModel,
+                options?.layerView
+            ),
             documentModel,
             options
         )
@@ -51,12 +56,22 @@ export class PcbSvgRenderer {
 
     /**
      * Renders one deterministic SVG entry per physical or primitive layer.
-     * Layer exports intentionally preserve the historical layer-only output.
+     * Layer exports intentionally preserve the historical layer-only output,
+     * apart from the fills that lie at an angle.
      * @param {Record<string, any>} documentModel Native renderer document.
      * @returns {{ layerId?: number, layerKey: string, displayName: string, role: string, svg: string }[]}
      */
     static renderLayerSvgs(documentModel) {
-        return LegacyPcbSvgRenderer.renderLayerSvgs(documentModel)
+        return LegacyPcbSvgRenderer.renderLayerSvgs(documentModel).map(
+            (layer) => ({
+                ...layer,
+                svg: PcbTurnedFillComposite.apply(
+                    layer.svg,
+                    documentModel,
+                    layer
+                )
+            })
+        )
     }
 
     /**
