@@ -246,6 +246,47 @@ test('texts on inner layers name their place in the stack', () => {
 })
 
 /**
+ * Verifies a board counts its copper layers, planes included, and none of the
+ * other entries of its stack.
+ */
+test('boards count their copper layers only', () => {
+    const entries = [
+        ['Paste', 0x01030006],
+        ['Overlay', 0x01030008],
+        ['Upper', 0x01000001],
+        ['Core', 0],
+        ['Inside', 0x01000002],
+        ['Prepreg', 0],
+        ['Lower', 0x0100ffff]
+    ]
+    const listed = Object.fromEntries(
+        entries.flatMap(([name, id], index) => [
+            ['V9_STACK_LAYER' + index + '_NAME', name],
+            ['V9_STACK_LAYER' + index + '_LAYERID', id]
+        ])
+    )
+    const layers = (board) => {
+        const { native, rows } = parse({ board, tracks: [track(TOP, 100)] })
+        const [row, ...others] = rows('pcb_board')
+        assert.deepEqual(others, [])
+
+        return [native.pcb.layers.length, row.num_layers]
+    }
+
+    assert.deepEqual(layers({ ...listed, ...STACK }), [7, 5])
+    assert.deepEqual(
+        layers({ ...listed, LAYER1NEXT: BOTTOM, LAYER32NEXT: 0 }),
+        [7, 2]
+    )
+    // Without a chain the list of the stack tells its copper layers.
+    assert.deepEqual(layers(listed), [7, 3])
+    assert.equal(
+        parse({ tracks: [track(TOP, 100)] }).rows('pcb_board')[0].num_layers,
+        2
+    )
+})
+
+/**
  * Verifies the names of all layers, also of more inner layers than Circuit
  * JSON knows.
  */
@@ -260,6 +301,7 @@ test('copper layers are named from the top to the bottom', () => {
         ...[1, 2, 3, 4, 5, 6].map((place) => 'inner' + place),
         'bottom'
     ])
+    assert.equal(copper.count, 10)
     assert.deepEqual(copper.span(9, 8), ['inner6'])
     assert.equal(copper.innerKicadName(9), 'In8.Cu')
     assert.deepEqual(
@@ -269,4 +311,13 @@ test('copper layers are named from the top to the bottom', () => {
         ['top', 'inner2', 'bottom', '', '', '']
     )
     assert.deepEqual(new AltiumPcbCopperLayers({}).names, ['top', 'bottom'])
+
+    // Boards with several stacks list a layer that they share repeatedly.
+    const shared = [TOP, 2, PLANE, BOTTOM, TOP, 2, BOTTOM, TOP_OVERLAY]
+    assert.equal(
+        new AltiumPcbCopperLayers({
+            layers: shared.map((legacyLayerId) => ({ legacyLayerId }))
+        }).count,
+        4
+    )
 })

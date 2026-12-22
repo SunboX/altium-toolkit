@@ -72,6 +72,14 @@ export class AltiumPcbCopperLayers {
     }
 
     /**
+     * Counts the copper layers. Every board has the two outer ones.
+     * @returns {number}
+     */
+    get count() {
+        return new Set(this.#innerLayers).size + 2
+    }
+
+    /**
      * Names every copper layer from the top to the bottom.
      * @returns {string[]}
      */

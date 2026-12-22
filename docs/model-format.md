@@ -335,6 +335,12 @@ In the Circuit JSON rows of a board, a `source_port` stands for a pin of a part:
 bottom as the board record chains them. It is absent when the board does not
 tell. The place of an inner layer then follows from its number.
 
+`num_layers` of the `pcb_board` counts these copper layers, planes included, and
+also those below the sixth inner one. Without the chain it counts the copper
+layers in `pcb.layers`, and without both it is 2. `summary.layerCount` of the
+native model counts every entry of the stack, so also dielectrics, solder mask,
+paste, and overlays.
+
 Tracks, vias, and copper texts of parts name inner layers in the same way:
 
 - A `pcb_trace` on an inner layer states its place, such as `inner2`, at every

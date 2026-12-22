@@ -213,7 +213,8 @@ The tests cover:
   scenes
 - Inner copper layers in the rows of boards: tracks with and without a stated
   stack, gaps of planes, tracks and pads on all layers, ends of blind and buried
-  vias, texts, and more inner layers than Circuit JSON knows
+  vias, texts, more inner layers than Circuit JSON knows, and the number of
+  copper layers with and without a stated stack
 - Boards in the text format: every kind of drawn object with its links, units,
   layer names, pad shapes and mask openings, contours with arcs and holes,
   strings by character codes and over several lines, parameters of parts,

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
+import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 import { AltiumPcbModelProjection } from './AltiumPcbModelProjection.mjs'
 import { AltiumPcbNetIdentity } from './AltiumPcbNetIdentity.mjs'
 import { AltiumPcbPadProjection } from './AltiumPcbPadProjection.mjs'
@@ -34,7 +35,10 @@ export class AltiumPcbProjection {
         )
         const rows = AltiumPcbPadProjection.project(
             AltiumPcbRoutingProjection.project(
-                AltiumPcbViaProjection.project(connected, pcb),
+                AltiumPcbViaProjection.project(
+                    AltiumPcbProjection.#countLayers(connected, pcb),
+                    pcb
+                ),
                 native
             ),
             native
@@ -51,6 +55,21 @@ export class AltiumPcbProjection {
                 Primitives.number(board?.thickness, 0)
             )
         ]
+    }
+
+    /**
+     * States the number of copper layers. The adapter counts every entry of
+     * the stack, so also dielectrics, solder mask, paste, and overlays.
+     * @param {object[]} rows Rows of one board.
+     * @param {Record<string, any>} pcb Native board.
+     * @returns {object[]}
+     */
+    static #countLayers(rows, pcb) {
+        const { count } = new AltiumPcbCopperLayers(pcb)
+
+        return rows.map((row) =>
+            row.type === 'pcb_board' ? { ...row, num_layers: count } : row
+        )
     }
 }
 

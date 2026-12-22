@@ -39,7 +39,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   versions of Altium
 - The angle of fills in boards and footprints, by which they turn around their
   center
-- Copper layers of tracks, vias, pads, and texts by their place in the stack.
+- Copper layers of tracks, vias, pads, and texts by their place in the stack,
+  and their number.
   Tracks on planes, which Altium stores inverted, are no traces
 - OLE and binary stream helpers needed by parser recovery
 - Schematic SVG rendering

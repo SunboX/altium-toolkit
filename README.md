@@ -146,7 +146,7 @@ wires, and nets refer to each other without ambiguity.
 - Fills at any angle in boards, footprint libraries, drawings, 3D scenes, and
   exported footprints
 - Tracks, vias, pads, and texts on inner copper layers with their place in the
-  layer stack
+  layer stack, and the number of copper layers of a board
 - Explicit large native extensions are captured once as bounded immutable
   CircuitJSON document data and survive the shared worker protocol
 - Machine-readable capability inventory, packed conformance harness,
