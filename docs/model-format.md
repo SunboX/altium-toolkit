@@ -404,6 +404,21 @@ of a circle, and from 0 to 90 degrees as well. Equal angles are a full circle.
 The picture shows an invented board drawn by version 1.4.68 of this library on the
 left and 1.4.69 on the right with the styles of ECAD Forge, taken on 2026-12-22.
 
+The size of a board includes the arcs of its outline. `widthMil`, `heightMil`,
+`minX`, and `minY` of `pcb.boardOutline`, the size in the summary and the
+statistics, the `pcb_board` row, and the board of the 3D scene state the same one.
+An arc that reaches beyond all corners of the outline is divided where it reaches
+farthest, so `boardOutline.segments` holds a corner there. Outlines whose arcs stay
+between the corners, such as round corners and notches, keep their stored segments.
+The `outline` of the `pcb_board` row lists the corners only and does not follow the
+arcs between them.
+
+![The same invented half round board before and after in the 3D view, seen from the top: its center was taken from the straight edge and is now the middle of the board](images/altium-outline-size-v1.4.75.png)
+
+The picture shows an invented board of 2000 by 1000 mil in ECAD Forge 1.13.124 with
+version 1.4.69 of this library on the left, which stated a height of 0 mil, and
+1.4.75 on the right, taken on 2026-12-22.
+
 Lines, arcs, fills, and regions that belong to a part and lie on a layer without
 copper are the drawing of its footprint. Each one is a row with the
 `pcb_component_id` of the part. The layer decides about the type:

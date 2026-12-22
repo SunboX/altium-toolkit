@@ -229,6 +229,10 @@ The tests cover:
   circles of parts, nets of arcs, keepouts, contours of regions, polygons, and
   outlines that follow an arc from either end, 3D scenes, and unchanged drawings
   of boards with short arcs only
+- The size of boards with arcs in their outline: round boards of one and two arcs,
+  bulges on each side, long and flat arcs, arcs followed from their end, round
+  corners and notches, the text format, both views, the 3D scene, and the place of
+  objects on such boards
 - 3D scenes with VRML, STEP, and embedded models: only VRML files of the host get
   a scale
 - Boards in the text format: every kind of drawn object with its links, units,

@@ -8,6 +8,7 @@ import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 import { AltiumPcbDrawingLayers } from './AltiumPcbDrawingLayers.mjs'
 import { AltiumPcbFillCorners } from './AltiumPcbFillCorners.mjs'
 import { AltiumPcbKeepouts } from './AltiumPcbKeepouts.mjs'
+import { AltiumPcbOutlineExtremes } from './AltiumPcbOutlineExtremes.mjs'
 import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
 import { AltiumPcbRegionRecords } from './AltiumPcbRegionRecords.mjs'
 import { AltiumPcbShortRecords } from './AltiumPcbShortRecords.mjs'
@@ -51,6 +52,7 @@ export class AltiumPcbBodyRecordReader {
         report?.('decode')
         const extraction = AltiumPcbShortRecords.extract(streams)
         AltiumPcbStackThickness.normalizeLayers(extraction.records)
+        AltiumPcbOutlineExtremes.apply(extraction.records)
         const regionWarnings = AltiumPcbRegionRecords.applyToBoard(
             streams,
             extraction

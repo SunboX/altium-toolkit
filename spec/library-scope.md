@@ -47,6 +47,7 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   drawn as keepouts, not as copper, neither in the 3D scene nor to select
 - Arcs along their stored way, also those of half a circle and more, in drawings
   of both sides and of single layers, in contours, and in the 3D scene
+- The size of a board with the arcs of its outline
 - Lines, arcs, fills, and regions of parts on layers without copper as the
   drawing of their footprint, and regions in the footprint libraries that the
   toolkit writes
