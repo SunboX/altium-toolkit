@@ -389,6 +389,19 @@ Objects on the keepout layer itself are drawn as before.
 The picture shows an invented board in ECAD Forge 1.13.116 with version 1.4.66 of
 this library on the left and 1.4.68 on the right, taken on 2026-12-22.
 
+`PcbInteractionIndex` of the extensions puts tracks, pads, texts, and areas on the
+side of their layer number, whatever the board calls the layer:
+
+- The outer copper layers and their silkscreen, paste, and solder mask belong to
+  one side, as in the drawing.
+- Inner copper layers, planes, and drilled pads can be selected from both sides.
+- The number of a mechanical layer tells no side. Its items are on the side that
+  its name states (`Top Assembly`), and otherwise on both.
+
+Before 1.4.85 only the name counted. On boards with own layer names a hit on one
+side could return a pad of a part on the other one. Components always followed
+the side that they are placed on.
+
 An arc runs from its first to its last angle against the clock, however far that
 is. Coordinates of the native model count Y down, so `startAngle` and `endAngle`
 of the `arcs` get smaller along the way: from 0 to -270 degrees is three quarters
