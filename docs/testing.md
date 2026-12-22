@@ -259,6 +259,8 @@ The tests cover:
 - Obfuscated fake schematic and PCB fixture shards
 - Schematic SVG, side-resolved PCB SVG, BOM HTML, and static 3D summary
   renderers
+- Drawings of boards, single layers, and sheets read as strictly as an SVG file,
+  with control characters and rests of text fields in names, texts, and fonts
 - Non-interactive PCB 3D scene-description builders and model registry logic
 
 Fixture data must remain repo-owned and obfuscated. Do not add native provided

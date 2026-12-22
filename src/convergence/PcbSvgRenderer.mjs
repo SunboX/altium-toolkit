@@ -8,6 +8,7 @@ import { PcbDrawingTextComposite } from './PcbDrawingTextComposite.mjs'
 import { PcbKeepoutComposite } from './PcbKeepoutComposite.mjs'
 import { PcbTurnedFillComposite } from './PcbTurnedFillComposite.mjs'
 import { PcbVisibleLayerViewport } from './PcbVisibleLayerViewport.mjs'
+import { SvgXmlCharacters } from './SvgXmlCharacters.mjs'
 
 /**
  * Renders native Altium PCB models through the preserved historical renderer
@@ -48,12 +49,17 @@ export class PcbSvgRenderer {
             documentModel,
             options
         )
-        const markup = PcbVisibleLayerViewport.apply(
-            drawingMarkup,
-            documentModel,
-            options,
-            (filteredDocument, filteredOptions) =>
-                LegacyPcbSvgRenderer.render(filteredDocument, filteredOptions)
+        const markup = SvgXmlCharacters.clean(
+            PcbVisibleLayerViewport.apply(
+                drawingMarkup,
+                documentModel,
+                options,
+                (filteredDocument, filteredOptions) =>
+                    LegacyPcbSvgRenderer.render(
+                        filteredDocument,
+                        filteredOptions
+                    )
+            )
         )
         const subsurfacePadIndexes = PcbSvgRenderer.#subsurfacePadIndexes(
             documentModel,
@@ -91,7 +97,9 @@ export class PcbSvgRenderer {
                 layers.map((layer) => ({ ...layer, svg: finish(layer.svg) }))
         ).map((layer) => ({
             ...layer,
-            svg: PcbTurnedFillComposite.apply(layer.svg, documentModel, layer)
+            svg: SvgXmlCharacters.clean(
+                PcbTurnedFillComposite.apply(layer.svg, documentModel, layer)
+            )
         }))
     }
 

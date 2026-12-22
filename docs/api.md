@@ -628,6 +628,10 @@ import {
 - `PcbSvgRenderer.renderLayerSvgs(documentModel)` returns deterministic
   per-layer PCB SVG entries with layer descriptors and layer-filtered SVG
   markup.
+- The `<svg>` element that these two renderers return is well-formed XML, also
+  when texts of the file hold characters that XML cannot write. A host that
+  saves it as a file adds `xmlns="http://www.w3.org/2000/svg"`, and the colors
+  come from the stylesheet of the renderers.
 - `PcbSideResolvedRenderModel.resolve(documentModel, { side })` and
   `preparePcbSideResolvedRenderModel(documentModel, { side })` return a
   side-specific PCB render model for top-oriented renderers. Use

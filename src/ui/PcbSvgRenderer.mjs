@@ -604,7 +604,7 @@ export class PcbSvgRenderer {
                 'data-board-outline-only':
                     PcbSvgRenderer.#isBoardOutlineOnly(pcb)
             }) +
-            '">' +
+            '>' +
             '<defs>' +
             fontFaceMarkup +
             '<clipPath id="' +

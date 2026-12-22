@@ -19,6 +19,7 @@ import { SchematicHarnessRenderer } from './SchematicHarnessRenderer.mjs'
 import { SchematicPinLabelRenderer } from './SchematicPinLabelRenderer.mjs'
 import { SchematicPowerPortShapeRenderer } from './SchematicPowerPortShapeRenderer.mjs'
 import { SchematicSheetBorderRenderer } from './SchematicSheetBorderRenderer.mjs'
+import { SvgXmlCharacters } from './SvgXmlCharacters.mjs'
 
 /**
  * Renders native Altium schematic models through the preserved historical
@@ -97,9 +98,14 @@ export class SchematicSvgRenderer {
             contentHeight
         )
 
-        return SchematicSvgRenderer.#injectSheetEntryMarkup(
-            SchematicSvgRenderer.#injectHarnessMarkup(redrawn, renderDocument),
-            renderDocument
+        return SvgXmlCharacters.clean(
+            SchematicSvgRenderer.#injectSheetEntryMarkup(
+                SchematicSvgRenderer.#injectHarnessMarkup(
+                    redrawn,
+                    renderDocument
+                ),
+                renderDocument
+            )
         )
     }
 

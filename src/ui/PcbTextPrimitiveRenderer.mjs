@@ -947,7 +947,9 @@ export class PcbTextPrimitiveRenderer {
         if (text.fontFamily && text.fontFamily !== 'Stroke') {
             attributes +=
                 ' font-family="' +
-                SchematicSvgUtils.escapeHtml(text.fontFamily) +
+                SchematicSvgUtils.escapeHtml(
+                    PcbTextPrimitiveRenderer.#cleanFontFamily(text.fontFamily)
+                ) +
                 '"'
         }
 

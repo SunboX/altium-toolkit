@@ -58,6 +58,7 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   an inch, as part libraries write them
 - OLE and binary stream helpers needed by parser recovery
 - Schematic SVG rendering
+- Drawings of boards, layers, and sheets that are well-formed XML
 - PCB SVG rendering
 - BOM HTML rendering
 - PCB 3D scene-description data, including board-region outline refinement and
