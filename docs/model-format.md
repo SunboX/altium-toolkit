@@ -412,6 +412,24 @@ and solder-mask decisions. Pad and via drill tolerances use
 `positiveTolerance`, `negativeTolerance`, and grouped `holeTolerance`; unset
 native sentinel values are omitted instead of exposed as numeric mil values.
 
+The records of vias and fills grew with the versions of Altium. Earlier files
+hold shorter ones, which are complete for their version:
+
+- A via has 321 bytes or more today, and 203 in earlier files, where it ends
+  behind the diameters of its layers. Fills have 50 bytes today, and 46 or 42 in
+  earlier files.
+- Place, size, layers, and links stand at the same place in all versions. A record
+  that holds them is read, whatever its length: from 31 bytes for a via and from
+  37 for a fill. Records of several lengths may follow each other.
+- Fields that the version does not know are absent, as for any record without a
+  value. The `layerCode` of a fill follows from its layer.
+- `rawRecords` states the bytes, places, and lengths of the file.
+- Footprints of libraries follow the same rules. Their records share one stream,
+  so everything behind a short record depends on it.
+- The historical `PcbBinaryPrimitiveParser.parseViaStream()` and
+  `parseFillStream()` of `/extensions` are unchanged and still ask for the length
+  of the later versions.
+
 Decoded via primitives preserve stack mode, per-layer diameters, removed-pad
 metadata, solder-mask-from-hole-edge flags, back solder-mask expansion,
 `drillLayerPairType`, optional `propagationDelayPs`, and sidecar-linked

@@ -6,13 +6,13 @@ import { DraftsmanDigestParser } from '../core/altium/DraftsmanDigestParser.mjs'
 import { IntLibModelParser } from '../core/altium/IntLibModelParser.mjs'
 import { IntLibStreamExtractor } from '../core/altium/IntLibStreamExtractor.mjs'
 import { PcbLibModelParser } from '../core/altium/PcbLibModelParser.mjs'
-import { PcbLibStreamExtractor } from '../core/altium/PcbLibStreamExtractor.mjs'
 import { PcbModelParser } from '../core/altium/PcbModelParser.mjs'
 import { PcbStreamExtractor } from '../core/altium/PcbStreamExtractor.mjs'
 import { PrjPcbModelParser } from '../core/altium/PrjPcbModelParser.mjs'
 import { PrjScrModelParser } from '../core/altium/PrjScrModelParser.mjs'
 import { SchLibModelParser } from '../core/altium/SchLibModelParser.mjs'
 import { SchLibStreamExtractor } from '../core/altium/SchLibStreamExtractor.mjs'
+import { AltiumPcbLibShortRecords } from './AltiumPcbLibShortRecords.mjs'
 import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
 import { AltiumPcbRegionRecords } from './AltiumPcbRegionRecords.mjs'
 import { AltiumRecordReader } from './AltiumRecordReader.mjs'
@@ -40,8 +40,7 @@ const READERS = new Map([
     [
         'pcblib',
         (fileName, buffer) => {
-            const extraction =
-                PcbLibStreamExtractor.extractFromArrayBuffer(buffer)
+            const extraction = AltiumPcbLibShortRecords.extract(buffer)
             for (const footprint of extraction?.footprints || []) {
                 AltiumPcbPadNames.apply(footprint.pads, footprint.rawRecords)
                 AltiumPcbRegionRecords.applyToFootprint(footprint)

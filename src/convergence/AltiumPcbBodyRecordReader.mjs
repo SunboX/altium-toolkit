@@ -7,6 +7,7 @@ import { AltiumPcbComponentComments } from './AltiumPcbComponentComments.mjs'
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
 import { AltiumPcbRegionRecords } from './AltiumPcbRegionRecords.mjs'
+import { AltiumPcbShortRecords } from './AltiumPcbShortRecords.mjs'
 import { AltiumPcbTextDesignators } from './AltiumPcbTextDesignators.mjs'
 import { AltiumPcbTextRecords } from './AltiumPcbTextRecords.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
@@ -45,7 +46,7 @@ export class AltiumPcbBodyRecordReader {
             textStreams ||
             AltiumPcbBodyRecordReader.#compoundStreams(buffer, report)
         report?.('decode')
-        const extraction = PcbStreamExtractor.extractFromStreams(streams)
+        const extraction = AltiumPcbShortRecords.extract(streams)
         AltiumPcbStackThickness.normalizeLayers(extraction.records)
         const regionWarnings = AltiumPcbRegionRecords.applyToBoard(
             streams,

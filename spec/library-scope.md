@@ -35,6 +35,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   binary boards. 3D models and fonts, which such files only name, are left out
 - Regions of boards and footprints by the lengths and counts that their records
   state. A record that contradicts itself is left out with a warning
+- Vias and fills of boards and footprints in the shorter records of earlier
+  versions of Altium
 - OLE and binary stream helpers needed by parser recovery
 - Schematic SVG rendering
 - PCB SVG rendering
