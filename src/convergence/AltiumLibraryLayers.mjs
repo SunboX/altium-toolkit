@@ -17,7 +17,25 @@ const SINGLE_LAYERS = Object.freeze({
     74: 0x0103000f
 })
 
+/** Names in records of text of layers that do not lie in one of the ranges below. */
+const RECORD_NAMES = Object.freeze({
+    1: 'TOP',
+    32: 'BOTTOM',
+    33: 'TOPOVERLAY',
+    34: 'BOTTOMOVERLAY',
+    35: 'TOPPASTE',
+    36: 'BOTTOMPASTE',
+    37: 'TOPSOLDER',
+    38: 'BOTTOMSOLDER',
+    55: 'DRILLGUIDE',
+    56: 'KEEPOUT',
+    73: 'DRILLDRAWING'
+})
+
+const TOP = 1
+const BOTTOM = 32
 const FIRST_PLANE = 39
+const LAST_PLANE = 54
 const FIRST_MECHANICAL = 57
 const LAST_MECHANICAL = 72
 const NAMES = Object.freeze({
@@ -107,7 +125,7 @@ export class AltiumLibraryLayers {
         if (AltiumLibraryLayers.isMechanical(layer)) {
             return 0x01020001 + layer - FIRST_MECHANICAL
         }
-        return layer >= FIRST_PLANE && layer < 55
+        return layer >= FIRST_PLANE && layer <= LAST_PLANE
             ? 0x01010001 + layer - FIRST_PLANE
             : 0x01000000 + layer
     }
@@ -119,6 +137,22 @@ export class AltiumLibraryLayers {
      */
     static isMechanical(layer) {
         return layer >= FIRST_MECHANICAL && layer <= LAST_MECHANICAL
+    }
+
+    /**
+     * Returns the name of a layer in records of text.
+     * @param {number} layer Number of the layer.
+     * @returns {string}
+     */
+    static recordName(layer) {
+        if (AltiumLibraryLayers.isMechanical(layer)) {
+            return AltiumLibraryLayers.mechanicalName(layer)
+        }
+        if (layer > TOP && layer < BOTTOM) return 'MID' + (layer - TOP)
+
+        return layer >= FIRST_PLANE && layer <= LAST_PLANE
+            ? 'PLANE' + (layer - FIRST_PLANE + 1)
+            : (RECORD_NAMES[layer] ?? 'MULTILAYER')
     }
 
     /**

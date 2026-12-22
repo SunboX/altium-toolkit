@@ -5,6 +5,7 @@ import { AltiumNativeDocumentReader } from './AltiumNativeDocumentReader.mjs'
 import { AltiumPcbAsciiBoard } from './AltiumPcbAsciiBoard.mjs'
 import { AltiumPcbComponentComments } from './AltiumPcbComponentComments.mjs'
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
+import { AltiumPcbDrawingLayers } from './AltiumPcbDrawingLayers.mjs'
 import { AltiumPcbFillCorners } from './AltiumPcbFillCorners.mjs'
 import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
 import { AltiumPcbRegionRecords } from './AltiumPcbRegionRecords.mjs'
@@ -89,6 +90,10 @@ export class AltiumPcbBodyRecordReader {
         AltiumPcbFillCorners.followMirroredBoxes(document.pcb.fills)
         const copperLayerIds = AltiumPcbCopperLayers.read(extraction.records)
         if (copperLayerIds.length) document.pcb.copperLayerIds = copperLayerIds
+        const layerKinds = AltiumPcbDrawingLayers.read(extraction.records)
+        if (Object.keys(layerKinds).length) {
+            document.pcb.mechanicalLayerKinds = layerKinds
+        }
         if (textStreams) AltiumPcbAsciiBoard.describeSource(document)
         // The compatibility parser infers visibility for older text records.
         // For modern records the explicit role and owner flags take priority.

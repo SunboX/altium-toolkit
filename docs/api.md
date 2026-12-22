@@ -554,7 +554,8 @@ The exporter surface is local-first and host-controlled:
   a number, and names that a storage cannot have are listed in `SectionKeys`.
   Pads take `holeLength` and `holeRotation` for a slot, counted from the pad, and
   `cornerRadius` for rounded corners. Texts take an `anchor` from `{ x: 0, y: 0 }`
-  at their lower left corner to `{ x: 1, y: 1 }`. The `.PcbLib` writer embeds
+  at their lower left corner to `{ x: 1, y: 1 }`. `regions` are filled areas with
+  `points`, `holes`, and a `layerId`; keepouts and cutouts are left out. The `.PcbLib` writer embeds
   STEP models, each file once. Their `transform` states `offsetMil` and
   `rotationDeg`, counter-clockwise around `x`, then `y`, then `z`. It leaves out WRL models, which Altium Designer cannot read. The
   same bundles give the same bytes every time.

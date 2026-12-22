@@ -3,9 +3,11 @@
 
 import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
+import { AltiumPcbDrawingLayers } from './AltiumPcbDrawingLayers.mjs'
 import { AltiumPcbModelProjection } from './AltiumPcbModelProjection.mjs'
 import { AltiumPcbNetIdentity } from './AltiumPcbNetIdentity.mjs'
 import { AltiumPcbPadProjection } from './AltiumPcbPadProjection.mjs'
+import { AltiumPcbPartDrawing } from './AltiumPcbPartDrawing.mjs'
 import { AltiumPcbPartIds } from './AltiumPcbPartIds.mjs'
 import { AltiumPcbRoutingProjection } from './AltiumPcbRoutingProjection.mjs'
 import { AltiumPcbTextProjection } from './AltiumPcbTextProjection.mjs'
@@ -13,7 +15,7 @@ import { AltiumPcbViaProjection } from './AltiumPcbViaProjection.mjs'
 
 /**
  * Completes the board rows of the historical adapter with what the native
- * board states about nets, copper layers, pads, texts, and 3D models.
+ * board states about nets, copper layers, pads, drawings, texts, and 3D models.
  */
 export class AltiumPcbProjection {
     /**
@@ -47,6 +49,12 @@ export class AltiumPcbProjection {
 
         return [
             ...rows,
+            ...AltiumPcbPartDrawing.rows(
+                pcb,
+                idScope,
+                parts,
+                new AltiumPcbDrawingLayers(pcb)
+            ),
             ...AltiumPcbTextProjection.rows(pcb, idScope, parts),
             ...AltiumPcbModelProjection.rows(
                 pcb,

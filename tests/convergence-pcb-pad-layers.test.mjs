@@ -152,7 +152,12 @@ test('drawn pads keep their shape', () => {
     const wide = { width: 2.54, height: 1.016 }
     const upright = { width: 1.016, height: 2.54 }
     const layer = 'top'
-    const filled = { is_filled: true, has_stroke: false }
+    const filled = {
+        is_filled: true,
+        has_stroke: false,
+        fill: true,
+        stroke_width: 0
+    }
 
     assert.deepEqual(shapes(TOP_PASTE), [
         {
@@ -192,7 +197,7 @@ test('drawn pads keep their shape', () => {
             layer,
             center,
             radius: 0.508,
-            is_filled: true
+            ...filled
         },
         { type: 'pcb_silkscreen_pill', layer, center, ...wide },
         { type: 'pcb_silkscreen_rect', layer, center, ...upright, ...filled },

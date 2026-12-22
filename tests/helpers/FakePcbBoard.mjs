@@ -170,23 +170,66 @@ export class FakePcbBoard {
     }
 
     /**
+     * Encodes one track.
+     * @param {[number, number, number, number]} ends Places of both ends in mil.
+     * @param {{ layer?: number, owner?: number, width?: number, keepout?: boolean }} [options] Layer number, index of the part, and width in mil.
+     * @returns {Buffer}
+     */
+    static track(
+        ends,
+        { layer = 1, owner = NOTHING, width = 10, keepout = false } = {}
+    ) {
+        const main = Buffer.alloc(33)
+        main[0] = layer
+        main[2] = keepout ? 2 : 0
+        main.fill(0xff, 3, 13)
+        main.writeUInt16LE(owner, 7)
+        for (const [place, value] of [...ends, width].entries()) {
+            main.writeInt32LE(value * UNITS_PER_MIL, 13 + place * 4)
+        }
+
+        return Buffer.concat([Buffer.from([4]), FakePcbBoard.#framed(main)])
+    }
+
+    /**
+     * Encodes one arc, which runs counter-clockwise.
+     * @param {[number, number, number]} circle Center and radius in mil.
+     * @param {[number, number]} angles First and last angle in degrees.
+     * @param {{ layer?: number, owner?: number, width?: number }} [options] Layer number, index of the part, and width in mil.
+     * @returns {Buffer}
+     */
+    static arc(
+        circle,
+        angles,
+        { layer = 1, owner = NOTHING, width = 10 } = {}
+    ) {
+        const main = Buffer.alloc(45)
+        main[0] = layer
+        main.fill(0xff, 3, 13)
+        main.writeUInt16LE(owner, 7)
+        for (const [place, value] of circle.entries()) {
+            main.writeInt32LE(value * UNITS_PER_MIL, 13 + place * 4)
+        }
+        main.writeDoubleLE(angles[0], 25)
+        main.writeDoubleLE(angles[1], 33)
+        main.writeInt32LE(width * UNITS_PER_MIL, 41)
+
+        return Buffer.concat([Buffer.from([1]), FakePcbBoard.#framed(main)])
+    }
+
+    /**
      * Encodes the lines of a closed drawing.
      * @param {number} layer Layer number.
      * @param {[number, number][]} corners Corners in mil.
      * @returns {Buffer[]}
      */
     static frame(layer, corners) {
-        return corners.map((corner, index) => {
-            const end = corners[(index + 1) % corners.length]
-            const main = Buffer.alloc(33)
-            main[0] = layer
-            main.fill(0xff, 3, 13)
-            for (const [place, value] of [...corner, ...end, 10].entries()) {
-                main.writeInt32LE(value * UNITS_PER_MIL, 13 + place * 4)
-            }
-
-            return Buffer.concat([Buffer.from([4]), FakePcbBoard.#framed(main)])
-        })
+        return corners.map((corner, index) =>
+            FakePcbBoard.track(
+                [...corner, ...corners[(index + 1) % corners.length]],
+                { layer }
+            )
+        )
     }
 
     /**
@@ -213,7 +256,7 @@ export class FakePcbBoard {
 
     /**
      * Parses a board made of fake records.
-     * @param {{ board?: Record<string, string | number>, components?: Buffer[], texts?: Buffer[], pads?: Buffer[], tracks?: Buffer[], vias?: Buffer[], fills?: Buffer[], streams?: [string, Buffer][] }} records Records by kind, and further streams of the file.
+     * @param {{ board?: Record<string, string | number>, components?: Buffer[], texts?: Buffer[], pads?: Buffer[], tracks?: Buffer[], arcs?: Buffer[], vias?: Buffer[], fills?: Buffer[], streams?: [string, Buffer][] }} records Records by kind, and further streams of the file.
      * @returns {{ native: Record<string, any>, rows: (type: string) => Record<string, any>[], model: Record<string, any>[] }} Native document and canonical rows.
      */
     static parse({
@@ -222,6 +265,7 @@ export class FakePcbBoard {
         texts,
         pads,
         tracks,
+        arcs,
         vias,
         fills,
         streams = []
@@ -243,6 +287,7 @@ export class FakePcbBoard {
                 ...counted('Texts6', texts),
                 ...counted('Pads6', pads),
                 ...counted('Tracks6', tracks),
+                ...counted('Arcs6', arcs),
                 ...counted('Vias6', vias),
                 ...counted('Fills6', fills),
                 ...streams

@@ -6,6 +6,7 @@ import { CircuitJsonDistinctIds } from '../core/circuit-json/CircuitJsonDistinct
 import { CircuitJsonModelAdapterPcbElements as PcbElements } from '../core/circuit-json/CircuitJsonModelAdapterPcbElements.mjs'
 import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
+import { AltiumPcbDrawingLayers } from './AltiumPcbDrawingLayers.mjs'
 import { AltiumPcbPadDrawing } from './AltiumPcbPadDrawing.mjs'
 import { AltiumPcbPadShape } from './AltiumPcbPadShape.mjs'
 import { AltiumPcbPartIds } from './AltiumPcbPartIds.mjs'
@@ -52,6 +53,7 @@ export class AltiumPcbPadProjection {
         const nets = AltiumPcbPadProjection.#nets(elements, pins)
         const ids = AltiumPcbPadProjection.#portIds(idScope, pins)
         const layers = new AltiumPcbCopperLayers(native.pcb)
+        const drawingLayers = new AltiumPcbDrawingLayers(native.pcb)
         const rows = []
         let padIndex = 0
 
@@ -92,7 +94,8 @@ export class AltiumPcbPadProjection {
                         nativePad,
                         padIndex,
                         idScope,
-                        owners.get(String(nativePad.componentIndex))
+                        owners.get(String(nativePad.componentIndex)),
+                        drawingLayers
                     )
                 )
             }

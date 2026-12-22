@@ -101,6 +101,7 @@ export class SelectedPartAltiumExportAdapter {
             },
             footprint: {
                 ...bundle.footprint,
+                regions: list(selectedPart?.footprint?.regions),
                 texts: bundle.footprint.texts.flatMap((text) =>
                     SelectedPartAltiumExportAdapter.#footprintText(
                         text,

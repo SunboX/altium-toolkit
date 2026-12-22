@@ -4,6 +4,7 @@
 import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
 import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
+import { AltiumPcbDrawingLayers } from './AltiumPcbDrawingLayers.mjs'
 import { AltiumPcbLayerNames } from './AltiumPcbLayerNames.mjs'
 
 const TEXT_KINDS = new Map([
@@ -29,6 +30,7 @@ export class AltiumPcbTextProjection {
      */
     static rows(pcb, idScope, parts) {
         const copper = new AltiumPcbCopperLayers(pcb)
+        const drawing = new AltiumPcbDrawingLayers(pcb)
 
         return Primitives.array(pcb.texts).flatMap((text, index) => {
             const part = parts.get(String(text.componentIndex))
@@ -41,6 +43,7 @@ export class AltiumPcbTextProjection {
                           value,
                           part,
                           copper,
+                          drawing,
                           (type) => Primitives.id(idScope, [type, index])
                       )
                   ]
@@ -54,10 +57,11 @@ export class AltiumPcbTextProjection {
      * @param {string} value Shown characters.
      * @param {import('./AltiumPcbPartIds.mjs').PcbPart | undefined} part Part that owns the text.
      * @param {AltiumPcbCopperLayers} copper Copper layers of the board.
+     * @param {AltiumPcbDrawingLayers} drawing Drawing layers of the board.
      * @param {(type: string) => string} idOf Names the row of a type.
      * @returns {object}
      */
-    static #row(text, value, part, copper, idOf) {
+    static #row(text, value, part, copper, drawing, idOf) {
         const type = AltiumPcbTextProjection.#type(text, part)
         const size = Primitives.milNumber(text.height, 0)
         const stroke = Primitives.milNumber(text.strokeWidth, 0)
@@ -65,7 +69,7 @@ export class AltiumPcbTextProjection {
         const isInner = AltiumPcbCopperLayers.isInner(text.layerId)
         const layerName = isInner
             ? copper.innerKicadName(text.layerId)
-            : AltiumPcbLayerNames.kicadNameOf(text.layerId)
+            : drawing.kicadName(text.layerId)
         const isMirrored = text.mirrored === true
 
         return {
@@ -85,7 +89,7 @@ export class AltiumPcbTextProjection {
             layer:
                 type === 'pcb_copper_text' && isInner
                     ? copper.innerName(text.layerId)
-                    : AltiumPcbTextProjection.#side(text, part),
+                    : AltiumPcbTextProjection.#side(text, part, drawing),
             ccw_rotation: Primitives.number(text.rotation, 0),
             ...(type === 'pcb_note_text'
                 ? { is_mirrored_from_top_view: isMirrored }
@@ -122,11 +126,12 @@ export class AltiumPcbTextProjection {
      * part on the side of the part, and mirrored texts for the bottom.
      * @param {Record<string, any>} text Native text.
      * @param {import('./AltiumPcbPartIds.mjs').PcbPart | undefined} part Part that owns the text.
+     * @param {AltiumPcbDrawingLayers} drawing Drawing layers of the board.
      * @returns {'top' | 'bottom'}
      */
-    static #side(text, part) {
+    static #side(text, part, drawing) {
         return Primitives.side(
-            PcbLayerGroups.describeLayer(text.layerId).side ||
+            drawing.side(text.layerId) ||
                 part?.component.layer ||
                 (text.mirrored === true ? 'bottom' : 'top')
         )

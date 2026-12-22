@@ -356,8 +356,32 @@ Tracks, vias, and copper texts of parts name inner layers in the same way:
   `top` and `bottom`, or for a blind or buried via such as `inner4` and `bottom`.
 - Circuit JSON knows six inner layers. Everything below the sixth is stated as
   `inner6`. The native model keeps the numbers of all layers.
-- Arcs, fills, and regions have no Circuit JSON rows. The native `arcs`, `fills`,
-  and `regions` state their layer by its number.
+- Arcs, fills, and regions on copper have no Circuit JSON rows. The native
+  `arcs`, `fills`, and `regions` state their layer by its number.
+
+Lines, arcs, fills, and regions that belong to a part and lie on a layer without
+copper are the drawing of its footprint. Each one is a row with the
+`pcb_component_id` of the part. The layer decides about the type:
+
+| Layer                                          | Line                        | Arc                         | Full circle                 | Fill                        | Region, turned fill         |
+| ---------------------------------------------- | --------------------------- | --------------------------- | --------------------------- | --------------------------- | --------------------------- |
+| Overlay                                        | `pcb_silkscreen_line`       | `pcb_silkscreen_path`       | `pcb_silkscreen_circle`     | `pcb_silkscreen_rect`       | `pcb_silkscreen_path`       |
+| Mechanical, for a courtyard                    | `pcb_courtyard_outline`     | `pcb_courtyard_outline`     | `pcb_courtyard_circle`      | `pcb_courtyard_rect`        | `pcb_courtyard_polygon`     |
+| Mechanical, solder mask, paste, and all others | `pcb_fabrication_note_path` | `pcb_fabrication_note_path` | `pcb_fabrication_note_path` | `pcb_fabrication_note_rect` | `pcb_fabrication_note_path` |
+
+- A mechanical layer is one for a courtyard or an assembly drawing if the board
+  states this kind for it. `pcb.mechanicalLayerKinds` of the native model lists
+  the stated kinds by layer number. `source_layer` is then `F.CrtYd`, `B.CrtYd`,
+  `F.Fab`, or `B.Fab`, and `User.1` to `User.16` for other mechanical layers.
+- An arc lists the corners of a line that stands for it. `shape` is `arc` or
+  `circle`, and `start`, `mid`, and `end`, or `center` and `radius`, describe it
+  exactly.
+- Filled areas have `fill: true` and `stroke_width: 0`. Their `shape` is
+  `polygon` where the row lists corners. These corners are those of the turned
+  area, so no row states an angle. A hole of a region hangs on the outline by a
+  cut without width.
+- Keepouts, cutouts of the board, and cavities are no drawings. Lines and areas
+  that belong to no part have no rows either. The native model keeps all of them.
 
 Altium allows pads on layers without copper as well. They connect nothing, so
 they are neither a `pcb_smtpad` nor a pin, and have no port. The native `pads`

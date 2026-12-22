@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { AltiumByteWriter } from './AltiumByteWriter.mjs'
+import { AltiumFootprintRegions } from './AltiumFootprintRegions.mjs'
 import { AltiumLibraryLayers } from './AltiumLibraryLayers.mjs'
 import { AltiumPcbFillCorners } from './AltiumPcbFillCorners.mjs'
 
@@ -65,6 +66,7 @@ export class AltiumFootprintRecords {
         const texts = footprint.texts.filter((text) =>
             String(text.text ?? '').trim()
         )
+        const regions = AltiumFootprintRegions.list(footprint)
         return {
             records: [
                 ...footprint.pads.map((pad) =>
@@ -79,6 +81,12 @@ export class AltiumFootprintRecords {
                 ...footprint.fills.map((fill) =>
                     AltiumFootprintRecords.#fill(fill)
                 ),
+                ...regions.map((region) =>
+                    AltiumFootprintRegions.record(
+                        region,
+                        AltiumLibraryLayers.of(region, LAYERS.overlay)
+                    )
+                ),
                 ...texts.map((text, index) =>
                     AltiumFootprintRecords.#text(text, index)
                 )
@@ -88,6 +96,7 @@ export class AltiumFootprintRecords {
                 ...footprint.tracks,
                 ...footprint.arcs,
                 ...footprint.fills,
+                ...regions,
                 ...texts
             ].map((drawing) => AltiumLibraryLayers.of(drawing, LAYERS.overlay))
         }
@@ -98,7 +107,8 @@ export class AltiumFootprintRecords {
      * @param {object} footprint Normalized footprint.
      * @returns {{ left: number, bottom: number, right: number, top: number } | null}
      */
-    static box({ pads, tracks, arcs, fills }) {
+    static box(footprint) {
+        const { pads, tracks, arcs, fills } = footprint
         const xs = []
         const ys = []
         const add = (x, y, reach = 0) => {
@@ -121,6 +131,9 @@ export class AltiumFootprintRecords {
                 AltiumFootprintRecords.#rectangle(fill)
             )
             for (const { x, y } of corners) add(x, y)
+        }
+        for (const { points } of AltiumFootprintRegions.list(footprint)) {
+            for (const { x, y } of points) add(x, y)
         }
         for (const { x, y, radius } of arcs) add(x, y, radius)
         const known = (values) => values.filter(Number.isFinite)

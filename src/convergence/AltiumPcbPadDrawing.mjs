@@ -4,7 +4,7 @@
 import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
 import { CircuitJsonModelAdapterPcbElements as PcbElements } from '../core/circuit-json/CircuitJsonModelAdapterPcbElements.mjs'
 import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
-import { AltiumPcbLayerNames } from './AltiumPcbLayerNames.mjs'
+import { AltiumPcbPartDrawing } from './AltiumPcbPartDrawing.mjs'
 
 /**
  * The area that a pad covers, in millimeters. `turn` is below a quarter turn.
@@ -40,13 +40,13 @@ export class AltiumPcbPadDrawing {
      * @param {number} padIndex Place of the pad in the file.
      * @param {string} idScope Document id scope.
      * @param {import('./AltiumPcbPartIds.mjs').PcbPart | undefined} part Part that owns the pad.
+     * @param {import('./AltiumPcbDrawingLayers.mjs').AltiumPcbDrawingLayers} layers Drawing layers of the board.
      * @returns {object[]}
      */
-    static rows(pad, padIndex, idScope, part) {
+    static rows(pad, padIndex, idScope, part, layers) {
         const area = AltiumPcbPadDrawing.#area(pad)
         const layerId = AltiumPcbPadDrawing.#layerId(pad)
-        const side =
-            PcbLayerGroups.describeLayer(layerId).side || part?.component.layer
+        const side = layers.side(layerId) || part?.component.layer
         const { type, ...shape } = PcbLayerGroups.isPaste(layerId)
             ? AltiumPcbPadDrawing.#paste(area)
             : AltiumPcbPadDrawing.#artwork(
@@ -54,7 +54,7 @@ export class AltiumPcbPadDrawing {
                   PcbLayerGroups.isOverlay(layerId),
                   part
               )
-        const sourceLayer = AltiumPcbLayerNames.kicadNameOf(layerId)
+        const sourceLayer = layers.kicadName(layerId)
         const owner = part ? { pcb_component_id: part.pcbComponentId } : {}
         const rows = [
             {
@@ -130,7 +130,7 @@ export class AltiumPcbPadDrawing {
                       type: 'pcb_silkscreen_circle',
                       center,
                       radius,
-                      is_filled: true
+                      ...AltiumPcbPartDrawing.filled
                   }
                 : { type: 'pcb_silkscreen_pill', center, ...size }
         }
@@ -144,8 +144,7 @@ export class AltiumPcbPadDrawing {
             center,
             ...size,
             ...(shape === 'rect' ? {} : { corner_radius: radius }),
-            is_filled: true,
-            has_stroke: false
+            ...AltiumPcbPartDrawing.filled
         }
     }
 

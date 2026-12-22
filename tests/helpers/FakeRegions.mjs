@@ -28,7 +28,7 @@ export class FakeRegions {
     /**
      * Writes a record.
      * @param {{ x: number, y: number }[]} corners Corners of the contour in mils.
-     * @param {{ shapeBased?: boolean, firstArc?: boolean, counted?: boolean, zeros?: number, holes?: { x: number, y: number }[][], statedCorners?: number, tail?: number, net?: number }} [options] `counted` tells whether the length of the facts counts their last byte, `zeros` adds bytes in front of the contour, `statedCorners` replaces the count of corners, and `tail` adds bytes at the end.
+     * @param {{ shapeBased?: boolean, firstArc?: boolean, counted?: boolean, zeros?: number, holes?: { x: number, y: number }[][], statedCorners?: number, tail?: number, net?: number, layer?: number, owner?: number, kind?: number, keepout?: boolean }} [options] `owner` is the index of the part, `counted` tells whether the length of the facts counts their last byte, `zeros` adds bytes in front of the contour, `statedCorners` replaces the count of corners, and `tail` adds bytes at the end.
      * @returns {Buffer}
      */
     static record(
@@ -41,15 +41,22 @@ export class FakeRegions {
             holes = [],
             statedCorners = corners.length,
             tail = 0,
-            net = NOTHING
+            net = NOTHING,
+            layer = 1,
+            owner = NOTHING,
+            kind = 0,
+            keepout = false
         } = {}
     ) {
-        const facts = Buffer.from('V7_LAYER=TOP|KIND=0' + (counted ? '\0' : ''))
+        const facts = Buffer.from(
+            'V7_LAYER=TOP|KIND=' + kind + (counted ? '\0' : '')
+        )
         const head = Buffer.alloc(22)
-        head[0] = 1
+        head[0] = layer
+        head[2] = keepout ? 2 : 0
         head.writeUInt16LE(net, 3)
         head.writeUInt16LE(NOTHING, 5)
-        head.writeUInt16LE(NOTHING, 7)
+        head.writeUInt16LE(owner, 7)
         head.writeUInt16LE(holes.length, 14)
         head.writeUInt32LE(facts.length, 18)
         const contour = shapeBased

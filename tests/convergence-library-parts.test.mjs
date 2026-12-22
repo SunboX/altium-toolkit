@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
     AltiumLibraryBatchExporter,
+    PcbLibModelParser,
+    PcbLibStreamExtractor,
     SelectedPartAltiumExportAdapter
 } from '../src/extensions.mjs'
 import { AltiumLibraryReader } from './helpers/AltiumLibraryReader.mjs'
@@ -88,6 +90,63 @@ test('selected parts leave designator and value to the placed part', () => {
             .map(({ parts }) => AltiumLibraryReader.text(parts[1].subarray(1))),
         ['.Designator', '.Comment', 'NOTE']
     )
+})
+
+test('selected parts keep their areas', () => {
+    const area = (layerId, more) => ({
+        layerId,
+        points: [
+            { x: 0, y: 0 },
+            { x: 100, y: 0 },
+            { x: 100, y: 50 },
+            // Some sources repeat the first corner.
+            { x: 0, y: 0 }
+        ],
+        ...more
+    })
+    const hole = [
+        { x: 60, y: 10 },
+        { x: 90, y: 10 },
+        { x: 90, y: 30 }
+    ]
+    const source = selectedPart()
+    source.footprint.regions = [
+        area(33, { holes: [hole] }),
+        area(69),
+        area(33, { isKeepout: true }),
+        area(33, { kind: 1 }),
+        { layerId: 33, points: hole.slice(1) }
+    ]
+    const { entries } = SelectedPartAltiumExportAdapter.export(source, {
+        partName: 'FAKE_PART'
+    })
+    const { bytes } = entries.find(({ path }) => path.endsWith('.PcbLib'))
+    const streams = AltiumLibraryReader.streams(bytes)
+    const { pcbLibrary } = PcbLibModelParser.parse(
+        'made.PcbLib',
+        PcbLibStreamExtractor.extractFromStreams(streams)
+    )
+    const corners = (points) => points.map(({ x, y }) => [x, y])
+    const { regions } = pcbLibrary.footprints[0]
+
+    assert.deepEqual(
+        regions.map((region) => [
+            region.layerId,
+            region.kind,
+            region.properties.V7_LAYER
+        ]),
+        [
+            [33, 0, 'TOPOVERLAY'],
+            [69, 0, 'MECHANICAL13']
+        ]
+    )
+    assert.deepEqual(corners(regions[0].points), [
+        [0, 0],
+        [100, 0],
+        [100, 50]
+    ])
+    assert.deepEqual(regions[0].holes.map(corners), [corners(hole)])
+    assert.deepEqual(regions[1].holes, [])
 })
 
 test('selected parts export the same bytes every time', () => {
