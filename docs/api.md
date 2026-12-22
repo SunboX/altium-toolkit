@@ -554,7 +554,8 @@ The exporter surface is local-first and host-controlled:
   a number, and names that a storage cannot have are listed in `SectionKeys`.
   Pads take `holeLength` and `holeRotation` for a slot, counted from the pad, and
   `cornerRadius` for rounded corners. Texts take an `anchor` from `{ x: 0, y: 0 }`
-  at their lower left corner to `{ x: 1, y: 1 }`. Texts with `isInverted: true` are
+  at their lower left corner to `{ x: 1, y: 1 }`. The corners are those of the drawn
+  letters, whose width follows the default stroke font of Altium Designer. Texts with `isInverted: true` are
   holes in a filled area. They are written in Arial, since Altium Designer inverts
   TrueType fonts only; with a `strokeWidth` their capital letters are as high as
   `height`. The area reaches `margin` around the letters, or has the size of `frame`

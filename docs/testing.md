@@ -204,7 +204,8 @@ The tests cover:
 - Drawings of parts: lines, arcs, circles, fills, and regions on both sides,
   turned fills, regions with holes, stated kinds of mechanical layers, and
   copper, keepouts, cutouts, and drawings of the board, which are left out;
-  areas with holes in exported footprint libraries
+  areas with holes in exported footprint libraries; the width of exported texts
+  against widths read from Gerber files of Altium Designer
 - Numbers of schematic pins that are not numeric, and pins without a number
 - Regions with 255, 256, 257, 512, and more corners, with and without a zero
   byte in front of the contour, with holes, arcs, and bytes at the end, in boards

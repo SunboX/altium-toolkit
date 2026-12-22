@@ -7,6 +7,7 @@ import { AltiumFootprintRegions } from './AltiumFootprintRegions.mjs'
 import { AltiumKeepoutTargets } from './AltiumKeepoutTargets.mjs'
 import { AltiumLibraryLayers } from './AltiumLibraryLayers.mjs'
 import { AltiumPcbFillCorners } from './AltiumPcbFillCorners.mjs'
+import { AltiumStrokeLetters } from './AltiumStrokeLetters.mjs'
 
 const OBJECTS = Object.freeze({
     arc: 1,
@@ -53,9 +54,6 @@ const LOWER_LEFT = 3
 
 /** Height of a bar code that Altium Designer gives every text, in mil. */
 const BAR_CODE_HEIGHT = 210
-
-/** Width of one character of the stroke font, as a part of its height. */
-const CHARACTER_WIDTH = 0.95
 
 /**
  * Builds the records of the pads and drawings of a footprint. Places count in
@@ -458,7 +456,7 @@ export class AltiumFootprintRecords {
                       width: AltiumArialLetters.width(shown, height),
                       height: AltiumArialLetters.capitalHeight(height)
                   }
-                : { width: shown.length * height * CHARACTER_WIDTH, height })
+                : { width: AltiumStrokeLetters.width(shown, height), height })
         const { x: right = 0, y: up = 0 } = text.anchor || {}
         const radians =
             (AltiumFootprintRecords.#number(text.rotation) * Math.PI) / 180

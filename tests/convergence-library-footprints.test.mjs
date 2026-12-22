@@ -391,6 +391,47 @@ test('texts start left below the point that their place states', () => {
     )
 })
 
+test('texts are as wide as the letters that Altium draws', () => {
+    // Sixths of the height between the first and the last line of the letters,
+    // as the Gerber files of Altium Designer show them.
+    const drawn = [
+        ['8', 4],
+        ['1', 2],
+        ['BB', 10],
+        ['11', 7],
+        ['R12', 15],
+        ['PIN 1', 25],
+        ['', 0]
+    ]
+    for (const [text, sixths] of drawn) {
+        for (const [x, isMirrored] of [
+            [1, false],
+            [0.5, false],
+            [1, true]
+        ]) {
+            const { records } = footprintOf(
+                part({
+                    texts: [
+                        {
+                            x: 0,
+                            y: 0,
+                            text: '.Comment',
+                            shownText: text,
+                            height: 60,
+                            strokeWidth: 9,
+                            isMirrored,
+                            anchor: { x, y: 0 }
+                        }
+                    ]
+                })
+            )
+            const [left] = AltiumLibraryReader.mils(records[0].parts[0], 13, 2)
+            const way = isMirrored ? 1 : -1
+            assert.ok(Math.abs(left - way * x * sixths * 10) < 0.001, text)
+        }
+    }
+})
+
 test('inverted texts take the only kind of font that Altium inverts', () => {
     const written = (fields) => {
         const { records } = footprintOf(
