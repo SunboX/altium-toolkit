@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumKeepoutTargets } from './AltiumKeepoutTargets.mjs'
 import { AltiumPcbAsciiPrimitive as Primitive } from './AltiumPcbAsciiPrimitive.mjs'
 import { AltiumPcbBinaryStreams } from './AltiumPcbBinaryStreams.mjs'
 import { AltiumPcbAsciiPadCache } from './AltiumPcbAsciiPadCache.mjs'
@@ -38,6 +39,7 @@ export class AltiumPcbAsciiShapes {
         ])
         view.setInt32(36, record.number('UNIONINDEX'), true)
         view.setUint32(41, Primitive.savedLayer(record), true)
+        view.setUint8(45, AltiumPcbAsciiShapes.#restrictions(record))
 
         return AltiumPcbAsciiShapes.#framed(TRACK, view)
     }
@@ -60,6 +62,7 @@ export class AltiumPcbAsciiShapes {
         view.setInt32(41, record.length('WIDTH'), true)
         view.setInt32(48, record.number('UNIONINDEX'), true)
         view.setUint32(52, Primitive.savedLayer(record), true)
+        view.setUint8(56, AltiumPcbAsciiShapes.#restrictions(record))
 
         return AltiumPcbAsciiShapes.#framed(ARC, view)
     }
@@ -80,6 +83,7 @@ export class AltiumPcbAsciiShapes {
         ])
         view.setFloat64(29, record.number('ROTATION'), true)
         view.setUint32(42, Primitive.savedLayer(record), true)
+        view.setUint8(46, AltiumPcbAsciiShapes.#restrictions(record))
 
         return AltiumPcbAsciiShapes.#framed(FILL, view)
     }
@@ -136,6 +140,19 @@ export class AltiumPcbAsciiShapes {
         ])
 
         return AltiumPcbAsciiShapes.#framed(VIA, view)
+    }
+
+    /**
+     * Returns what an object keeps away, which is everything for a keepout
+     * that states nothing.
+     * @param {import('./AltiumPcbAsciiRecord.mjs').AltiumPcbAsciiRecord} record Source record.
+     * @returns {number} Zero for an object that is no keepout.
+     */
+    static #restrictions(record) {
+        return AltiumKeepoutTargets.restrictions({
+            isKeepout: record.flag('KEEPOUT'),
+            properties: { KEEPOUTRESTRIC: record.text('KEEPOUTRESTRIC') }
+        })
     }
 
     /**

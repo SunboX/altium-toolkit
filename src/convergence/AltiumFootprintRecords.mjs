@@ -3,6 +3,7 @@
 
 import { AltiumByteWriter } from './AltiumByteWriter.mjs'
 import { AltiumFootprintRegions } from './AltiumFootprintRegions.mjs'
+import { AltiumKeepoutTargets } from './AltiumKeepoutTargets.mjs'
 import { AltiumLibraryLayers } from './AltiumLibraryLayers.mjs'
 import { AltiumPcbFillCorners } from './AltiumPcbFillCorners.mjs'
 
@@ -103,12 +104,19 @@ export class AltiumFootprintRecords {
     }
 
     /**
-     * Finds the box around the pads and drawings of a footprint.
+     * Finds the box around the pads and drawings of a footprint. Keepouts show
+     * nothing, so they do not count.
      * @param {object} footprint Normalized footprint.
      * @returns {{ left: number, bottom: number, right: number, top: number } | null}
      */
     static box(footprint) {
-        const { pads, tracks, arcs, fills } = footprint
+        const { pads } = footprint
+        const [tracks, arcs, fills, regions] = [
+            footprint.tracks,
+            footprint.arcs,
+            footprint.fills,
+            AltiumFootprintRegions.list(footprint)
+        ].map((drawings) => drawings.filter(({ isKeepout }) => !isKeepout))
         const xs = []
         const ys = []
         const add = (x, y, reach = 0) => {
@@ -132,7 +140,7 @@ export class AltiumFootprintRecords {
             )
             for (const { x, y } of corners) add(x, y)
         }
-        for (const { points } of AltiumFootprintRegions.list(footprint)) {
+        for (const { points } of regions) {
             for (const { x, y } of points) add(x, y)
         }
         for (const { x, y, radius } of arcs) add(x, y, radius)
@@ -241,7 +249,7 @@ export class AltiumFootprintRecords {
         const layer = AltiumLibraryLayers.of(track, LAYERS.overlay)
         return AltiumFootprintRecords.#record(
             OBJECTS.track,
-            AltiumFootprintRecords.#head(layer)
+            AltiumFootprintRecords.#head(layer, track.isKeepout)
                 .mil(track.x1)
                 .mil(track.y1)
                 .mil(track.x2)
@@ -249,7 +257,8 @@ export class AltiumFootprintRecords {
                 .mil(track.width || DEFAULT_STROKE)
                 .fill(8)
                 .u32(AltiumLibraryLayers.long(layer))
-                .fill(4)
+                .u8(AltiumKeepoutTargets.restrictions(track))
+                .fill(3)
         )
     }
 
@@ -262,7 +271,7 @@ export class AltiumFootprintRecords {
         const layer = AltiumLibraryLayers.of(arc, LAYERS.overlay)
         return AltiumFootprintRecords.#record(
             OBJECTS.arc,
-            AltiumFootprintRecords.#head(layer)
+            AltiumFootprintRecords.#head(layer, arc.isKeepout)
                 .mil(arc.x)
                 .mil(arc.y)
                 .mil(arc.radius)
@@ -271,7 +280,8 @@ export class AltiumFootprintRecords {
                 .mil(arc.width || DEFAULT_STROKE)
                 .fill(7)
                 .u32(AltiumLibraryLayers.long(layer))
-                .fill(4)
+                .u8(AltiumKeepoutTargets.restrictions(arc))
+                .fill(3)
         )
     }
 
@@ -286,7 +296,7 @@ export class AltiumFootprintRecords {
             AltiumFootprintRecords.#rectangle(fill)
         return AltiumFootprintRecords.#record(
             OBJECTS.fill,
-            AltiumFootprintRecords.#head(layer)
+            AltiumFootprintRecords.#head(layer, fill.isKeepout)
                 .mil(x - width / 2)
                 .mil(y - height / 2)
                 .mil(x + width / 2)
@@ -294,7 +304,8 @@ export class AltiumFootprintRecords {
                 .f64(rotation)
                 .fill(5)
                 .u32(AltiumLibraryLayers.long(layer))
-                .fill(4)
+                .u8(AltiumKeepoutTargets.restrictions(fill))
+                .fill(3)
         )
     }
 
@@ -391,10 +402,13 @@ export class AltiumFootprintRecords {
     /**
      * Starts the content of a record: layer, flags, and no owner.
      * @param {number} layer Number of the layer.
+     * @param {boolean} [isKeepout] Whether the object keeps others away and is no copper.
      * @returns {AltiumByteWriter}
      */
-    static #head(layer) {
-        return new AltiumByteWriter().u8(layer, 0x0c, 0).fill(10, 0xff)
+    static #head(layer, isKeepout = false) {
+        return new AltiumByteWriter()
+            .u8(layer, 0x0c, AltiumKeepoutTargets.flag(isKeepout))
+            .fill(10, 0xff)
     }
 
     /**

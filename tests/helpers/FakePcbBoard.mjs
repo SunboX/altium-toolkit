@@ -226,6 +226,9 @@ export class FakePcbBoard {
         const marked = Buffer.from(record)
         // Behind the kind and the length come the layer and two bytes of flags.
         marked[7] |= 2
+        // Longer records also state what a keepout keeps away.
+        const place = 5 + { 1: 56, 4: 45, 6: 46 }[marked[0]]
+        if (place < marked.length) marked[place] = 0x1f
 
         return marked
     }

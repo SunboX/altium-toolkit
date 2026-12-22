@@ -224,6 +224,10 @@ The tests cover:
   boards, text boards, and footprint libraries, both sides, inner and single
   layers, the area of each kind, 3D scenes, selection, and unchanged drawings of
   boards without them
+- Keepouts of parts: rows for tracks, arcs, circles, fills, and regions with
+  holes, their area, layers, and targets, the keepout layer, boards in the text
+  format, objects that are no keepouts, and marked objects in exported footprint
+  libraries
 - Ways of arcs: short, half, and long ones and full circles on copper, overlay, and
   mechanical layers, seen from the top, from below, and on single layers; half
   circles of parts, nets of arcs, keepouts, contours of regions, polygons, and

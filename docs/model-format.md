@@ -440,8 +440,28 @@ copper are the drawing of its footprint. Each one is a row with the
   `polygon` where the row lists corners. These corners are those of the turned
   area, so no row states an angle. A hole of a region hangs on the outline by a
   cut without width.
-- Keepouts, cutouts of the board, and cavities are no drawings. Lines and areas
+- Cutouts of the board and cavities are no drawings, and keepouts have rows of
+  their own, see below. Lines and areas
   that belong to no part have no rows either. The native model keeps all of them.
+
+Keepouts of parts have a `pcb_keepout`, so that an exported footprint keeps them.
+These are the tracks, arcs, fills, and regions of a part that are marked as
+keepouts on a copper layer, and everything it draws on the keepout layer.
+
+- `pcb_component_id` names the part. Keepouts without a part have no row; the
+  native model keeps them.
+- `layers` lists the copper layers from the top to the bottom. An object on the
+  keepout layer or on the multi-layer counts for all of them.
+- The row covers the area of the object with its round ends. `center`, `width`,
+  and `height` state a rectangle or the box around another outline, which then
+  has `legacy_shape: 'polygon'` and its corners as `points`.
+- `keepout_targets` tells what has to stay away: `tracks`, `vias`, `pads`, and
+  `copperpour`. Without a statement in the file it is all of them. `pads` counts
+  when pads with and without a hole are kept away. `footprints` is always
+  `false`, since Altium knows no such keepouts. One that allows everything has no
+  row. Native tracks, arcs, and fills have `keepoutRestrictions`, the number in
+  the file, when they allow something.
+- Marked objects on layers without copper keep no copper away and have no row.
 
 Altium allows pads on layers without copper as well. They connect nothing, so
 they are neither a `pcb_smtpad` nor a pin, and have no port. The native `pads`

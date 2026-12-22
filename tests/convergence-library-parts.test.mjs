@@ -137,8 +137,14 @@ test('selected parts keep their areas', () => {
         ]),
         [
             [33, 0, 'TOPOVERLAY'],
-            [69, 0, 'MECHANICAL13']
+            [69, 0, 'MECHANICAL13'],
+            [33, 0, 'TOPOVERLAY']
         ]
+    )
+    // A keepout stays one.
+    assert.deepEqual(
+        regions.map((region) => region.isKeepout),
+        [false, false, true]
     )
     assert.deepEqual(corners(regions[0].points), [
         [0, 0],

@@ -555,7 +555,11 @@ The exporter surface is local-first and host-controlled:
   Pads take `holeLength` and `holeRotation` for a slot, counted from the pad, and
   `cornerRadius` for rounded corners. Texts take an `anchor` from `{ x: 0, y: 0 }`
   at their lower left corner to `{ x: 1, y: 1 }`. `regions` are filled areas with
-  `points`, `holes`, and a `layerId`; keepouts and cutouts are left out. The `.PcbLib` writer embeds
+  `points`, `holes`, and a `layerId`; cutouts are left out. Tracks, arcs, fills,
+  and regions with `isKeepout: true` are written as keepouts, not as copper. What
+  they keep away is everything, or what `keepoutTargets` lists (`tracks`, `vias`,
+  `pads`, and `copperpour`, each `true` or `false`). `keepoutRestrictions`, the
+  number that Altium stores, stands for the same. The `.PcbLib` writer embeds
   STEP models, each file once. Their `transform` states `offsetMil` and
   `rotationDeg`, counter-clockwise around `x`, then `y`, then `z`. It leaves out WRL models, which Altium Designer cannot read. The
   same bundles give the same bytes every time.

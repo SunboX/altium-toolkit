@@ -2,11 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
+import { AltiumKeepoutTargets } from './AltiumKeepoutTargets.mjs'
 
 // Collections of a board or footprint whose objects may be keepouts.
 const COLLECTIONS = ['tracks', 'arcs', 'fills', 'regions', 'shapeBasedRegions']
 // Kinds whose flags the historical reader skips.
 const UNREAD_COLLECTIONS = ['arcs', 'fills']
+// Place of the byte in a block that tells what a keepout keeps away. Records of
+// earlier versions of Altium end before it.
+const RESTRICTION_OFFSETS = { tracks: 45, arcs: 56, fills: 46 }
 // The kind and the length of a block come first, unless all records of a
 // stream have the same size. The block starts with the layer and the flags.
 const FRAME_SIZE = 5
@@ -23,8 +27,8 @@ const HEAD_BASE64_LENGTH = Math.ceil((FRAME_SIZE + FLAGS_OFFSET + 1) / 3) * 4
 export class AltiumPcbKeepouts {
     /**
      * Marks the decoded arcs and fills of one board or footprint that are
-     * keepouts, as the historical reader does for tracks and regions. The
-     * records are the retained source bytes of the objects in the same order.
+     * keepouts, as the historical reader does for tracks and regions, and states
+     * what a keepout keeps away unless that is everything. The records are the retained source bytes of the objects in the same order.
      * Objects whose records are not all known keep their rows.
      * @param {Record<string, Record<string, any>[] | undefined>} collections Freshly decoded objects by kind.
      * @param {{ family?: string, parsed?: boolean, encoding?: string, rawBase64?: string }[] | undefined} rawRecords Retained source records.
@@ -33,7 +37,7 @@ export class AltiumPcbKeepouts {
     static apply(collections, rawRecords) {
         if (!Array.isArray(rawRecords)) return
 
-        for (const kind of UNREAD_COLLECTIONS) {
+        for (const [kind, offset] of Object.entries(RESTRICTION_OFFSETS)) {
             const objects = collections?.[kind]
             if (!objects?.length) continue
 
@@ -43,8 +47,19 @@ export class AltiumPcbKeepouts {
             if (records.length !== objects.length) continue
 
             for (const [index, object] of objects.entries()) {
-                if (AltiumPcbKeepouts.#isMarked(records[index], object)) {
+                if (
+                    UNREAD_COLLECTIONS.includes(kind) &&
+                    AltiumPcbKeepouts.#isMarked(records[index], object)
+                ) {
                     object.isKeepout = true
+                }
+                if (object.isKeepout !== true) continue
+                const restrictions = AltiumPcbKeepouts.#restrictions(
+                    records[index],
+                    offset
+                )
+                if (AltiumKeepoutTargets.allowsSome(restrictions)) {
+                    object.keepoutRestrictions = restrictions
                 }
             }
         }
@@ -112,6 +127,21 @@ export class AltiumPcbKeepouts {
             head.charCodeAt(start) === object.layerId &&
             (head.charCodeAt(start + FLAGS_OFFSET) & KEEPOUT_FLAG) !== 0
         )
+    }
+
+    /**
+     * Reads what one keepout keeps away.
+     * @param {{ encoding?: string, rawBase64?: string }} record Retained source record.
+     * @param {number} offset Place in the block.
+     * @returns {number}
+     */
+    static #restrictions({ encoding, rawBase64 }, offset) {
+        const bytes = atob(String(rawBase64 || ''))
+        const place = (encoding === 'fixed' ? 0 : FRAME_SIZE) + offset
+
+        return place < bytes.length
+            ? bytes.charCodeAt(place)
+            : AltiumKeepoutTargets.restrictions({ isKeepout: true })
     }
 }
 

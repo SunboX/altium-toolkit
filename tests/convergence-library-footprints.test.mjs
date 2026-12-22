@@ -286,6 +286,82 @@ test('drawings and texts of footprints keep place, layer, and content', () => {
     })
 })
 
+test('keepouts of footprints are marked and state what they keep away', () => {
+    const square = [
+        { x: 0, y: 0 },
+        { x: 50, y: 0 },
+        { x: 50, y: 50 }
+    ]
+    const objects = (fields) => ({
+        tracks: [{ x1: 0, y1: 0, x2: 50, y2: 0, width: 6, ...fields }],
+        arcs: [
+            {
+                x: 0,
+                y: 0,
+                radius: 30,
+                startAngle: 0,
+                endAngle: 90,
+                width: 6,
+                ...fields
+            }
+        ],
+        fills: [{ x1: 0, y1: 0, x2: 50, y2: 50, ...fields }],
+        regions: [{ points: square, ...fields }]
+    })
+    /**
+     * Reads the flags and the stated targets of the objects of a footprint.
+     * @param {object} fields Fields of every object.
+     * @returns {[number, number, number][]}
+     */
+    const marks = (fields) => {
+        const { records } = footprintOf(part(objects(fields)))
+        const places = { 4: 45, 1: 56, 6: 46 }
+
+        return records.map(({ kind, parts: [content] }) => [
+            kind,
+            content[2],
+            kind in places
+                ? content[places[kind]]
+                : Number(
+                      /KEEPOUTRESTRIC=(\d+)/u.exec(
+                          AltiumLibraryReader.text(content)
+                      )?.[1] ?? 0
+                  )
+        ])
+    }
+
+    assert.deepEqual(marks({ layerId: 1 }), [
+        [4, 0, 0],
+        [1, 0, 0],
+        [6, 0, 0],
+        [11, 0, 0]
+    ])
+    assert.deepEqual(marks({ layerId: 1, isKeepout: true }), [
+        [4, 2, 0x1f],
+        [1, 2, 0x1f],
+        [6, 2, 0x1f],
+        [11, 2, 0x1f]
+    ])
+    assert.deepEqual(
+        marks({ layerId: 56, isKeepout: true, keepoutRestrictions: 0x02 }),
+        [
+            [4, 2, 0x02],
+            [1, 2, 0x02],
+            [6, 2, 0x02],
+            [11, 2, 0x02]
+        ]
+    )
+    // Targets stand for the number. A missing one is kept away.
+    assert.deepEqual(
+        marks({
+            layerId: 1,
+            isKeepout: true,
+            keepoutTargets: { pads: false, tracks: true }
+        }).map(([, , stated]) => stated),
+        [0x07, 0x07, 0x07, 0x07]
+    )
+})
+
 test('texts start left below the point that their place states', () => {
     const corner = (fields) => {
         const { records } = footprintOf(

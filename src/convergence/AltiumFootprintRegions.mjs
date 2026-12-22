@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { AltiumByteWriter } from './AltiumByteWriter.mjs'
+import { AltiumKeepoutTargets } from './AltiumKeepoutTargets.mjs'
 import { AltiumLibraryLayers } from './AltiumLibraryLayers.mjs'
 import { AltiumLibraryText } from './AltiumLibraryText.mjs'
 
@@ -12,7 +13,7 @@ const UNITS_PER_MIL = 10000
 
 /**
  * A filled area with any number of corners, in mil.
- * @typedef {{ points: { x: number, y: number }[], holes?: { x: number, y: number }[][], kind?: number, isKeepout?: boolean, isBoardCutout?: boolean }} FootprintRegion
+ * @typedef {{ points: { x: number, y: number }[], holes?: { x: number, y: number }[][], kind?: number, isKeepout?: boolean, keepoutRestrictions?: number, isBoardCutout?: boolean }} FootprintRegion
  */
 
 /**
@@ -20,8 +21,8 @@ const UNITS_PER_MIL = 10000
  */
 export class AltiumFootprintRegions {
     /**
-     * Lists the areas of a footprint. Cutouts, cavities, and keepouts are
-     * regions too, but show nothing.
+     * Lists the areas of a footprint, keepouts among them. Cutouts and
+     * cavities are regions too, but no areas.
      * @param {{ raw?: { regions?: FootprintRegion[] } }} footprint Normalized footprint, which keeps the regions as they came.
      * @returns {FootprintRegion[]}
      */
@@ -32,7 +33,6 @@ export class AltiumFootprintRegions {
             (region) =>
                 region.points?.length >= FEWEST_CORNERS &&
                 (region.kind ?? AREA) === AREA &&
-                !region.isKeepout &&
                 !region.isBoardCutout
         )
     }
@@ -56,10 +56,13 @@ export class AltiumFootprintRegions {
             UNIONINDEX: 0,
             ARCRESOLUTION: '0.5mil',
             ISSHAPEBASED: 'FALSE',
-            CAVITYHEIGHT: '0mil'
+            CAVITYHEIGHT: '0mil',
+            ...(region.isKeepout
+                ? { KEEPOUTRESTRIC: AltiumKeepoutTargets.restrictions(region) }
+                : {})
         }).subarray(1)
         const content = new AltiumByteWriter()
-            .u8(layer, 0x0c, 0)
+            .u8(layer, 0x0c, AltiumKeepoutTargets.flag(region.isKeepout))
             .fill(10, 0xff)
             .u8(0)
             .i16(holes.length)
