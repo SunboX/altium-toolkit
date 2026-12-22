@@ -5,6 +5,7 @@ import { CircuitJsonDistinctIds } from '../core/circuit-json/CircuitJsonDistinct
 import { CircuitJsonModelAdapterPrimitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
 import { AltiumSchematicPinConnectivity } from '../core/circuit-json/AltiumSchematicPinConnectivity.mjs'
 import { CircuitJsonSchematicGraphicBuilder } from '../core/circuit-json/CircuitJsonSchematicGraphicBuilder.mjs'
+import { AltiumPartNumbers } from './AltiumPartNumbers.mjs'
 import { AltiumPcbPadShape } from './AltiumPcbPadShape.mjs'
 import { AltiumPcbProjection } from './AltiumPcbProjection.mjs'
 import { AltiumSchematicCoordinateProjection } from './AltiumSchematicCoordinateProjection.mjs'
@@ -31,6 +32,7 @@ export class AltiumCircuitJsonProjection {
      * @returns {object[]} Canonical CircuitJSON rows.
      */
     static project(adapted, native) {
+        adapted = AltiumPartNumbers.project(adapted, native)
         if (native?.pcb) {
             // Shapes are matched to the native pads by their place, so they
             // come before the pads that turn out to be drawings leave.

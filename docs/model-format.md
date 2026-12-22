@@ -851,6 +851,14 @@ flags to select their owner's `COMMENTON` or `NAMEON` setting. Ordinary text
 keeps its authored layer and position. The `visible` field carries this result
 to board renderers independently of the stroke font.
 
+## Part numbers
+
+The CircuitJSON `source_component` of a board part states the library entry that it
+comes from in `library_reference`: `SOURCELIBREFERENCE` or else the footprint library.
+The entry is no part number. A `manufacturer_part_number` is only present if a
+parameter of the part states one, such as `MPN`, `Manufacturer Part Number`, or
+`MFR_PN`. A value such as `=Order Code` stands for that parameter of the part. On a sheet the `symbol_name` of the `schematic_component` names the entry.
+
 ## PCB component values
 
 The comment of a PCB component holds its value, such as `4k7` or `100nF`. The
