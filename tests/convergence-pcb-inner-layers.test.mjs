@@ -103,6 +103,46 @@ test('tracks on planes are gaps and no traces', () => {
 })
 
 /**
+ * Verifies tracks that are marked as keepouts are no traces on any layer, but
+ * stay in the native model.
+ */
+test('keepout tracks on copper layers are no traces', () => {
+    const keepout = (layer, x) => {
+        const record = Buffer.from(track(layer, x))
+        // Behind the object id and the length come the layer and two flags.
+        record[7] = 2
+        return record
+    }
+    const layers = [TOP, 2, BOTTOM, MULTI_LAYER]
+    const { rows, native } = parse({
+        board: STACK,
+        tracks: [
+            ...layers.map((layer, index) => keepout(layer, 100 * (index + 1))),
+            track(TOP, 500),
+            track(BOTTOM, 600)
+        ]
+    })
+    const traces = rows('pcb_trace')
+
+    assert.deepEqual(layersOf(traces), ['top', 'bottom'])
+    assert.deepEqual(
+        traces.map(({ route }) => route[0].x),
+        [12.7, 15.24]
+    )
+    assert.deepEqual(
+        rows('source_trace').map((row) => row.source_trace_id),
+        traces.map((row) => row.source_trace_id)
+    )
+    assert.deepEqual(
+        native.pcb.tracks.map(({ layerId, isKeepout }) => [
+            layerId,
+            Boolean(isKeepout)
+        ]),
+        [...layers.map((layer) => [layer, true]), [TOP, false], [BOTTOM, false]]
+    )
+})
+
+/**
  * Verifies a track of the multi-layer has a trace on every copper layer.
  */
 test('tracks on all layers have a trace on each of them', () => {

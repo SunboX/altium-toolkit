@@ -6,7 +6,8 @@ import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 
 /**
  * Selects electrical tracks from native PCB artwork for CircuitJSON and names
- * their copper layers.
+ * their copper layers. A track that is marked as a keepout is no copper on any
+ * layer: it keeps other objects away from its place.
  */
 export class AltiumPcbRoutingProjection {
     /**
@@ -26,14 +27,17 @@ export class AltiumPcbRoutingProjection {
         const layerNames = new Map()
         for (const [index, track] of (native.pcb.tracks || []).entries()) {
             const layer = track.layerId ?? track.layerCode
+            const isDrawing =
+                track.isKeepout || AltiumPcbRoutingProjection.#isDrawing(layer)
             // The adapter knows the outer layers.
             if (
-                PcbLayerGroups.isTopCopper(layer) ||
-                PcbLayerGroups.isBottomCopper(layer)
+                !isDrawing &&
+                (PcbLayerGroups.isTopCopper(layer) ||
+                    PcbLayerGroups.isBottomCopper(layer))
             )
                 continue
             const id = Primitives.id(scope, ['pcb_trace', index])
-            if (AltiumPcbRoutingProjection.#isDrawing(layer)) {
+            if (isDrawing) {
                 drawingIds.add(id)
             } else if (PcbLayerGroups.isMidCopper(layer)) {
                 layerNames.set(id, [copper.innerName(layer)])

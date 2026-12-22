@@ -350,6 +350,8 @@ Tracks, vias, and copper texts of parts name inner layers in the same way:
   with the same `source_trace_id`.
 - Altium stores planes inverted, so a track on a plane is a gap in its copper and
   has no `pcb_trace`. The native `tracks` keep it.
+- A track that is marked as a keepout is no copper on any layer and has no
+  `pcb_trace`. The native `tracks` keep it with `isKeepout`.
 - `layers` of a `pcb_via` names the two layers at its ends, the upper one first:
   `top` and `bottom`, or for a blind or buried via such as `inner4` and `bottom`.
 - Circuit JSON knows six inner layers. Everything below the sixth is stated as

@@ -213,9 +213,9 @@ The tests cover:
   the box around a footprint, drawings of the board and of single layers, and 3D
   scenes
 - Inner copper layers in the rows of boards: tracks with and without a stated
-  stack, gaps of planes, tracks and pads on all layers, ends of blind and buried
-  vias, oval pads, texts, more inner layers than Circuit JSON knows, and the
-  number of copper layers with and without a stated stack
+  stack, gaps of planes, keepouts, tracks and pads on all layers, ends of blind
+  and buried vias, oval pads, texts, more inner layers than Circuit JSON knows,
+  and the number of copper layers with and without a stated stack
 - 3D scenes with VRML, STEP, and embedded models: only VRML files of the host get
   a scale
 - Boards in the text format: every kind of drawn object with its links, units,
