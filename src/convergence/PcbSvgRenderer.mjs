@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { PcbSvgRenderer as LegacyPcbSvgRenderer } from '../ui/PcbSvgRenderer.mjs'
+import { PcbArcComposite } from './PcbArcComposite.mjs'
 import { PcbDrawingTextComposite } from './PcbDrawingTextComposite.mjs'
 import { PcbKeepoutComposite } from './PcbKeepoutComposite.mjs'
 import { PcbTurnedFillComposite } from './PcbTurnedFillComposite.mjs'
@@ -23,10 +24,15 @@ export class PcbSvgRenderer {
      * @returns {string} Rendered SVG panel markup.
      */
     static render(documentModel, options = {}) {
-        const historicalMarkup = PcbKeepoutComposite.render(
+        const historicalMarkup = PcbArcComposite.render(
             documentModel,
-            (marked) => LegacyPcbSvgRenderer.render(marked, options),
-            (markup, finish) => finish(markup, options)
+            (turned) =>
+                PcbKeepoutComposite.render(
+                    turned,
+                    (marked) => LegacyPcbSvgRenderer.render(marked, options),
+                    (markup, finish) => finish(markup, options)
+                ),
+            (markup, finish) => finish(markup)
         )
         const drawingMarkup = PcbDrawingTextComposite.apply(
             PcbTurnedFillComposite.apply(
@@ -59,19 +65,25 @@ export class PcbSvgRenderer {
     /**
      * Renders one deterministic SVG entry per physical or primitive layer.
      * Layer exports intentionally preserve the historical layer-only output,
-     * apart from keepouts and the fills that lie at an angle.
+     * apart from keepouts, long arcs, and the fills that lie at an angle.
      * @param {Record<string, any>} documentModel Native renderer document.
      * @returns {{ layerId?: number, layerKey: string, displayName: string, role: string, svg: string }[]}
      */
     static renderLayerSvgs(documentModel) {
-        return PcbKeepoutComposite.render(
+        return PcbArcComposite.render(
             documentModel,
-            (marked) => LegacyPcbSvgRenderer.renderLayerSvgs(marked),
+            (turned) =>
+                PcbKeepoutComposite.render(
+                    turned,
+                    (marked) => LegacyPcbSvgRenderer.renderLayerSvgs(marked),
+                    (layers, finish) =>
+                        layers.map((layer) => ({
+                            ...layer,
+                            svg: finish(layer.svg, { layerView: layer })
+                        }))
+                ),
             (layers, finish) =>
-                layers.map((layer) => ({
-                    ...layer,
-                    svg: finish(layer.svg, { layerView: layer })
-                }))
+                layers.map((layer) => ({ ...layer, svg: finish(layer.svg) }))
         ).map((layer) => ({
             ...layer,
             svg: PcbTurnedFillComposite.apply(layer.svg, documentModel, layer)

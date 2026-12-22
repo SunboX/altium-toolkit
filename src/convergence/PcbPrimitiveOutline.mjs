@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { SchematicSvgUtils } from '../ui/SchematicSvgUtils.mjs'
+import { AltiumPcbArcSweep } from './AltiumPcbArcSweep.mjs'
 
-const FULL_TURN = 360
-const ANGLE_TOLERANCE = 0.001
+const HALF_TURN = 180
 // Smallest width and radius that the historical renderer draws, in mil.
 const MINIMUM_WIDTH = 1
 const MINIMUM_RADIUS = 0.8
@@ -49,10 +49,11 @@ export class PcbPrimitiveOutline {
         const inner = Math.max(middle - reach, 0)
         const start = Number(startAngle) || 0
         const end = Number(endAngle) || 0
-        // Y counts down, so angles grow with the clock.
-        const [from, to] = isMirrored ? [start, end] : [end, start]
-        const sweep = (((to - from) % FULL_TURN) + FULL_TURN) % FULL_TURN
-        if (Math.min(sweep, FULL_TURN - sweep) <= ANGLE_TOLERANCE) {
+        const sweep = AltiumPcbArcSweep.measure(
+            { startAngle, endAngle },
+            isMirrored
+        )
+        if (AltiumPcbArcSweep.isCircle(sweep)) {
             return [outer, inner]
                 .filter(Boolean)
                 .map((size) => PcbPrimitiveOutline.#circle(x, y, size))
@@ -60,10 +61,12 @@ export class PcbPrimitiveOutline {
         }
 
         const point = (angle, size) => {
-            const radians = (angle * Math.PI) / (FULL_TURN / 2)
+            const radians = (angle * Math.PI) / HALF_TURN
             return [x + size * Math.cos(radians), y + size * Math.sin(radians)]
         }
-        const isLarge = Number(sweep > FULL_TURN / 2)
+        // Y counts down, so angles grow with the clock.
+        const [from, to] = sweep > 0 ? [start, end] : [end, start]
+        const isLarge = Number(AltiumPcbArcSweep.isLarge(sweep))
 
         return PcbPrimitiveOutline.#path([
             ['M', ...point(from, outer)],

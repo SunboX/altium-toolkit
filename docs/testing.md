@@ -224,6 +224,11 @@ The tests cover:
   boards, text boards, and footprint libraries, both sides, inner and single
   layers, the area of each kind, 3D scenes, selection, and unchanged drawings of
   boards without them
+- Ways of arcs: short, half, and long ones and full circles on copper, overlay, and
+  mechanical layers, seen from the top, from below, and on single layers; half
+  circles of parts, nets of arcs, keepouts, contours of regions, polygons, and
+  outlines that follow an arc from either end, 3D scenes, and unchanged drawings
+  of boards with short arcs only
 - 3D scenes with VRML, STEP, and embedded models: only VRML files of the host get
   a scale
 - Boards in the text format: every kind of drawn object with its links, units,

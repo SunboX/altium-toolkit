@@ -45,6 +45,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   keepouts are no traces
 - Tracks, arcs, fills, and regions on copper layers that are marked as keepouts:
   drawn as keepouts, not as copper, neither in the 3D scene nor to select
+- Arcs along their stored way, also those of half a circle and more, in drawings
+  of both sides and of single layers, in contours, and in the 3D scene
 - Lines, arcs, fills, and regions of parts on layers without copper as the
   drawing of their footprint, and regions in the footprint libraries that the
   toolkit writes

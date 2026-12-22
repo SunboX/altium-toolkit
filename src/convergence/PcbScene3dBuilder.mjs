@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumPcbArcSweep } from './AltiumPcbArcSweep.mjs'
+import { AltiumPcbContourArcs } from './AltiumPcbContourArcs.mjs'
 import { AltiumPcbKeepouts } from './AltiumPcbKeepouts.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
 import { PcbScene3dBuilder as HistoricalPcbScene3dBuilder } from '../ui/PcbScene3dBuilder.mjs'
@@ -19,6 +21,7 @@ export class PcbScene3dBuilder {
     /**
      * Builds a scene and preserves structurally negative-Z source half-turns.
      * Keepouts on copper layers are no copper and stay out of the scene.
+     * Arcs whose angles do not tell their way state it as `sweepAngle`.
      * @param {object} documentModel Parsed Altium document model.
      * @param {object} [options] Native scene-builder options.
      * @returns {object}
@@ -36,6 +39,7 @@ export class PcbScene3dBuilder {
         )
         // Overlay angles are board-relative even when the glyphs are mirrored.
         const silk = scene.detail?.silkscreen
+        PcbScene3dBuilder.#stateArcs(scene)
         for (const side of [silk?.top, silk?.bottom]) {
             for (const text of side?.texts ?? []) {
                 text.rotationFrame = 'board'
@@ -43,6 +47,40 @@ export class PcbScene3dBuilder {
             }
         }
         return AltiumScene3dVrmlUnits.apply(scene)
+    }
+
+    /**
+     * States the way of all arcs of a scene.
+     * @param {Record<string, any>} scene Built scene.
+     */
+    static #stateArcs({ board, detail }) {
+        const { top, bottom } = detail?.silkscreen ?? {}
+        for (const owner of [detail, top, bottom]) {
+            if (Array.isArray(owner?.arcs)) {
+                owner.arcs = AltiumPcbArcSweep.state(owner.arcs)
+            }
+        }
+        // Copper regions state theirs already.
+        for (const side of [top, bottom]) {
+            if (Array.isArray(side?.fills)) {
+                side.fills = side.fills.map(AltiumPcbContourArcs.region)
+            }
+        }
+        if (Array.isArray(board?.segments)) {
+            board.segments = AltiumPcbContourArcs.segments(board.segments)
+        }
+        if (Array.isArray(detail?.polygons)) {
+            detail.polygons = detail.polygons.map((polygon) =>
+                Array.isArray(polygon?.segments)
+                    ? {
+                          ...polygon,
+                          segments: AltiumPcbContourArcs.segments(
+                              polygon.segments
+                          )
+                      }
+                    : polygon
+            )
+        }
     }
 
     /**

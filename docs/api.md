@@ -892,7 +892,10 @@ scoped to each invocation so edits to documents and filters remain visible.
 Copper scene detail excludes numeric non-copper region kinds (`KIND=1` polygon
 cutouts, outlines, and cavities) as well as explicit clearance flags. Authored
 region arcs carry a signed `sweepAngle` in normalized coordinates, preserving
-angle wrapping, major arcs, and traversal from either endpoint.
+angle wrapping, major arcs, and traversal from either endpoint. Arcs of tracks,
+silkscreen, polygons, and the board outline carry it as well wherever
+`endAngle - startAngle` is not the way of the arc or the arc covers half a circle
+or more. Readers use `sweepAngle` if it is there.
 
 ```js
 import {

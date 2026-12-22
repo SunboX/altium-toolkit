@@ -381,6 +381,27 @@ Objects on the keepout layer itself are drawn as before.
 The picture shows an invented board in ECAD Forge 1.13.116 with version 1.4.66 of
 this library on the left and 1.4.68 on the right, taken on 2026-12-22.
 
+An arc runs from its first to its last angle against the clock, however far that
+is. Coordinates of the native model count Y down, so `startAngle` and `endAngle`
+of the `arcs` get smaller along the way: from 0 to -270 degrees is three quarters
+of a circle, and from 0 to 90 degrees as well. Equal angles are a full circle.
+
+- `PcbSvgRenderer` draws every arc along this way, on both sides of a board and on
+  single layers, also arcs of half a circle and more.
+- Contours of regions, polygons, and the outline of the board follow their arcs
+  from either end. A contour of regions leaves out the straight line from the end
+  of an arc to the next corner if there is one, and the drawing adds it. Two
+  arcs are enough for a contour.
+- `PcbScene3dBuilder` states the way as a signed `sweepAngle` in degrees wherever
+  the difference of the angles does not tell it. Arcs of half a circle and more in
+  contours are divided into parts of up to a quarter.
+- The native model and the Circuit JSON rows keep the arcs as they are stored.
+
+![The same invented board before and after, seen from the top: arcs of more than half a circle and round corners took the shorter or the wrong way and now follow their stored way](images/altium-arcs-v1.4.69.png)
+
+The picture shows an invented board drawn by version 1.4.68 of this library on the
+left and 1.4.69 on the right with the styles of ECAD Forge, taken on 2026-12-22.
+
 Lines, arcs, fills, and regions that belong to a part and lie on a layer without
 copper are the drawing of its footprint. Each one is a row with the
 `pcb_component_id` of the part. The layer decides about the type:
