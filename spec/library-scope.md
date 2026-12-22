@@ -51,8 +51,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
 - Optional renderer CSS
 - Versioned normalized model schema identifiers and machine-readable schema
   contracts
-- Source component client, source bundle exporter, generated `.SchLib` and
-  `.PcbLib` byte exporters, and batch export orchestration with progress,
+- Source component client, source bundle exporter, `.SchLib` and `.PcbLib`
+  exporters whose files Altium Designer opens, and batch export orchestration with progress,
   checkpoint, append-skip, merged output, and retry-friendly client hooks
 
 ## Out Of Scope

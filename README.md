@@ -133,6 +133,8 @@ wires, and nets refer to each other without ambiguity.
   the pins of a symbol find the pads of their footprint
 - Boards whose CircuitJSON rows state the net of every pad and via, all texts, and
   the 3D models that the file carries
+- Symbol and footprint libraries of single parts that Altium Designer opens, with
+  slots, rounded corners, texts, and STEP models
 - Parts that were placed on the board by hand, with the designator that their
   text shows, and pads on layers without copper as paste or drawing
 - Boards in Altium's text format with everything they draw: pads, tracks, arcs,

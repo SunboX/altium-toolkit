@@ -699,19 +699,20 @@ export class CircuitJsonSchematicDocumentGraphicBuilder {
     }
 
     /**
-     * Normalizes one text anchor.
+     * Normalizes one text anchor. A native text without a vertical anchor
+     * stands on its point, while a row without one is centered on it.
      * @param {Record<string, unknown>} text Native text.
      * @returns {string}
      */
     static #textAnchor(text) {
-        if (text?.verticalAnchor === 'top') {
-            if (text?.anchor === 'end') return 'top_right'
-            if (text?.anchor === 'middle') return 'top_center'
-            return 'top_left'
+        const column = { start: 'left', middle: 'center', end: 'right' }[
+            text?.anchor
+        ]
+        if (text?.verticalAnchor === 'top') return 'top_' + (column || 'left')
+        if (!column || text?.verticalAnchor === 'middle') {
+            return column || 'center'
         }
-        if (text?.anchor === 'end') return 'right'
-        if (text?.anchor === 'start') return 'left'
-        return 'center'
+        return 'bottom_' + column
     }
 
     /**

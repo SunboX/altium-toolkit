@@ -285,6 +285,54 @@ test('canonical parser anchors texts by their justification and orientation', ()
 })
 
 /**
+ * Verifies the rows of a sheet name the part of a text that lies on its
+ * stored point. Readers of rows center a text that states no height.
+ */
+test('rows of texts state the height of their justification', () => {
+    const alignments = [
+        ['bottom_left', 'top_right'],
+        ['bottom_center', 'top_center'],
+        ['bottom_right', 'top_left'],
+        ['left', 'right'],
+        ['center', 'center'],
+        ['right', 'left'],
+        ['top_left', 'bottom_right'],
+        ['top_center', 'bottom_center'],
+        ['top_right', 'bottom_left']
+    ]
+    const rows = Records.parse(
+        Records.document(
+            alignments.flatMap((_, justification) =>
+                [0, 2].map((orientation) =>
+                    textRecord(
+                        FREE_TEXT,
+                        'T' + justification + orientation,
+                        200,
+                        10 * justification,
+                        '|Orientation=' +
+                            orientation +
+                            '|Justification=' +
+                            justification
+                    )
+                )
+            )
+        )
+    ).model.filter((row) => row.type === 'schematic_text')
+
+    assert.deepEqual(
+        alignments.map((_, justification) =>
+            [0, 2].map(
+                (orientation) =>
+                    rows.find(
+                        ({ text }) => text === 'T' + justification + orientation
+                    )?.anchor
+            )
+        ),
+        alignments
+    )
+})
+
+/**
  * Verifies a turned text reads upwards or downwards by its orientation
  * alone, starts at the height of its stored point in both cases, and stands
  * beside the point with the descent of its font.

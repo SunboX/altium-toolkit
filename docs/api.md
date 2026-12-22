@@ -140,6 +140,9 @@ document `ToolkitAsset` payloads, so image bytes are decoded according to the
 same `decodeAssets` policy as every other asset and are never copied into the
 CircuitJSON row. Missing external image references retain their source metadata
 and produce a diagnostic instead of a placeholder or network request.
+The `anchor` of a `schematic_text` names the part of the text on its position,
+such as `bottom_left`, the default of Altium. `left`, `center`, and `right` are
+centered in height.
 A `schematic_sheet_symbol` whose name, or whose child file name where it has
 no name, is drawn or hidden by a record the symbol owns carries
 `show_label: false`. The drawn `schematic_text` rows stay the label of such a
@@ -545,10 +548,19 @@ The exporter surface is local-first and host-controlled:
   entries: `manifest.json`, `source/source.json`, and optional `models/*`
   assets.
 - `AltiumSchLibExporter.export(bundles)` and
-  `AltiumPcbLibExporter.export(bundles)` write compact OLE-backed `.SchLib`
-  and `.PcbLib` byte arrays. The `.PcbLib` writer includes generated library
-  streams plus STEP/WRL model payload streams when the normalized bundle
-  contains model assets.
+  `AltiumPcbLibExporter.export(bundles)` write `.SchLib` and `.PcbLib` byte
+  arrays in the binary format that Altium Designer opens. Symbols count in steps
+  of 10 mil, footprints in mil, both with `y` counting up. Names that repeat get
+  a number, and names that a storage cannot have are listed in `SectionKeys`.
+  Pads take `holeLength` and `holeRotation` for a slot, counted from the pad, and
+  `cornerRadius` for rounded corners. Texts take an `anchor` from `{ x: 0, y: 0 }`
+  at their lower left corner to `{ x: 1, y: 1 }`. The `.PcbLib` writer embeds
+  STEP models, each file once. Their `transform` states `offsetMil` and
+  `rotationDeg`, counter-clockwise around `x`, then `y`, then `z`. It leaves out WRL models, which Altium Designer cannot read. The
+  same bundles give the same bytes every time.
+- `SelectedPartAltiumExportAdapter.export(selectedPart, options)` writes both
+  libraries of one placed part. Texts that show its designator or its value
+  become places for those of the next placed part.
 - `AltiumLibraryBatchExporter` orchestrates id lists, search-and-export,
   per-component source/SchLib/PcbLib outputs, merged library outputs,
   append/skip manifests, progress events, continue-on-error diagnostics, and

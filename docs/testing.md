@@ -10,6 +10,10 @@ Exporter tests use only synthetic component responses and generated OLE
 streams. Do not add native customer files or provider-derived raw fixtures.
 When exercising source lookup, inject a fake fetcher/client and assert emitted
 entries, progress events, checkpoints, diagnostics, and OLE round trips.
+`tests/helpers/AltiumLibraryReader.mjs` reads exported `.SchLib` and `.PcbLib`
+files without the code that writes them. Whoever changes these files should also
+open one in Altium Designer: it is stricter than other readers, for example it
+opens no footprint library without the name or the date of its file.
 
 Run the complete suite from a Git checkout containing the historical release
 tags (`git fetch --tags` if needed):

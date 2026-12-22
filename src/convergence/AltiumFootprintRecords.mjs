@@ -1,0 +1,422 @@
+// SPDX-FileCopyrightText: 2026 André Fiedler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { AltiumByteWriter } from './AltiumByteWriter.mjs'
+import { AltiumLibraryLayers } from './AltiumLibraryLayers.mjs'
+
+const OBJECTS = Object.freeze({
+    arc: 1,
+    pad: 2,
+    track: 4,
+    text: 5,
+    fill: 6
+})
+
+const LAYERS = Object.freeze({ top: 1, overlay: 33, multi: 74 })
+const SHAPES = Object.freeze({ round: 1, rectangle: 2, octagon: 3 })
+
+/** Shape of a pad with rounded corners, stated besides the usual shape. */
+const ROUNDED_RECTANGLE = 9
+
+/** Shape of a hole that is longer than wide. */
+const SLOT = 2
+
+/** Layers that a pad states a shape for: all of them, and those inside. */
+const PAD_LAYERS = Object.freeze({ all: 32, inner: 29 })
+
+/** Settings for planes and masks that Altium Designer gives a new pad, in mil. */
+const PAD_RULES = Object.freeze({
+    conductorWidth: 10,
+    conductors: 4,
+    airGap: 10,
+    planeExpansion: 20,
+    planeClearance: 20,
+    pasteExpansion: 0,
+    solderExpansion: 4
+})
+
+/** The value that says that a mask follows the rules of the board. */
+const FROM_RULES = 1
+
+/** Width of a stroke if a drawing states none, in mil. */
+const DEFAULT_STROKE = 10
+
+/** The value that says that a text starts at its lower left corner. */
+const LOWER_LEFT = 3
+
+/** Height of a bar code that Altium Designer gives every text, in mil. */
+const BAR_CODE_HEIGHT = 210
+
+/** Width of one character of the stroke font, as a part of its height. */
+const CHARACTER_WIDTH = 0.95
+
+/**
+ * Builds the records of the pads and drawings of a footprint. Places count in
+ * mil around the origin of the footprint, with `y` counting up.
+ */
+export class AltiumFootprintRecords {
+    /**
+     * Builds all records of a footprint.
+     * @param {object} footprint Normalized footprint.
+     * @returns {{ records: Uint8Array[], texts: string[], layers: number[] }}
+     */
+    static build(footprint) {
+        const texts = footprint.texts.filter((text) =>
+            String(text.text ?? '').trim()
+        )
+        return {
+            records: [
+                ...footprint.pads.map((pad) =>
+                    AltiumFootprintRecords.#pad(pad)
+                ),
+                ...footprint.tracks.map((track) =>
+                    AltiumFootprintRecords.#track(track)
+                ),
+                ...footprint.arcs
+                    .filter((arc) => arc.radius > 0)
+                    .map((arc) => AltiumFootprintRecords.#arc(arc)),
+                ...footprint.fills.map((fill) =>
+                    AltiumFootprintRecords.#fill(fill)
+                ),
+                ...texts.map((text, index) =>
+                    AltiumFootprintRecords.#text(text, index)
+                )
+            ],
+            texts: texts.map((text) => String(text.text)),
+            layers: [
+                ...footprint.tracks,
+                ...footprint.arcs,
+                ...footprint.fills,
+                ...texts
+            ].map((drawing) => AltiumLibraryLayers.of(drawing, LAYERS.overlay))
+        }
+    }
+
+    /**
+     * Finds the box around the pads and drawings of a footprint.
+     * @param {object} footprint Normalized footprint.
+     * @returns {{ left: number, bottom: number, right: number, top: number } | null}
+     */
+    static box({ pads, tracks, arcs, fills }) {
+        const xs = []
+        const ys = []
+        const add = (x, y, reach = 0) => {
+            xs.push(x - reach, x + reach)
+            ys.push(y - reach, y + reach)
+        }
+        for (const pad of pads) {
+            const reach = Math.max(
+                AltiumFootprintRecords.#number(pad.width),
+                AltiumFootprintRecords.#number(pad.height)
+            )
+            add(pad.x, pad.y, reach / 2)
+        }
+        for (const { x1, y1, x2, y2 } of [...tracks, ...fills]) {
+            add(x1, y1)
+            add(x2, y2)
+        }
+        for (const { x, y, radius } of arcs) add(x, y, radius)
+        const known = (values) => values.filter(Number.isFinite)
+        if (!known(xs).length || !known(ys).length) return null
+        return {
+            left: Math.min(...known(xs)),
+            bottom: Math.min(...known(ys)),
+            right: Math.max(...known(xs)),
+            top: Math.max(...known(ys))
+        }
+    }
+
+    /**
+     * Builds a pad.
+     * @param {object} pad Pad with its place in mil.
+     * @returns {Uint8Array}
+     */
+    static #pad(pad) {
+        const hole = AltiumFootprintRecords.#number(pad.holeDiameter)
+        const layer = AltiumLibraryLayers.of(
+            pad,
+            hole > 0 ? LAYERS.multi : LAYERS.top
+        )
+        const width = AltiumFootprintRecords.#number(
+            pad.width ?? pad.sizeTopX ?? pad.sizeMidX ?? pad.sizeBottomX,
+            1
+        )
+        const height = AltiumFootprintRecords.#number(
+            pad.height ?? pad.sizeTopY ?? pad.sizeMidY ?? pad.sizeBottomY,
+            1
+        )
+        const corner = AltiumFootprintRecords.#cornerPercent(pad, width, height)
+        const shape = corner
+            ? SHAPES.round
+            : AltiumFootprintRecords.#padShape(pad)
+        const main = AltiumFootprintRecords.#head(layer).mil(pad.x).mil(pad.y)
+        // Top, inner and bottom layers can differ. Here they are the same.
+        for (let part = 0; part < 3; part += 1) main.mil(width).mil(height)
+        main.mil(hole)
+            .u8(shape, shape, shape)
+            .f64(AltiumFootprintRecords.#degrees(pad.rotation))
+            .u8(pad.isPlated === false ? 0 : 1)
+            .fill(7)
+            .mil(PAD_RULES.conductorWidth)
+            .i16(PAD_RULES.conductors)
+            .mil(PAD_RULES.airGap)
+            .mil(PAD_RULES.planeExpansion)
+            .mil(PAD_RULES.planeClearance)
+            .mil(PAD_RULES.pasteExpansion)
+            .mil(PAD_RULES.solderExpansion)
+            .fill(7)
+            .u8(FROM_RULES, FROM_RULES)
+            .fill(7)
+        return new AltiumByteWriter()
+            .u8(OBJECTS.pad)
+            .textBlock(pad.number ?? pad.name ?? pad.designator ?? '')
+            .block(Uint8Array.of(0))
+            .textBlock('|&|0')
+            .block(Uint8Array.of(0))
+            .block(main.toBytes())
+            .block(
+                AltiumFootprintRecords.#padExtras(pad, {
+                    width,
+                    height,
+                    hole,
+                    shape,
+                    corner
+                })
+            )
+            .toBytes()
+    }
+
+    /**
+     * Builds the part of a pad that only slots and rounded corners need.
+     * @param {object} pad Pad with its place in mil.
+     * @param {{ width: number, height: number, hole: number, shape: number, corner: number }} sizes Sizes of the pad.
+     * @returns {Uint8Array | undefined}
+     */
+    static #padExtras(pad, { width, height, hole, shape, corner }) {
+        const slot = AltiumFootprintRecords.#number(pad.holeLength)
+        const isSlot = hole > 0 && slot > hole
+        if (!isSlot && !corner) return undefined
+        const extras = new AltiumByteWriter()
+        const { all, inner } = PAD_LAYERS
+        for (let index = 0; index < inner; index += 1) extras.mil(width)
+        for (let index = 0; index < inner; index += 1) extras.mil(height)
+        return extras
+            .fill(inner, shape)
+            .u8(0, isSlot ? SLOT : 0)
+            .mil(isSlot ? slot : 0)
+            .f64(isSlot ? AltiumFootprintRecords.#degrees(pad.holeRotation) : 0)
+            .fill(all * 8)
+            .u8(corner ? 1 : 0)
+            .fill(all, corner ? ROUNDED_RECTANGLE : shape)
+            .fill(all, corner)
+            .toBytes()
+    }
+
+    /**
+     * Builds a track.
+     * @param {object} track Track with both ends in mil.
+     * @returns {Uint8Array}
+     */
+    static #track(track) {
+        const layer = AltiumLibraryLayers.of(track, LAYERS.overlay)
+        return AltiumFootprintRecords.#record(
+            OBJECTS.track,
+            AltiumFootprintRecords.#head(layer)
+                .mil(track.x1)
+                .mil(track.y1)
+                .mil(track.x2)
+                .mil(track.y2)
+                .mil(track.width || DEFAULT_STROKE)
+                .fill(8)
+                .u32(AltiumLibraryLayers.long(layer))
+                .fill(4)
+        )
+    }
+
+    /**
+     * Builds an arc that runs counter-clockwise.
+     * @param {object} arc Arc with its center in mil.
+     * @returns {Uint8Array}
+     */
+    static #arc(arc) {
+        const layer = AltiumLibraryLayers.of(arc, LAYERS.overlay)
+        return AltiumFootprintRecords.#record(
+            OBJECTS.arc,
+            AltiumFootprintRecords.#head(layer)
+                .mil(arc.x)
+                .mil(arc.y)
+                .mil(arc.radius)
+                .f64(AltiumFootprintRecords.#number(arc.startAngle))
+                .f64(AltiumFootprintRecords.#number(arc.endAngle, 360))
+                .mil(arc.width || DEFAULT_STROKE)
+                .fill(7)
+                .u32(AltiumLibraryLayers.long(layer))
+                .fill(4)
+        )
+    }
+
+    /**
+     * Builds a filled rectangle.
+     * @param {object} fill Rectangle with two corners in mil.
+     * @returns {Uint8Array}
+     */
+    static #fill(fill) {
+        const layer = AltiumLibraryLayers.of(fill, LAYERS.overlay)
+        return AltiumFootprintRecords.#record(
+            OBJECTS.fill,
+            AltiumFootprintRecords.#head(layer)
+                .mil(Math.min(fill.x1, fill.x2))
+                .mil(Math.min(fill.y1, fill.y2))
+                .mil(Math.max(fill.x1, fill.x2))
+                .mil(Math.max(fill.y1, fill.y2))
+                .f64(AltiumFootprintRecords.#degrees(fill.rotation))
+                .fill(5)
+                .u32(AltiumLibraryLayers.long(layer))
+                .fill(4)
+        )
+    }
+
+    /**
+     * Builds a text in the stroke font.
+     * @param {object} text Text with its place in mil.
+     * @param {number} index Number of the text in the list of wide texts.
+     * @returns {Uint8Array}
+     */
+    static #text(text, index) {
+        const layer = AltiumLibraryLayers.of(text, LAYERS.overlay)
+        const height = AltiumFootprintRecords.#number(text.height, 40)
+        const place = AltiumFootprintRecords.#textCorner(text, height)
+        const font = new AltiumByteWriter()
+        for (const character of 'Arial') font.u8(character.charCodeAt(0), 0)
+        const fontName = font.fill(64 - 10).toBytes()
+        const body = AltiumFootprintRecords.#head(layer)
+            .mil(place.x)
+            .mil(place.y)
+            .mil(height)
+            .i16(1)
+            .f64(AltiumFootprintRecords.#degrees(text.rotation))
+            .u8(text.isMirrored ? 1 : 0)
+            .mil(text.strokeWidth || height * 0.15)
+            .fill(6)
+            .bytes(fontName)
+            .fill(5)
+            .u32(index)
+            .fill(13)
+            .u8(LOWER_LEFT)
+            // Settings of a bar code, which a text states in any case.
+            .fill(8)
+            .mil(BAR_CODE_HEIGHT)
+            .fill(13)
+            .u8(1, 0, 0)
+            .bytes(fontName)
+            .u8(1)
+        return new AltiumByteWriter()
+            .bytes(AltiumFootprintRecords.#record(OBJECTS.text, body))
+            .textBlock(text.text)
+            .toBytes()
+    }
+
+    /**
+     * Finds the lower left corner of a text, which Altium Designer stores.
+     * @param {object} text Text with its place in mil.
+     * @param {number} height Height of the text in mil.
+     * @returns {{ x: number, y: number }}
+     */
+    static #textCorner(text, height) {
+        // A place for the comment takes the room of the comment itself.
+        const shown = String(text.shownText ?? text.text)
+        const width = shown.length * height * CHARACTER_WIDTH
+        const { x: right = 0, y: up = 0 } = text.anchor || {}
+        const radians =
+            (AltiumFootprintRecords.#number(text.rotation) * Math.PI) / 180
+        const along = -right * width * (text.isMirrored ? -1 : 1)
+        const across = -up * height
+        return {
+            x:
+                AltiumFootprintRecords.#number(text.x) +
+                along * Math.cos(radians) -
+                across * Math.sin(radians),
+            y:
+                AltiumFootprintRecords.#number(text.y) +
+                along * Math.sin(radians) +
+                across * Math.cos(radians)
+        }
+    }
+
+    /**
+     * Starts the content of a record: layer, flags, and no owner.
+     * @param {number} layer Number of the layer.
+     * @returns {AltiumByteWriter}
+     */
+    static #head(layer) {
+        return new AltiumByteWriter().u8(layer, 0x0c, 0).fill(10, 0xff)
+    }
+
+    /**
+     * Joins the kind and the content of a record.
+     * @param {number} kind Kind of the primitive.
+     * @param {AltiumByteWriter} content Content of the record.
+     * @returns {Uint8Array}
+     */
+    static #record(kind, content) {
+        return new AltiumByteWriter()
+            .u8(kind)
+            .block(content.toBytes())
+            .toBytes()
+    }
+
+    /**
+     * Returns the rounding of the corners in percent of the half short side.
+     * @param {object} pad Pad with its place in mil.
+     * @param {number} width Width of the pad.
+     * @param {number} height Height of the pad.
+     * @returns {number}
+     */
+    static #cornerPercent(pad, width, height) {
+        const radius = AltiumFootprintRecords.#number(pad.cornerRadius)
+        const half = Math.min(width, height) / 2
+        return radius > 0 && half > 0
+            ? Math.max(1, Math.min(Math.round((radius / half) * 100), 100))
+            : 0
+    }
+
+    /**
+     * Returns the number of the shape of a pad.
+     * @param {object} pad Pad with its shape.
+     * @returns {number}
+     */
+    static #padShape(pad) {
+        const shape = String(
+            pad.shapeTopName || pad.shape || pad.padShape || ''
+        ).toLowerCase()
+        if (/round|circle|oval|pill/u.test(shape)) return SHAPES.round
+        if (shape.includes('oct')) return SHAPES.octagon
+        const number = Number(pad.shapeTop || pad.shapeMid || pad.shapeBottom)
+        return Object.values(SHAPES).includes(number)
+            ? number
+            : SHAPES.rectangle
+    }
+
+    /**
+     * Brings an angle into one turn.
+     * @param {unknown} value Degrees.
+     * @returns {number}
+     */
+    static #degrees(value) {
+        return (((AltiumFootprintRecords.#number(value) % 360) + 360) % 360) + 0
+    }
+
+    /**
+     * Reads a number.
+     * @param {unknown} value Candidate.
+     * @param {number} [fallback] Number if there is none.
+     * @returns {number}
+     */
+    static #number(value, fallback = 0) {
+        const number = Number(value ?? NaN)
+        return Number.isFinite(number) ? number : fallback
+    }
+}
+
+Object.freeze(AltiumFootprintRecords.prototype)
+Object.freeze(AltiumFootprintRecords)
