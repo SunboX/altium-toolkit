@@ -212,6 +212,8 @@ The tests cover:
 - Vias and fills of earlier versions of the format against the same ones of the
   current version, in boards and footprints: links, layers, mask openings, mixed
   lengths, bytes of the listed records, cut records, and wrong counts
+- 3D models of parts, bodies, and whole boards whose session files are named with
+  their folders
 - Sides of tracks, regions, and pads to select on layers with the usual names, own
   names, no names, and names of the other side; inner and mechanical layers, and
   parts on top of each other

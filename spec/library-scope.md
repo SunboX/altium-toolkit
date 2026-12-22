@@ -45,6 +45,7 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   keepouts are no traces
 - Tracks, arcs, fills, and regions on copper layers that are marked as keepouts:
   drawn as keepouts, not as copper, neither in the 3D scene nor to select
+- 3D models of the host found by their file names, with or without folders
 - The side on which items of a board can be selected, from the number of their
   layer and not from the name that the board gives it
 - Keepouts of parts as rows that name their part, layers, and targets, and as

@@ -7,7 +7,8 @@ const MILS_PER_METER = 39370.07874015748
 const MILS_PER_INCH = 1000
 
 /**
- * Adds signed STEP source bounds to the preserved native model registry.
+ * Adds signed STEP source bounds and session file names with folders to the
+ * preserved native model registry.
  */
 export class PcbScene3dModelRegistry {
     #registry
@@ -37,10 +38,33 @@ export class PcbScene3dModelRegistry {
     static create(sessionFiles, embeddedModels = []) {
         return new PcbScene3dModelRegistry(
             HistoricalPcbScene3dModelRegistry.create(
-                sessionFiles,
+                PcbScene3dModelRegistry.#withFileNames(sessionFiles),
                 embeddedModels
             )
         )
+    }
+
+    /**
+     * Splits the folders off the names of session files. Hosts name files from
+     * an archive by their whole path, while the native registry compares names
+     * with footprints and must not see the folders.
+     * @param {{ name?: string, relativePath?: string, source?: string }[]} sessionFiles Session model files.
+     * @returns {object[]}
+     */
+    static #withFileNames(sessionFiles) {
+        return (Array.isArray(sessionFiles) ? sessionFiles : []).map((file) => {
+            const path = String(file?.name || '')
+            const name = path.split(/[\\/]/u).pop()
+
+            return name && name !== path
+                ? {
+                      file: file.file || file.blob || null,
+                      name,
+                      relativePath: file.relativePath || path,
+                      source: file.source
+                  }
+                : file
+        })
     }
 
     /**

@@ -929,10 +929,11 @@ import {
   component fallback, or only the model anchor. Shape-based 3D bodies with
   complete native geometry are exposed as `staticBodyPlacements`.
 - `PcbScene3dModelRegistry` resolves embedded or session model candidates for
-  component placements. VRML files state no unit, and Altium Designer does not
-  read them. The ones that a host adds come from part libraries, which count in
-  tenths of an inch, so the scene places them with a `modelTransform.scale` of
-  100 mils.
+  component placements. A session file matches by the last part of its name,
+  so hosts may name files from an archive by their whole path. VRML files
+  state no unit, and Altium Designer does not read them. The ones that a host
+  adds come from part libraries, which count in tenths of an inch, so the
+  scene places them with a `modelTransform.scale` of 100 mils.
 - `PcbScene3dScenePreparator.prepare(documentModel, options)` prepares the same
   scene-description data behind an async API suitable for host workers.
 - `PcbScene3dSummaryRenderer.render(documentModel)` returns static 3D summary
