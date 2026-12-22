@@ -1,6 +1,6 @@
 {
     "name": "altium-toolkit",
-    "version": "1.4.55",
+    "version": "1.4.56",
     "description": "Altium document parsing and non-interactive rendering utilities",
     "keywords": [
         "altium",

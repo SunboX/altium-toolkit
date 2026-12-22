@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { AltiumNativeDocumentReader } from './AltiumNativeDocumentReader.mjs'
+import { AltiumPcbAsciiBoard } from './AltiumPcbAsciiBoard.mjs'
 import { AltiumPcbComponentComments } from './AltiumPcbComponentComments.mjs'
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
@@ -29,22 +30,19 @@ export class AltiumPcbBodyRecordReader {
      * @returns {object} Native document.
      */
     static parseDocument(fileName, buffer, report) {
+        const isBoard = /\.pcbdoc$/i.test(fileName)
+        const textStreams = isBoard ? AltiumPcbAsciiBoard.streams(buffer) : null
         if (
-            !/\.pcbdoc$/i.test(fileName) ||
-            !PcbStreamExtractor.isCompoundDocument(buffer)
+            !textStreams &&
+            !(isBoard && PcbStreamExtractor.isCompoundDocument(buffer))
         ) {
             const document = AltiumNativeDocumentReader.read(fileName, buffer)
             AltiumPcbComponentComments.apply(document.pcb?.components)
             return document
         }
-        const compound = OleCompoundDocument.fromArrayBuffer(buffer)
-        const streams = new Map()
-        const names = compound.listStreams()
-        report?.('streams', 0, names.length)
-        for (const name of names) {
-            streams.set(name, compound.getStream(name))
-            report?.('streams', streams.size, names.length)
-        }
+        const streams =
+            textStreams ||
+            AltiumPcbBodyRecordReader.#compoundStreams(buffer, report)
         report?.('decode')
         const extraction = PcbStreamExtractor.extractFromStreams(streams)
         AltiumPcbStackThickness.normalizeLayers(extraction.records)
@@ -64,6 +62,12 @@ export class AltiumPcbBodyRecordReader {
             extraction.binaryPrimitives,
             report
         )
+        // The streams of a text board stand in for the file, which holds no
+        // binary records that a report could show.
+        if (textStreams) {
+            extraction.rawRecords = []
+            extraction.nativeStreams = null
+        }
         report?.('index')
         const document = PcbModelParser.parse(
             fileName,
@@ -72,6 +76,7 @@ export class AltiumPcbBodyRecordReader {
         )
         const copperLayerIds = AltiumPcbCopperLayers.read(extraction.records)
         if (copperLayerIds.length) document.pcb.copperLayerIds = copperLayerIds
+        if (textStreams) AltiumPcbAsciiBoard.describeSource(document)
         // The compatibility parser infers visibility for older text records.
         // For modern records the explicit role and owner flags take priority.
         if (texts) {
@@ -97,6 +102,25 @@ export class AltiumPcbBodyRecordReader {
             })
         }
         return document
+    }
+
+    /**
+     * Reads all streams of a compound document.
+     * @param {ArrayBuffer} buffer Document bytes.
+     * @param {Function} [report] Active document phase observer.
+     * @returns {Map<string, Uint8Array>} Streams by their names.
+     */
+    static #compoundStreams(buffer, report) {
+        const compound = OleCompoundDocument.fromArrayBuffer(buffer)
+        const streams = new Map()
+        const names = compound.listStreams()
+        report?.('streams', 0, names.length)
+        for (const name of names) {
+            streams.set(name, compound.getStream(name))
+            report?.('streams', streams.size, names.length)
+        }
+
+        return streams
     }
 
     /**

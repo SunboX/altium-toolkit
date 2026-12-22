@@ -31,6 +31,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   model
 - Parts of a board that only their designator text names, and pads on layers
   without copper as the paste or the drawing that they are
+- Boards in Altium's text format with the same native and canonical rows as
+  binary boards. 3D models and fonts, which such files only name, are left out
 - OLE and binary stream helpers needed by parser recovery
 - Schematic SVG rendering
 - PCB SVG rendering

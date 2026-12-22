@@ -135,6 +135,8 @@ wires, and nets refer to each other without ambiguity.
   the 3D models that the file carries
 - Parts that were placed on the board by hand, with the designator that their
   text shows, and pads on layers without copper as paste or drawing
+- Boards in Altium's text format with everything they draw: pads, tracks, arcs,
+  vias, fills, texts, regions, and the bodies of parts
 - Explicit large native extensions are captured once as bounded immutable
   CircuitJSON document data and survive the shared worker protocol
 - Machine-readable capability inventory, packed conformance harness,

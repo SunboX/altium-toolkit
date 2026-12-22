@@ -378,8 +378,25 @@ clockwise.
 Texts of boards are read by the length that their record states, or from the
 table of wide strings, so letters of all scripts survive.
 
-Boards in Altium's text format keep their pads, tracks, arcs, vias, and fills in
-text records, which are not read yet.
+Boards in Altium's text format state everything in text records such as
+`|RECORD=Pad|NAME=1|X=100mil|…`. They lead to the same native rows and Circuit
+JSON rows as binary boards:
+
+- The records are written into the streams of a binary board in memory, which
+  then go through the same readers. Nothing behind them knows two formats.
+- Links to parts, nets, and polygons follow the `ID` of the linked record, not
+  its place. A link to an unknown record is no link.
+- Lengths may state `mil`, `in`, `mm`, or no unit, which means mils. Holes of
+  regions and contours of poured regions count in ten-thousandths of a mil.
+- The string of a text comes from its character codes in `WIDESTRING`, and
+  otherwise from `TEXT`.
+- `regions` holds contours with straight sides. Their arcs become polygons that
+  stay within the `ARCRESOLUTION` of the record, or half a mil without one.
+- Text boards name the 3D models of their parts, but do not contain them. Their
+  `componentBodies` are therefore never `embedded`, and `embeddedModels` and
+  `embeddedFonts` are empty.
+- `rawRecords` is empty and `nativeStreams` is absent, since there are no binary
+  records to show. Ids and signatures that only binary vias carry are absent too.
 
 Decoded pad primitives preserve raw `padFlags` plus named tenting and testpoint
 flags. Pad shape codes are kept as raw `shapeTop` / `shapeMid` / `shapeBottom`
