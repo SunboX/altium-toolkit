@@ -723,6 +723,11 @@ alias candidates when present.
 
 ## SVG And 3D Contracts
 
+`PcbScene3dBuilder` states the angle of every pad in board axes, on the bottom as
+on the top and as all other details of a scene. pcb-scene3d-viewer needs 1.3.27
+for that: earlier versions turned the bottom face the wrong way, so scenes up to
+1.4.73 stated reversed angles for pads on the bottom layer.
+
 `PcbSvgRenderer.renderLayerSvgs(documentModel)` returns one layer descriptor and
 SVG string per recovered display layer. Layer SVGs use the same PCB semantic
 metadata sidecar as the composite SVG, with `view.kind` set to `layer`, a

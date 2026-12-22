@@ -8,6 +8,7 @@ import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
 import { PcbScene3dBuilder as HistoricalPcbScene3dBuilder } from '../ui/PcbScene3dBuilder.mjs'
 import { AltiumScene3dNativeBodyPlacements } from './AltiumScene3dNativeBodyPlacements.mjs'
 import { AltiumScene3dVrmlUnits } from './AltiumScene3dVrmlUnits.mjs'
+import { AltiumScene3dBottomPadRotationAdapter } from '../ui/AltiumScene3dBottomPadRotationAdapter.mjs'
 import { AltiumScene3dGeometricOwnerRecovery } from '../ui/AltiumScene3dGeometricOwnerRecovery.mjs'
 
 const NEGATIVE_SOURCE_Z_DOMINANCE_RATIO = 0.8
@@ -22,6 +23,7 @@ export class PcbScene3dBuilder {
      * Builds a scene and preserves structurally negative-Z source half-turns.
      * Keepouts on copper layers are no copper and stay out of the scene.
      * Arcs whose angles do not tell their way state it as `sweepAngle`.
+     * Pads turn in board axes on both sides.
      * @param {object} documentModel Parsed Altium document model.
      * @param {object} [options] Native scene-builder options.
      * @returns {object}
@@ -113,9 +115,14 @@ export class PcbScene3dBuilder {
 
     /** Builds board geometry and resolves placements missing native ownership. */
     static #buildInferredScene(documentModel, options) {
-        const scene = AltiumScene3dGeometricOwnerRecovery.apply(
-            HistoricalPcbScene3dBuilder.build(documentModel, options),
-            documentModel
+        // The native builder reverses the angles of bottom pads for viewers that
+        // turned them the wrong way. Reversing them again restores the board
+        // axes that all other details of the scene use.
+        const scene = AltiumScene3dBottomPadRotationAdapter.apply(
+            AltiumScene3dGeometricOwnerRecovery.apply(
+                HistoricalPcbScene3dBuilder.build(documentModel, options),
+                documentModel
+            )
         )
         if (!Array.isArray(scene?.externalPlacements)) {
             return scene
