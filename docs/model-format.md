@@ -542,6 +542,9 @@ Nets, texts, and 3D models of a board have rows too:
 - `source_layer` names the corresponding KiCad layer, such as `F.SilkS`, as in the
   rows of `kicad-toolkit`. The place in the stack tells the name of inner layers,
   such as `In2.Cu`. The multi-layer has none.
+- Altium stores planes inverted, so letters on a plane are gaps in its copper and no
+  copper. KiCad has nothing like that, so `source_layer` is `Cmts.User`, the layer for
+  comments. `altium_layer` states the number of the plane in Altium, such as `39`.
 - `.Designator`, `.Comment`, and `.Layer_Name` are filled in from the part and the
   layer of the text. Other special strings stay as the board parser resolves
   them.

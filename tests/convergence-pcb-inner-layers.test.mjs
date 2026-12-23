@@ -321,8 +321,38 @@ test('texts on inner layers name their place in the stack', () => {
         [
             ['pcb_copper_text', 'inner2', 'In2.Cu'],
             ['pcb_note_text', 'top', 'In2.Cu'],
-            ['pcb_note_text', 'top', 'In1.Cu'],
+            // Letters on a plane are gaps in its copper.
+            ['pcb_note_text', 'top', 'Cmts.User'],
             ['pcb_copper_text', 'bottom', 'B.Cu']
+        ]
+    )
+})
+
+/**
+ * Verifies texts on a plane, which are gaps in its copper. They stay readable
+ * as comments, and the number of the plane tells where Altium has them.
+ */
+test('texts on planes are comments and state their plane', () => {
+    const part = { pcbComponentId: 'part', component: { layer: 'TOP' } }
+    const texts = AltiumPcbTextProjection.rows(
+        {
+            copperLayerIds: [TOP, PLANE, 4, 2, BOTTOM],
+            texts: [
+                { text: 'A', layerId: PLANE, componentIndex: 0 },
+                { text: 'B', layerId: PLANE },
+                { text: 'C', layerId: 4 }
+            ]
+        },
+        'board',
+        new Map([['0', part]])
+    )
+
+    assert.deepEqual(
+        texts.map((row) => [row.type, row.source_layer, row.altium_layer]),
+        [
+            ['pcb_fabrication_note_text', 'Cmts.User', PLANE],
+            ['pcb_note_text', 'Cmts.User', PLANE],
+            ['pcb_note_text', 'In2.Cu', undefined]
         ]
     )
 })

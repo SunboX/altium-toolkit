@@ -14,6 +14,9 @@ const TEXT_KINDS = new Map([
 ])
 const STROKE_FONT = 0
 
+/** KiCad layer for comments, which are no copper. */
+const COMMENT_LAYER = 'Cmts.User'
+
 /**
  * Projects the texts of a board, which the historical adapter leaves out.
  * Places have `y` pointing down and angles count clockwise, as in the other
@@ -69,10 +72,11 @@ export class AltiumPcbTextProjection {
             place.row === 'center' && place.column === 'center'
                 ? 'center'
                 : place.row + '_' + place.column
-        const isInner = AltiumPcbCopperLayers.isInner(text.layerId)
-        const layerName = isInner
-            ? copper.innerKicadName(text.layerId)
-            : drawing.kicadName(text.layerId)
+        const layerName = AltiumPcbTextProjection.#kicadName(
+            text.layerId,
+            copper,
+            drawing
+        )
         const isMirrored = text.mirrored === true
 
         return {
@@ -90,7 +94,8 @@ export class AltiumPcbTextProjection {
             source_anchor_alignment: alignment,
             // The other types know the two sides only.
             layer:
-                type === 'pcb_copper_text' && isInner
+                type === 'pcb_copper_text' &&
+                AltiumPcbCopperLayers.isInner(text.layerId)
                     ? copper.innerName(text.layerId)
                     : AltiumPcbTextProjection.#side(text, part, drawing),
             ccw_rotation: Primitives.number(text.rotation, 0),
@@ -106,8 +111,28 @@ export class AltiumPcbTextProjection {
             ...(TEXT_KINDS.has(text.role)
                 ? { source_text_kind: TEXT_KINDS.get(text.role) }
                 : {}),
-            ...(layerName ? { source_layer: layerName } : {})
+            ...(layerName ? { source_layer: layerName } : {}),
+            ...(PcbLayerGroups.isInternalPlane(text.layerId)
+                ? { altium_layer: Number(text.layerId) }
+                : {})
         }
+    }
+
+    /**
+     * Names the KiCad layer of a text. Altium stores planes inverted, so
+     * letters on a plane are gaps in its copper. The name of the plane would
+     * turn them into copper, so they become a comment.
+     * @param {unknown} layerId Altium layer number.
+     * @param {AltiumPcbCopperLayers} copper Copper layers of the board.
+     * @param {AltiumPcbDrawingLayers} drawing Drawing layers of the board.
+     * @returns {string} Name, or an empty text when no layer corresponds.
+     */
+    static #kicadName(layerId, copper, drawing) {
+        if (PcbLayerGroups.isInternalPlane(layerId)) return COMMENT_LAYER
+
+        return AltiumPcbCopperLayers.isInner(layerId)
+            ? copper.innerKicadName(layerId)
+            : drawing.kicadName(layerId)
     }
 
     /**

@@ -42,7 +42,7 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
 - Copper layers of tracks, vias, pads, and texts by their place in the stack,
   and their number.
   Tracks on planes, which Altium stores inverted, and tracks marked as
-  keepouts are no traces
+  keepouts are no traces. Texts on planes are comments and no copper
 - Tracks, arcs, fills, and regions on copper layers that are marked as keepouts:
   drawn as keepouts, not as copper, neither in the 3D scene nor to select
 - Texts of exported footprints as wide as Altium Designer draws its default stroke
