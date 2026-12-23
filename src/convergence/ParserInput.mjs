@@ -85,6 +85,7 @@ export class ParserInput {
                 retainSource,
                 worker,
                 transferInput: optionFields.transferInput === true,
+                transferResult: optionFields.transferResult === true,
                 signal: optionFields.signal,
                 onProgress: optionFields.onProgress
             }

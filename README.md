@@ -63,7 +63,8 @@ owner recovery and keeps board-space component yaw unchanged. See the
 
 Default `extensions: 'canonical'` keeps compact Altium summary metadata.
 Request the complete native read model with `extensions: 'full'`,
-`preserveRaw: true`, or `extensions: ['altium.native-model']`. Project batches
+`preserveRaw: true`, or `extensions: ['altium.native-model']`. Viewers that need
+no reports can request the smaller `altium.view-model`. Project batches
 resolve referenced schematic project strings consistently in canonical
 CircuitJSON and an explicitly retained native model; select
 `altium.project-context` only when the compact native parameter/document facts
@@ -125,6 +126,8 @@ wires, and nets refer to each other without ambiguity.
   limits and without costing the other files when one of them is damaged
 - Shared CircuitJSON context, rendering, interaction, query, manufacturing,
   injected simulation, and right-handed Z-up 3D scene services
+- Drawings of boards and sheets with a JSON sidecar that describes their elements,
+  or without it for hosts that only show them
 - One native Altium parse per canonical request; compact default extensions
   avoid cloning the complete native tree unless explicitly requested
 - Schematics read straight from their record streams, every record once, which

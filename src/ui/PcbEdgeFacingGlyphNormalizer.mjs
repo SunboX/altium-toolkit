@@ -12,8 +12,6 @@ export class PcbEdgeFacingGlyphNormalizer {
     static #EDGE_GLYPH_MIN_TRACK_COUNT = 5
     static #EDGE_GLYPH_TIP_TRACK_LENGTH_RATIO = 0.7
     static #EDGE_GLYPH_CENTER_TOLERANCE = 1.5
-    static #EDGE_GLYPH_PROXIMITY_RATIO = 0.2
-    static #MARKER_PROXIMITY_MULTIPLIER = 3
     static #SPATIAL_INDEX_MIN_CELL_SIZE = 32
     static #SPATIAL_INDEX_MAX_CELLS_PER_ITEM = 256
 
@@ -84,94 +82,219 @@ export class PcbEdgeFacingGlyphNormalizer {
 
     /**
      * Collects connected non-circular footprint glyph groups that could need
-     * edge-facing orientation cleanup.
+     * edge-facing orientation cleanup. Only groups around the head of a glyph
+     * do, so the search starts there and leaves all other artwork alone.
      * @param {{ x1: number, y1: number, x2: number, y2: number, width?: number }[]} tracks
      * @param {{ x: number, y: number, radius: number, startAngle: number, endAngle: number, width?: number }[]} arcs
      * @returns {{ trackIndexes: number[], arcIndexes: number[], minX: number, maxX: number, minY: number, maxY: number }[]}
      */
     static #collectGroups(tracks, arcs) {
+        const heads = PcbEdgeFacingGlyphNormalizer.#collectHeads(tracks, arcs)
+        if (!heads.size) {
+            return []
+        }
+
+        const arcItems = arcs
+            .map((arc, arcIndex) => ({
+                kind: 'arc',
+                arcIndex,
+                arc,
+                bounds: PcbEdgeFacingGlyphNormalizer.#buildArcBounds(arc)
+            }))
+            .filter(
+                (item) =>
+                    !PcbEdgeFacingGlyphNormalizer.#isFullCircleArc(item.arc)
+            )
         const items = [
             ...tracks.map((track, trackIndex) => ({
                 kind: 'track',
                 trackIndex,
                 bounds: PcbEdgeFacingGlyphNormalizer.#buildTrackBounds(track)
             })),
-            ...arcs
-                .map((arc, arcIndex) => ({
-                    kind: 'arc',
-                    arcIndex,
-                    arc,
-                    bounds: PcbEdgeFacingGlyphNormalizer.#buildArcBounds(arc)
-                }))
-                .filter(
-                    (item) =>
-                        !PcbEdgeFacingGlyphNormalizer.#isFullCircleArc(item.arc)
-                )
+            ...arcItems
         ]
-        const visited = new Array(items.length).fill(false)
         const spatialIndex =
             PcbEdgeFacingGlyphNormalizer.#buildSpatialIndex(items)
+        const reached = new Uint8Array(items.length)
+        const visited = new Uint8Array(items.length)
         const groups = []
 
-        for (let index = 0; index < items.length; index += 1) {
-            if (visited[index]) {
+        for (let index = tracks.length; index < items.length; index += 1) {
+            if (reached[index] || !heads.has(items[index].arcIndex)) {
                 continue
             }
 
-            const queue = [index]
-            const trackIndexes = []
-            const arcIndexes = []
-            let minX = Number.POSITIVE_INFINITY
-            let maxX = Number.NEGATIVE_INFINITY
-            let minY = Number.POSITIVE_INFINITY
-            let maxY = Number.NEGATIVE_INFINITY
-            visited[index] = true
-
-            while (queue.length) {
-                const currentIndex = queue.pop()
-                const currentItem = items[currentIndex]
-                minX = Math.min(minX, currentItem.bounds.minX)
-                maxX = Math.max(maxX, currentItem.bounds.maxX)
-                minY = Math.min(minY, currentItem.bounds.minY)
-                maxY = Math.max(maxY, currentItem.bounds.maxY)
-
-                if (currentItem.kind === 'track') {
-                    trackIndexes.push(currentItem.trackIndex)
-                } else {
-                    arcIndexes.push(currentItem.arcIndex)
+            // The first item of a group decides the order of its tracks, and
+            // that order decides between tracks of the same length.
+            const members = PcbEdgeFacingGlyphNormalizer.#collectConnected(
+                index,
+                items,
+                spatialIndex,
+                reached,
+                true
+            ).sort((left, right) => left - right)
+            for (const member of members) {
+                if (visited[member]) {
+                    continue
                 }
 
-                for (const nextIndex of PcbEdgeFacingGlyphNormalizer.#collectCandidateIndexes(
-                    currentItem.bounds,
-                    spatialIndex
-                )) {
-                    if (visited[nextIndex]) {
-                        continue
-                    }
-
-                    if (
-                        PcbEdgeFacingGlyphNormalizer.#boundsIntersect(
-                            currentItem.bounds,
-                            items[nextIndex].bounds
-                        )
-                    ) {
-                        visited[nextIndex] = true
-                        queue.push(nextIndex)
-                    }
-                }
+                groups.push(
+                    PcbEdgeFacingGlyphNormalizer.#buildGroup(
+                        PcbEdgeFacingGlyphNormalizer.#collectConnected(
+                            member,
+                            items,
+                            spatialIndex,
+                            visited,
+                            false
+                        ),
+                        items
+                    )
+                )
             }
-
-            groups.push({
-                trackIndexes,
-                arcIndexes,
-                minX,
-                maxX,
-                minY,
-                maxY
-            })
         }
 
         return groups
+    }
+
+    /**
+     * Finds the arcs that can be the head of a glyph: half circles with a long
+     * track that starts at their center. No other arc is ever turned.
+     * @param {{ x1: number, y1: number, x2: number, y2: number }[]} tracks
+     * @param {{ x: number, y: number, radius: number, startAngle: number, endAngle: number }[]} arcs
+     * @returns {Set<number>} Indexes of the arcs.
+     */
+    static #collectHeads(tracks, arcs) {
+        const heads = new Set()
+        if (
+            tracks.length <
+            PcbEdgeFacingGlyphNormalizer.#EDGE_GLYPH_MIN_TRACK_COUNT
+        ) {
+            return heads
+        }
+
+        // The exact distance is checked for every arc within this reach. Its
+        // limits are rounded, so it has to be a little longer.
+        const reach =
+            PcbEdgeFacingGlyphNormalizer.#EDGE_GLYPH_CENTER_TOLERANCE + 1e-6
+        const candidates = arcs
+            .map((arc, arcIndex) => ({ arc, arcIndex, x: Number(arc.x || 0) }))
+            .filter(
+                ({ arc, x }) =>
+                    Number.isFinite(x) &&
+                    PcbEdgeFacingGlyphNormalizer.#isHalfCircleArc(arc)
+            )
+            .sort((left, right) => left.x - right.x)
+        const centers = Float64Array.from(candidates, ({ x }) => x)
+
+        for (const track of candidates.length ? tracks : []) {
+            for (const x of [Number(track.x1), Number(track.x2)]) {
+                let index = PcbEdgeFacingGlyphNormalizer.#firstNotBelow(
+                    centers,
+                    x - reach
+                )
+                for (; centers[index] <= x + reach; index += 1) {
+                    const { arc, arcIndex } = candidates[index]
+                    if (
+                        !heads.has(arcIndex) &&
+                        PcbEdgeFacingGlyphNormalizer.#isTipTrack(track, arc)
+                    ) {
+                        heads.add(arcIndex)
+                    }
+                }
+            }
+        }
+
+        return heads
+    }
+
+    /**
+     * Finds the first of ascending numbers that is not below a limit.
+     * @param {Float64Array} numbers Ascending numbers.
+     * @param {number} limit Lowest wanted number.
+     * @returns {number} Index, or the count of numbers without one.
+     */
+    static #firstNotBelow(numbers, limit) {
+        let low = 0
+        let high = numbers.length
+        while (low < high) {
+            const middle = (low + high) >> 1
+            if (numbers[middle] < limit) low = middle + 1
+            else high = middle
+        }
+        return low
+    }
+
+    /**
+     * Collects all items that touch one item directly or through others.
+     * @param {number} start Index of the first item.
+     * @param {{ bounds: { minX: number, maxX: number, minY: number, maxY: number } }[]} items
+     * @param {{ cellSize: number, cells: Map<string, number[]>, overflowIndexes: number[], marks: Uint32Array, mark: number }} spatialIndex
+     * @param {Uint8Array} visited Marks of the items found so far.
+     * @param {boolean} bothWays Whether items beside the cells of a very large item count too, as they do in the other direction.
+     * @returns {number[]} Item indexes in the order of the search.
+     */
+    static #collectConnected(start, items, spatialIndex, visited, bothWays) {
+        const members = []
+        const queue = [start]
+        visited[start] = 1
+
+        while (queue.length) {
+            const currentIndex = queue.pop()
+            const { bounds } = items[currentIndex]
+            const candidates =
+                bothWays && spatialIndex.overflowIndexes.includes(currentIndex)
+                    ? items.keys()
+                    : PcbEdgeFacingGlyphNormalizer.#collectCandidateIndexes(
+                          bounds,
+                          spatialIndex
+                      )
+            members.push(currentIndex)
+
+            for (const nextIndex of candidates) {
+                if (
+                    !visited[nextIndex] &&
+                    PcbEdgeFacingGlyphNormalizer.#boundsIntersect(
+                        bounds,
+                        items[nextIndex].bounds
+                    )
+                ) {
+                    visited[nextIndex] = 1
+                    queue.push(nextIndex)
+                }
+            }
+        }
+
+        return members
+    }
+
+    /**
+     * Builds the description of one connected group.
+     * @param {number[]} members Item indexes of the group.
+     * @param {{ kind: string, trackIndex?: number, arcIndex?: number, bounds: { minX: number, maxX: number, minY: number, maxY: number } }[]} items
+     * @returns {{ trackIndexes: number[], arcIndexes: number[], minX: number, maxX: number, minY: number, maxY: number }}
+     */
+    static #buildGroup(members, items) {
+        const group = {
+            trackIndexes: [],
+            arcIndexes: [],
+            minX: Number.POSITIVE_INFINITY,
+            maxX: Number.NEGATIVE_INFINITY,
+            minY: Number.POSITIVE_INFINITY,
+            maxY: Number.NEGATIVE_INFINITY
+        }
+        for (const member of members) {
+            const { kind, trackIndex, arcIndex, bounds } = items[member]
+            if (kind === 'track') {
+                group.trackIndexes.push(trackIndex)
+            } else {
+                group.arcIndexes.push(arcIndex)
+            }
+            group.minX = Math.min(group.minX, bounds.minX)
+            group.maxX = Math.max(group.maxX, bounds.maxX)
+            group.minY = Math.min(group.minY, bounds.minY)
+            group.maxY = Math.max(group.maxY, bounds.maxY)
+        }
+        return group
     }
 
     /**
@@ -340,16 +463,7 @@ export class PcbEdgeFacingGlyphNormalizer {
         }
 
         const arc = arcs[group.arcIndexes[0]]
-        if (
-            Math.abs(
-                Math.abs(
-                    PcbEdgeFacingGlyphNormalizer.#resolveSweepDelta(
-                        Number(arc.startAngle || 0),
-                        Number(arc.endAngle || 0)
-                    )
-                ) - 180
-            ) > PcbEdgeFacingGlyphNormalizer.#FULL_CIRCLE_EPSILON
-        ) {
+        if (!PcbEdgeFacingGlyphNormalizer.#isHalfCircleArc(arc)) {
             return null
         }
         const tipSide = PcbEdgeFacingGlyphNormalizer.#resolveTipSide(
@@ -399,23 +513,17 @@ export class PcbEdgeFacingGlyphNormalizer {
      * @returns {'left' | 'right' | 'top' | 'bottom' | null}
      */
     static #resolveTipSide(group, tracks, arc) {
-        const centerX = Number(arc.x || 0)
-        const centerY = Number(arc.y || 0)
-        const minimumLength = Math.max(
-            Number(arc.radius || 0) *
-                PcbEdgeFacingGlyphNormalizer.#EDGE_GLYPH_TIP_TRACK_LENGTH_RATIO,
-            18
-        )
         const tipVectors = group.trackIndexes
             .map((trackIndex) =>
                 PcbEdgeFacingGlyphNormalizer.#resolveTipVector(
                     tracks[trackIndex],
-                    centerX,
-                    centerY
+                    Number(arc.x || 0),
+                    Number(arc.y || 0)
                 )
             )
-            .filter(Boolean)
-            .filter((vector) => vector.length >= minimumLength)
+            .filter((vector) =>
+                PcbEdgeFacingGlyphNormalizer.#isTipVector(vector, arc)
+            )
             .sort((left, right) => right.length - left.length)
             .slice(0, 2)
 
@@ -445,6 +553,44 @@ export class PcbEdgeFacingGlyphNormalizer {
         }
 
         return averageVector.y >= 0 ? 'bottom' : 'top'
+    }
+
+    /**
+     * Checks whether a track runs from the center of an arc far enough to be
+     * the tip of a glyph.
+     * @param {{ x1: number, y1: number, x2: number, y2: number }} track
+     * @param {{ x: number, y: number, radius: number }} arc
+     * @returns {boolean}
+     */
+    static #isTipTrack(track, arc) {
+        return PcbEdgeFacingGlyphNormalizer.#isTipVector(
+            PcbEdgeFacingGlyphNormalizer.#resolveTipVector(
+                track,
+                Number(arc.x || 0),
+                Number(arc.y || 0)
+            ),
+            arc
+        )
+    }
+
+    /**
+     * Checks whether a vector from the center of an arc is long enough to be
+     * the tip of a glyph.
+     * @param {{ length: number } | null} vector
+     * @param {{ radius: number }} arc
+     * @returns {boolean}
+     */
+    static #isTipVector(vector, arc) {
+        return (
+            Boolean(vector) &&
+            vector.length >=
+                Math.max(
+                    Number(arc.radius || 0) *
+                        PcbEdgeFacingGlyphNormalizer
+                            .#EDGE_GLYPH_TIP_TRACK_LENGTH_RATIO,
+                    18
+                )
+        )
     }
 
     /**
@@ -496,23 +642,36 @@ export class PcbEdgeFacingGlyphNormalizer {
     }
 
     /**
-     * Resolves which circle half one semicircular screw head currently occupies.
+     * Checks whether an arc covers half a circle.
      * @param {{ startAngle: number, endAngle: number }} arc
-     * @returns {'left' | 'right' | 'top' | 'bottom' | null}
+     * @returns {boolean}
      */
-    static #resolveSemicircleSide(arc) {
+    static #isHalfCircleArc(arc) {
         const delta = PcbEdgeFacingGlyphNormalizer.#resolveSweepDelta(
             Number(arc.startAngle || 0),
             Number(arc.endAngle || 0)
         )
 
-        if (
-            Math.abs(Math.abs(delta) - 180) >
+        return (
+            Math.abs(Math.abs(delta) - 180) <=
             PcbEdgeFacingGlyphNormalizer.#FULL_CIRCLE_EPSILON
-        ) {
+        )
+    }
+
+    /**
+     * Resolves which circle half one semicircular screw head currently occupies.
+     * @param {{ startAngle: number, endAngle: number }} arc
+     * @returns {'left' | 'right' | 'top' | 'bottom' | null}
+     */
+    static #resolveSemicircleSide(arc) {
+        if (!PcbEdgeFacingGlyphNormalizer.#isHalfCircleArc(arc)) {
             return null
         }
 
+        const delta = PcbEdgeFacingGlyphNormalizer.#resolveSweepDelta(
+            Number(arc.startAngle || 0),
+            Number(arc.endAngle || 0)
+        )
         const midpointAngle =
             (Number(arc.startAngle || 0) + delta / 2) * (Math.PI / 180)
         const x = Math.cos(midpointAngle)
@@ -523,203 +682,6 @@ export class PcbEdgeFacingGlyphNormalizer {
         }
 
         return y >= 0 ? 'bottom' : 'top'
-    }
-
-    /**
-     * Resolves whether one glyph should mirror horizontally or vertically to
-     * face its nearest board edge.
-     * @param {'left' | 'right' | 'top' | 'bottom'} edge
-     * @param {{ x: number, y: number }} arc
-     * @param {number} centerX
-     * @param {number} centerY
-     * @returns {{ axis: 'horizontal' | 'vertical', value: number } | null}
-     */
-    static #resolveEdgeTransform(edge, arc, centerX, centerY) {
-        if (edge === 'left' && Number(arc.x) > centerX) {
-            return {
-                axis: 'horizontal',
-                value: centerX
-            }
-        }
-
-        if (edge === 'right' && Number(arc.x) < centerX) {
-            return {
-                axis: 'horizontal',
-                value: centerX
-            }
-        }
-
-        if (edge === 'top' && Number(arc.y) > centerY) {
-            return {
-                axis: 'vertical',
-                value: centerY
-            }
-        }
-
-        if (edge === 'bottom' && Number(arc.y) < centerY) {
-            return {
-                axis: 'vertical',
-                value: centerY
-            }
-        }
-
-        return null
-    }
-
-    /**
-     * Resolves the nearest adjacent full-circle marker for one glyph group.
-     * @param {{ minX: number, maxX: number, minY: number, maxY: number }} group
-     * @param {{ x: number, y: number, radius: number, startAngle: number, endAngle: number, width?: number }[]} arcs
-     * @returns {{ x: number, y: number } | null}
-     */
-    static #resolveNearestFullCircleMarker(group, arcs) {
-        const centerX = (group.minX + group.maxX) / 2
-        const centerY = (group.minY + group.maxY) / 2
-        const maxSpan = Math.max(
-            group.maxX - group.minX,
-            group.maxY - group.minY,
-            1
-        )
-        const maxDistance =
-            maxSpan * PcbEdgeFacingGlyphNormalizer.#MARKER_PROXIMITY_MULTIPLIER
-        let nearestMarker = null
-        let nearestDistance = Number.POSITIVE_INFINITY
-
-        for (const arc of arcs) {
-            if (!PcbEdgeFacingGlyphNormalizer.#isFullCircleArc(arc)) {
-                continue
-            }
-
-            const deltaX = Number(arc.x) - centerX
-            const deltaY = Number(arc.y) - centerY
-            const distance = Math.hypot(deltaX, deltaY)
-
-            if (distance > maxDistance || distance >= nearestDistance) {
-                continue
-            }
-
-            nearestMarker = {
-                x: Number(arc.x),
-                y: Number(arc.y)
-            }
-            nearestDistance = distance
-        }
-
-        return nearestMarker
-    }
-
-    /**
-     * Resolves whether one glyph should mirror to face its adjacent full-circle
-     * marker.
-     * @param {{ x: number, y: number }} marker
-     * @param {{ x: number, y: number, radius: number, startAngle: number, endAngle: number, width?: number }} arc
-     * @param {number} centerX
-     * @param {number} centerY
-     * @returns {{ axis: 'horizontal' | 'vertical', value: number } | null}
-     */
-    static #resolveMarkerTransform(marker, arc, centerX, centerY) {
-        const deltaX = Number(marker.x) - centerX
-        const deltaY = Number(marker.y) - centerY
-
-        if (Math.abs(deltaX) >= Math.abs(deltaY)) {
-            if (deltaX < 0 && Number(arc.x) > centerX) {
-                return {
-                    axis: 'horizontal',
-                    value: centerX
-                }
-            }
-
-            if (deltaX > 0 && Number(arc.x) < centerX) {
-                return {
-                    axis: 'horizontal',
-                    value: centerX
-                }
-            }
-
-            return null
-        }
-
-        if (deltaY < 0 && Number(arc.y) > centerY) {
-            return {
-                axis: 'vertical',
-                value: centerY
-            }
-        }
-
-        if (deltaY > 0 && Number(arc.y) < centerY) {
-            return {
-                axis: 'vertical',
-                value: centerY
-            }
-        }
-
-        return null
-    }
-
-    /**
-     * Mirrors one track horizontally around a local cluster axis.
-     * @param {{ x1: number, y1: number, x2: number, y2: number, width?: number, layerCode?: number, layerId?: number }} track
-     * @param {number} axisX
-     * @returns {{ x1: number, y1: number, x2: number, y2: number, width?: number, layerCode?: number, layerId?: number }}
-     */
-    static #mirrorTrackHorizontally(track, axisX) {
-        return PcbEdgeFacingGlyphNormalizer.#normalizeTrackDirection({
-            ...track,
-            x1: axisX * 2 - Number(track.x1),
-            x2: axisX * 2 - Number(track.x2)
-        })
-    }
-
-    /**
-     * Mirrors one track vertically around a local cluster axis.
-     * @param {{ x1: number, y1: number, x2: number, y2: number, width?: number, layerCode?: number, layerId?: number }} track
-     * @param {number} axisY
-     * @returns {{ x1: number, y1: number, x2: number, y2: number, width?: number, layerCode?: number, layerId?: number }}
-     */
-    static #mirrorTrackVertically(track, axisY) {
-        return PcbEdgeFacingGlyphNormalizer.#normalizeTrackDirection({
-            ...track,
-            y1: axisY * 2 - Number(track.y1),
-            y2: axisY * 2 - Number(track.y2)
-        })
-    }
-
-    /**
-     * Mirrors one arc horizontally around a local cluster axis.
-     * @param {{ x: number, y: number, radius: number, startAngle: number, endAngle: number, width?: number, layerCode?: number, layerId?: number }} arc
-     * @param {number} axisX
-     * @returns {{ x: number, y: number, radius: number, startAngle: number, endAngle: number, width?: number, layerCode?: number, layerId?: number }}
-     */
-    static #mirrorArcHorizontally(arc, axisX) {
-        return {
-            ...arc,
-            x: axisX * 2 - Number(arc.x),
-            startAngle: PcbEdgeFacingGlyphNormalizer.#normalizeAngle(
-                180 - Number(arc.endAngle)
-            ),
-            endAngle: PcbEdgeFacingGlyphNormalizer.#normalizeAngle(
-                180 - Number(arc.startAngle)
-            )
-        }
-    }
-
-    /**
-     * Mirrors one arc vertically around a local cluster axis.
-     * @param {{ x: number, y: number, radius: number, startAngle: number, endAngle: number, width?: number, layerCode?: number, layerId?: number }} arc
-     * @param {number} axisY
-     * @returns {{ x: number, y: number, radius: number, startAngle: number, endAngle: number, width?: number, layerCode?: number, layerId?: number }}
-     */
-    static #mirrorArcVertically(arc, axisY) {
-        return {
-            ...arc,
-            y: axisY * 2 - Number(arc.y),
-            startAngle: PcbEdgeFacingGlyphNormalizer.#normalizeAngle(
-                360 - Number(arc.endAngle)
-            ),
-            endAngle: PcbEdgeFacingGlyphNormalizer.#normalizeAngle(
-                360 - Number(arc.startAngle)
-            )
-        }
     }
 
     /**
@@ -775,115 +737,6 @@ export class PcbEdgeFacingGlyphNormalizer {
     }
 
     /**
-     * Resolves the nearest relevant board edge for one connected glyph bounds
-     * box. Corner-adjacent glyphs use their own opening axis first so a
-     * left-edge screw near the top border still resolves against the left
-     * board edge instead of the closer top/bottom corner distance.
-     * @param {{ minX: number, maxX: number, minY: number, maxY: number }} bounds
-     * @param {{ minX: number, minY: number, widthMil: number, heightMil: number }} outline
-     * @param {{ x: number, y: number }} arc
-     * @param {number} centerX
-     * @param {number} centerY
-     * @returns {{ edge: 'left' | 'right' | 'top' | 'bottom', distance: number }}
-     */
-    static #resolveNearestOutlineEdge(bounds, outline, arc, centerX, centerY) {
-        const outlineMaxX =
-            Number(outline?.minX || 0) + Number(outline?.widthMil || 0)
-        const outlineMaxY =
-            Number(outline?.minY || 0) + Number(outline?.heightMil || 0)
-        const horizontalDistances = [
-            {
-                edge: 'left',
-                distance: Math.max(bounds.minX - Number(outline?.minX || 0), 0)
-            },
-            {
-                edge: 'right',
-                distance: Math.max(outlineMaxX - bounds.maxX, 0)
-            }
-        ]
-        const verticalDistances = [
-            {
-                edge: 'top',
-                distance: Math.max(bounds.minY - Number(outline?.minY || 0), 0)
-            },
-            {
-                edge: 'bottom',
-                distance: Math.max(outlineMaxY - bounds.maxY, 0)
-            }
-        ]
-
-        horizontalDistances.sort(
-            (left, right) => left.distance - right.distance
-        )
-        verticalDistances.sort((left, right) => left.distance - right.distance)
-        const axis = PcbEdgeFacingGlyphNormalizer.#resolveGlyphAxis(
-            bounds,
-            arc,
-            centerX,
-            centerY
-        )
-
-        if (axis === 'horizontal') {
-            return horizontalDistances[0]
-        }
-
-        if (axis === 'vertical') {
-            return verticalDistances[0]
-        }
-
-        const distances = [horizontalDistances[0], verticalDistances[0]]
-        distances.sort((left, right) => left.distance - right.distance)
-        return distances[0]
-    }
-
-    /**
-     * Resolves the primary opening axis for one documentation glyph from the
-     * arc position and, when that is ambiguous, from the group's overall span.
-     * @param {{ minX: number, maxX: number, minY: number, maxY: number }} bounds
-     * @param {{ x: number, y: number }} arc
-     * @param {number} centerX
-     * @param {number} centerY
-     * @returns {'horizontal' | 'vertical' | null}
-     */
-    static #resolveGlyphAxis(bounds, arc, centerX, centerY) {
-        const deltaX = Math.abs(Number(arc?.x || 0) - centerX)
-        const deltaY = Math.abs(Number(arc?.y || 0) - centerY)
-
-        if (
-            deltaX >
-            deltaY + PcbEdgeFacingGlyphNormalizer.#FULL_CIRCLE_EPSILON
-        ) {
-            return 'horizontal'
-        }
-
-        if (
-            deltaY >
-            deltaX + PcbEdgeFacingGlyphNormalizer.#FULL_CIRCLE_EPSILON
-        ) {
-            return 'vertical'
-        }
-
-        const width = Math.max(Number(bounds.maxX) - Number(bounds.minX), 0)
-        const height = Math.max(Number(bounds.maxY) - Number(bounds.minY), 0)
-
-        if (
-            width >
-            height + PcbEdgeFacingGlyphNormalizer.#FULL_CIRCLE_EPSILON
-        ) {
-            return 'horizontal'
-        }
-
-        if (
-            height >
-            width + PcbEdgeFacingGlyphNormalizer.#FULL_CIRCLE_EPSILON
-        ) {
-            return 'vertical'
-        }
-
-        return null
-    }
-
-    /**
      * Returns true when one documentation arc is effectively a full circle.
      * @param {{ startAngle: number, endAngle: number }} arc
      * @returns {boolean}
@@ -919,41 +772,5 @@ export class PcbEdgeFacingGlyphNormalizer {
         }
 
         return normalizedDelta
-    }
-
-    /**
-     * Normalizes one mirrored track direction into a stable left-to-right or
-     * top-to-bottom ordering for deterministic SVG output.
-     * @param {{ x1: number, y1: number, x2: number, y2: number, width?: number, layerCode?: number, layerId?: number }} track
-     * @returns {{ x1: number, y1: number, x2: number, y2: number, width?: number, layerCode?: number, layerId?: number }}
-     */
-    static #normalizeTrackDirection(track) {
-        const x1 = Number(track.x1)
-        const y1 = Number(track.y1)
-        const x2 = Number(track.x2)
-        const y2 = Number(track.y2)
-
-        if (x1 < x2 || (Math.abs(x1 - x2) <= 0.001 && y1 <= y2)) {
-            return track
-        }
-
-        return {
-            ...track,
-            x1: x2,
-            y1: y2,
-            x2: x1,
-            y2: y1
-        }
-    }
-
-    /**
-     * Normalizes one angle into the range [0, 360).
-     * @param {number} angle
-     * @returns {number}
-     */
-    static #normalizeAngle(angle) {
-        const normalized = Number(angle || 0) % 360
-
-        return normalized < 0 ? normalized + 360 : normalized
     }
 }

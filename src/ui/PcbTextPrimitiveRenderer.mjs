@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { PcbBarcodeTextRenderer } from './PcbBarcodeTextRenderer.mjs'
-import { SchematicSvgUtils } from './SchematicSvgUtils.mjs'
+import { PcbSvgUtils } from './PcbSvgUtils.mjs'
 
 /**
  * Renders recovered PCB text primitives.
@@ -108,11 +108,11 @@ export class PcbTextPrimitiveRenderer {
 
         const content = lines.length
             ? PcbTextPrimitiveRenderer.#renderTextLines(lines, fontSize)
-            : SchematicSvgUtils.escapeHtml(String(text.text || ''))
+            : PcbSvgUtils.escapeHtml(String(text.text || ''))
 
         return (
             '<text class="pcb-text pcb-text--layer-' +
-            SchematicSvgUtils.escapeHtml(String(Number(text.layerId || 0))) +
+            PcbSvgUtils.escapeHtml(String(Number(text.layerId || 0))) +
             '" transform="' +
             PcbTextPrimitiveRenderer.#renderTextTransform(text, rotation) +
             '" font-size="' +
@@ -175,33 +175,33 @@ export class PcbTextPrimitiveRenderer {
 
         return (
             '<g class="pcb-text pcb-text--layer-' +
-            SchematicSvgUtils.escapeHtml(String(Number(text.layerId || 0))) +
+            PcbSvgUtils.escapeHtml(String(Number(text.layerId || 0))) +
             ' pcb-text--inverted" transform="' +
             PcbTextPrimitiveRenderer.#renderTextTransform(text, rotation) +
             '"' +
             semanticAttributes +
             '>' +
             '<mask id="' +
-            SchematicSvgUtils.escapeHtml(maskId) +
+            PcbSvgUtils.escapeHtml(maskId) +
             '" maskUnits="userSpaceOnUse" mask-type="luminance" x="' +
-            SchematicSvgUtils.formatNumber(rectX) +
+            PcbSvgUtils.formatNumber(rectX) +
             '" y="' +
-            SchematicSvgUtils.formatNumber(rectY) +
+            PcbSvgUtils.formatNumber(rectY) +
             '" width="' +
-            SchematicSvgUtils.formatNumber(layout.width) +
+            PcbSvgUtils.formatNumber(layout.width) +
             '" height="' +
-            SchematicSvgUtils.formatNumber(layout.height) +
+            PcbSvgUtils.formatNumber(layout.height) +
             '">' +
             '<rect class="pcb-text__knockout-mask-fill" x="' +
-            SchematicSvgUtils.formatNumber(rectX) +
+            PcbSvgUtils.formatNumber(rectX) +
             '" y="' +
-            SchematicSvgUtils.formatNumber(rectY) +
+            PcbSvgUtils.formatNumber(rectY) +
             '" width="' +
-            SchematicSvgUtils.formatNumber(layout.width) +
+            PcbSvgUtils.formatNumber(layout.width) +
             '" height="' +
-            SchematicSvgUtils.formatNumber(layout.height) +
+            PcbSvgUtils.formatNumber(layout.height) +
             '" rx="' +
-            SchematicSvgUtils.formatNumber(cornerRadius) +
+            PcbSvgUtils.formatNumber(cornerRadius) +
             '" fill="#fff" />' +
             '<text class="pcb-text__knockout-glyphs" x="0" y="0" font-size="' +
             PcbTextPrimitiveRenderer.#formatTextNumber(fontSize) +
@@ -212,17 +212,17 @@ export class PcbTextPrimitiveRenderer {
             '</text>' +
             '</mask>' +
             '<rect class="pcb-text__knockout-fill" x="' +
-            SchematicSvgUtils.formatNumber(rectX) +
+            PcbSvgUtils.formatNumber(rectX) +
             '" y="' +
-            SchematicSvgUtils.formatNumber(rectY) +
+            PcbSvgUtils.formatNumber(rectY) +
             '" width="' +
-            SchematicSvgUtils.formatNumber(layout.width) +
+            PcbSvgUtils.formatNumber(layout.width) +
             '" height="' +
-            SchematicSvgUtils.formatNumber(layout.height) +
+            PcbSvgUtils.formatNumber(layout.height) +
             '" rx="' +
-            SchematicSvgUtils.formatNumber(cornerRadius) +
+            PcbSvgUtils.formatNumber(cornerRadius) +
             '" mask="url(#' +
-            SchematicSvgUtils.escapeHtml(maskId) +
+            PcbSvgUtils.escapeHtml(maskId) +
             ')" />' +
             '</g>'
         )
@@ -357,7 +357,7 @@ export class PcbTextPrimitiveRenderer {
                     ' ' +
                     name +
                     '="' +
-                    SchematicSvgUtils.escapeHtml(renderedValue) +
+                    PcbSvgUtils.escapeHtml(renderedValue) +
                     '"'
                 )
             })
@@ -375,11 +375,11 @@ export class PcbTextPrimitiveRenderer {
 
         return (
             'translate(' +
-            SchematicSvgUtils.formatNumber(Number(text.x || 0)) +
+            PcbSvgUtils.formatNumber(Number(text.x || 0)) +
             ' ' +
-            SchematicSvgUtils.formatNumber(Number(text.y || 0)) +
+            PcbSvgUtils.formatNumber(Number(text.y || 0)) +
             ') rotate(' +
-            SchematicSvgUtils.formatNumber(rotation) +
+            PcbSvgUtils.formatNumber(rotation) +
             ')' +
             mirrorTransform
         )
@@ -931,7 +931,7 @@ export class PcbTextPrimitiveRenderer {
      * @returns {string}
      */
     static #formatTextNumber(value) {
-        return SchematicSvgUtils.formatNumber(value)
+        return PcbSvgUtils.formatNumber(value)
             .replace(/(\.\d*?)0+$/u, '$1')
             .replace(/\.$/u, '')
     }
@@ -947,7 +947,7 @@ export class PcbTextPrimitiveRenderer {
         if (text.fontFamily && text.fontFamily !== 'Stroke') {
             attributes +=
                 ' font-family="' +
-                SchematicSvgUtils.escapeHtml(
+                PcbSvgUtils.escapeHtml(
                     PcbTextPrimitiveRenderer.#cleanFontFamily(text.fontFamily)
                 ) +
                 '"'
@@ -956,15 +956,13 @@ export class PcbTextPrimitiveRenderer {
         if (text.fontWeight) {
             attributes +=
                 ' font-weight="' +
-                SchematicSvgUtils.escapeHtml(String(text.fontWeight)) +
+                PcbSvgUtils.escapeHtml(String(text.fontWeight)) +
                 '"'
         }
 
         if (text.fontStyle && text.fontStyle !== 'normal') {
             attributes +=
-                ' font-style="' +
-                SchematicSvgUtils.escapeHtml(text.fontStyle) +
-                '"'
+                ' font-style="' + PcbSvgUtils.escapeHtml(text.fontStyle) + '"'
         }
 
         return attributes
@@ -978,16 +976,16 @@ export class PcbTextPrimitiveRenderer {
      */
     static #renderTextLines(lines, lineStep) {
         if (lines.length === 1) {
-            return SchematicSvgUtils.escapeHtml(lines[0])
+            return PcbSvgUtils.escapeHtml(lines[0])
         }
 
         return lines
             .map(
                 (line, index) =>
                     '<tspan x="0" dy="' +
-                    SchematicSvgUtils.formatNumber(index === 0 ? 0 : lineStep) +
+                    PcbSvgUtils.formatNumber(index === 0 ? 0 : lineStep) +
                     '">' +
-                    SchematicSvgUtils.escapeHtml(line) +
+                    PcbSvgUtils.escapeHtml(line) +
                     '</tspan>'
             )
             .join('')

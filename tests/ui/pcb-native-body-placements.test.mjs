@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AltiumPcbBodyRecordReader } from '../../src/convergence/AltiumPcbBodyRecordReader.mjs'
 import { PcbScene3dBuilder } from '../../src/convergence/PcbScene3dBuilder.mjs'
+import { PcbScene3dModelRegistry } from '../../src/convergence/PcbScene3dModelRegistry.mjs'
 
 /** Encodes a synthetic MODEL record, including its binary owner. */
 function record(owner, fields, vertices = [], shapeBased = false) {
@@ -196,5 +197,65 @@ test('native placements respect the projection plane, model anchor and foil stac
             options
         ).board.thicknessMil,
         63
+    )
+})
+
+test('placements of a repeated model share one object', () => {
+    const modelRegistry = PcbScene3dModelRegistry.create(
+        [],
+        ['A', 'B'].map((id) => ({
+            id,
+            checksum: null,
+            name: 'body.step',
+            format: 'step',
+            sourceStream: 'Models/' + id,
+            payloadText: 'ISO-10303-21;'
+        }))
+    )
+    const body = (modelId, x) => ({
+        modelId,
+        embedded: true,
+        name: 'body.step',
+        projectionSide: 'top',
+        positionMil: { x, y: 10 },
+        rotationDeg: 0,
+        modelRotationDeg: { x: 0, y: 0, z: 0 },
+        dzMil: 0
+    })
+    const { externalPlacements } = PcbScene3dBuilder.build(
+        {
+            pcb: {
+                boardOutline: {
+                    minX: 0,
+                    minY: 0,
+                    widthMil: 100,
+                    heightMil: 100
+                },
+                components: [],
+                componentBodies: ['A', 'B', 'A', 'A'].map((id, index) =>
+                    body(id, 20 * index)
+                )
+            }
+        },
+        { modelRegistry }
+    )
+    const [first, other, ...repeated] = externalPlacements.map(
+        ({ externalModel }) => externalModel
+    )
+
+    assert.deepEqual(
+        externalPlacements.map(({ positionMil }) => positionMil.x),
+        [-50, -30, -10, 10]
+    )
+    assert.equal(first.sourceStream, 'Models/A')
+    assert.equal(first.preserveSourceOrigin, true)
+    assert.equal(other.sourceStream, 'Models/B')
+    assert.equal(repeated.length, 2)
+    for (const model of repeated) assert.equal(model, first)
+    // Other users of the registry see its models without the mark.
+    assert.equal(
+        'preserveSourceOrigin' in
+            modelRegistry.resolveComponentBodyModel(body('A', 0)),
+        false
     )
 })

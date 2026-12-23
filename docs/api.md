@@ -69,7 +69,7 @@ Common options are:
 
 - `decodeAssets`: `'none'`, `'metadata'`, or `'full'`
 - `extensions`: `'none'`, `'metadata'`, `'canonical'`, `'full'`, or a feature-id
-  array such as `['altium.native-model']` or
+  array such as `['altium.native-model']`, `['altium.view-model']`, or
   `['altium.project-context']`
 - `preserveRaw`: include the complete native model without changing the common
   document fields
@@ -77,6 +77,10 @@ Common options are:
 - `retainSource`: `'none'` or `'reference'`
 - `worker`: `false`, `true`, or `'auto'`
 - `transferInput`: permission to transfer worker input buffers
+- `transferResult`: `true` when the host parses in a worker of its own and sends
+  the result to another context at once. The canonical model is validated and
+  frozen as always, but the native extension stays open, because the receiver
+  seals its copy. Do not keep such a result in the context that parsed it
 - `signal` and `onProgress`: cancellation and ordered progress
 
 Asset inputs are validated through the shared descriptor-safe CircuitJSON
@@ -110,6 +114,17 @@ metadata. The complete recovered native read model remains available through
 `extensions: 'full'`, `preserveRaw: true`, or the explicit
 `altium.native-model` feature id. Common render/query/scene services operate on
 `document.model` and do not require the full native extension.
+
+Viewers can select `altium.view-model` instead. It is the native model with
+everything that is drawn, listed, or exported, but without reports and repeated
+tables: on boards `rawRecords`, `componentPrimitives`, `routeAnalysis`,
+`maskPaste`, `reviewMetadata`, `footprintExtractionManifest`, `bomProfile`,
+`embeddedModelIntegrity`, and `ownership`, on sheets `qa`, `implementations`,
+`directiveSemantics`, `imageDiagnostics`, and the lookup tables of `ownership`,
+whose `records` stay. Messages with large boards get up to 40 percent smaller
+that way. `$meta.omitted` names the missing parts, and
+`AltiumExtensionResolver.nativeModel(document)` returns this model like the
+complete one. If both ids are selected, the result holds the complete model.
 `extensions: 'none'` or `extensions: []` returns exactly `extensions: {}`.
 
 The convergence builder transfers its newly decoded ordinary CircuitJSON and
@@ -260,8 +275,9 @@ otherwise the public `ToolkitError` is projected into one diagnostic row.
 When a project includes a `.PrjPcb` and referenced schematics, the loader
 resolves visible schematic project strings such as `=ProjectName`,
 `=DocumentName`, and declared project parameters before returning the canonical
-documents. When `altium.native-model` is selected, the retained native
-schematic and title-block fields contain the same resolved values. Compact
+documents. When `altium.native-model` or `altium.view-model` is selected, the
+retained native schematic and title-block fields contain the same resolved
+values. Compact
 project facts live in the `altium.project-context` extension when selected,
 but canonical text resolution is identical with `extensions: 'none'`;
 consumers do not need an app-side project-context or native-model rewrite pass.
@@ -640,7 +656,15 @@ import {
   of known size itself, as described below.
   Pass `options.projectParameters` to resolve schematic special strings in
   visible text and title-block fields during rendering.
-- `PcbSvgRenderer.render(documentModel)` returns PCB SVG markup.
+  A model of this library's parser looks the same with
+  `options.repairLegacyModel: false`, which skips the search for what the historical
+  parser reads in its own way: shown parts, places of texts, directions of power
+  ports, and pins with their labels.
+- `PcbSvgRenderer.render(documentModel, options)` returns PCB SVG markup.
+- Both take `options.includeSemanticMetadata: false` for a drawing without its JSON
+  sidecar, which makes up about a third of the markup of a large board. All else
+  stays, also the `data-*` attributes. `SvgModelCrossLinkValidator` reads the sidecar
+  and needs the usual drawing.
 - `PcbSvgRenderer.renderLayerSvgs(documentModel)` returns deterministic
   per-layer PCB SVG entries with layer descriptors and layer-filtered SVG
   markup.
@@ -945,7 +969,9 @@ import {
   so hosts may name files from an archive by their whole path. VRML files
   state no unit, and Altium Designer does not read them. The ones that a host
   adds come from part libraries, which count in tenths of an inch, so the
-  scene places them with a `modelTransform.scale` of 100 mils.
+  scene places them with a `modelTransform.scale` of 100 mils. The bodies of one
+  embedded model share an `externalModel` object, so a message to a worker carries
+  its text once, and a host must not change it for a single placement.
 - `PcbScene3dScenePreparator.prepare(documentModel, options)` prepares the same
   scene-description data behind an async API suitable for host workers.
 - `PcbScene3dSummaryRenderer.render(documentModel)` returns static 3D summary

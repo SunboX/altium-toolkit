@@ -8,6 +8,7 @@ import {
 } from 'circuitjson-toolkit/parser'
 
 import { AltiumDocumentBuilder } from './AltiumDocumentBuilder.mjs'
+import { AltiumViewModel } from './AltiumViewModel.mjs'
 import { AltiumWorkerClient } from './AltiumWorkerClient.mjs'
 import { ParserInput } from './ParserInput.mjs'
 
@@ -23,6 +24,7 @@ const PROGRESS_MESSAGES = {
 }
 const SUPPORTED_EXTENSION_IDS = new Set([
     'altium.native-model',
+    AltiumViewModel.EXTENSION_ID,
     'altium.project-context'
 ])
 

@@ -4,6 +4,7 @@
 import { DocumentResult } from 'circuitjson-toolkit/parser'
 
 import { SchematicProjectParameterResolver } from '../core/altium/SchematicProjectParameterResolver.mjs'
+import { AltiumViewModel } from './AltiumViewModel.mjs'
 
 const SCHEMATIC_TITLE_BLOCK_FIELDS = [
     'title',
@@ -24,17 +25,21 @@ export class AltiumProjectDocumentResolver {
      * @param {{ projectEntry?: { name: string, input: { data: string | ArrayBuffer | Uint8Array } } | null }} classified Classified project entries.
      * @param {object[]} documents Parsed canonical documents.
      * @param {string | string[]} extensionSelection Public extension selection.
+     * @param {{ transferResult?: boolean }} [options] Whether the host sends the result to another context.
      * @returns {object[]} Original or resolved canonical documents.
      */
-    static resolve(classified, documents, extensionSelection) {
+    static resolve(classified, documents, extensionSelection, options = {}) {
         const context = AltiumProjectDocumentResolver.#context(
             classified,
             documents
         )
-        const exposesProjectContext =
-            AltiumProjectDocumentResolver.#exposesProjectContext(
-                extensionSelection
-            )
+        const target = {
+            exposesProjectContext:
+                AltiumProjectDocumentResolver.#exposesProjectContext(
+                    extensionSelection
+                ),
+            isTransferred: options.transferResult === true
+        }
 
         let changed = false
         const resolved = documents.map((document) => {
@@ -42,11 +47,11 @@ export class AltiumProjectDocumentResolver {
                 ? AltiumProjectDocumentResolver.#document(
                       document,
                       context,
-                      exposesProjectContext
+                      target
                   )
                 : AltiumProjectDocumentResolver.#withProjectContextExposure(
                       document,
-                      exposesProjectContext
+                      target
                   )
             changed ||= next !== document
             return next
@@ -84,14 +89,14 @@ export class AltiumProjectDocumentResolver {
      * Resolves one schematic document without mutating its proven model.
      * @param {object} document Canonical document.
      * @param {{ fileName: string, parameters: Record<string, any>, documents: string[] }} context Project context.
-     * @param {boolean} exposesProjectContext Whether compact context remains public.
+     * @param {{ exposesProjectContext: boolean, isTransferred: boolean }} target What the result keeps, and whether another context receives it.
      * @returns {object} Original or rebuilt canonical document.
      */
-    static #document(document, context, exposesProjectContext) {
+    static #document(document, context, target) {
         if (String(document?.source?.fileType || '') !== 'schdoc') {
             return AltiumProjectDocumentResolver.#withProjectContextExposure(
                 document,
-                exposesProjectContext
+                target
             )
         }
         if (
@@ -103,7 +108,7 @@ export class AltiumProjectDocumentResolver {
         ) {
             return AltiumProjectDocumentResolver.#withProjectContextExposure(
                 document,
-                exposesProjectContext
+                target
             )
         }
         const parameters = {
@@ -134,7 +139,7 @@ export class AltiumProjectDocumentResolver {
             return { ...element, text: resolved.resolvedText }
         })
         const hidesProjectContext =
-            !exposesProjectContext &&
+            !target.exposesProjectContext &&
             Boolean(document?.extensions?.altium?.projectContext)
         const native = hidesProjectContext
             ? undefined
@@ -161,7 +166,7 @@ export class AltiumProjectDocumentResolver {
         ) {
             return document
         }
-        return AltiumProjectDocumentResolver.#rebuild(document, {
+        return AltiumProjectDocumentResolver.#rebuild(document, target, {
             model,
             extensions,
             statistics:
@@ -210,17 +215,17 @@ export class AltiumProjectDocumentResolver {
      * Applies compact project-context exposure without rebuilding documents that
      * already match the public selection.
      * @param {object} document Canonical document.
-     * @param {boolean} exposesProjectContext Whether compact context remains public.
+     * @param {{ exposesProjectContext: boolean, isTransferred: boolean }} target What the result keeps, and whether another context receives it.
      * @returns {object} Original or rebuilt project document.
      */
-    static #withProjectContextExposure(document, exposesProjectContext) {
+    static #withProjectContextExposure(document, target) {
         if (
-            exposesProjectContext ||
+            target.exposesProjectContext ||
             !document?.extensions?.altium?.projectContext
         ) {
             return document
         }
-        return AltiumProjectDocumentResolver.#rebuild(document, {
+        return AltiumProjectDocumentResolver.#rebuild(document, target, {
             extensions: {}
         })
     }
@@ -234,17 +239,19 @@ export class AltiumProjectDocumentResolver {
         if (!Array.isArray(selection)) return selection !== 'none'
         return (
             selection.includes('altium.project-context') ||
-            selection.includes('altium.native-model')
+            selection.includes('altium.native-model') ||
+            selection.includes(AltiumViewModel.EXTENSION_ID)
         )
     }
 
     /**
      * Rebuilds one canonical document through the toolkit-owned shared boundary.
      * @param {object} document Existing canonical document.
+     * @param {{ isTransferred: boolean }} target Whether another context receives the result.
      * @param {{ model?: object[], extensions?: object, statistics?: object }} fields Replacements.
      * @returns {object} Proven immutable document.
      */
-    static #rebuild(document, fields) {
+    static #rebuild(document, target, fields) {
         return DocumentResult.createValidatedOwned(
             {
                 id: document.id,
@@ -258,23 +265,27 @@ export class AltiumProjectDocumentResolver {
                 diagnostics: document.diagnostics,
                 statistics: fields.statistics || document.statistics
             },
-            AltiumProjectDocumentResolver.#runtime(document)
+            AltiumProjectDocumentResolver.#runtime(document, target)
         )
     }
 
     /**
      * Preserves an explicit source reference when the parser retained one.
      * @param {object} document Canonical document.
-     * @returns {{ sourceReference?: object }} Runtime-only fields.
+     * @param {{ isTransferred: boolean }} target Whether another context receives the result.
+     * @returns {{ sourceReference?: object, isTransferred: boolean }} Runtime-only fields.
      */
-    static #runtime(document) {
+    static #runtime(document, target) {
         const descriptor = Object.getOwnPropertyDescriptor(
             document,
             'sourceReference'
         )
-        return descriptor && Object.hasOwn(descriptor, 'value')
-            ? { sourceReference: descriptor.value }
-            : {}
+        return {
+            isTransferred: target.isTransferred,
+            ...(descriptor && Object.hasOwn(descriptor, 'value')
+                ? { sourceReference: descriptor.value }
+                : {})
+        }
     }
 
     /**

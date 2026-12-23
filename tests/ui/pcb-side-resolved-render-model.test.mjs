@@ -300,6 +300,47 @@ test('PcbSideResolvedRenderModel filters opposite-side fabrication details', () 
 })
 
 /**
+ * Verifies every object is judged by its own layer, however many of them share
+ * one, and that one side says nothing about the other.
+ */
+test('PcbSideResolvedRenderModel judges every layer by itself', () => {
+    const layers = [1, 34, 33, 57, 38, 37, 32, 2]
+    const rows = [...layers, ...layers].flatMap((layer, index) => [
+        { id: `${index} on ${layer}`, layerId: layer, layerCode: layer },
+        { id: `${index} by code ${layer}`, layerCode: layer }
+    ])
+    const board = {
+        pcb: {
+            fills: rows,
+            tracks: rows.toReversed(),
+            arcs: [...rows, { id: 'without a layer' }],
+            regions: rows.slice(5),
+            shapeBasedRegions: [],
+            boardRegions: rows
+        }
+    }
+
+    for (const [side, hidden] of [
+        ['front', [34, 38]],
+        ['back', [33, 37]],
+        ['front', [34, 38]]
+    ]) {
+        const visible = ({ layerCode }) => !hidden.includes(layerCode)
+        const { pcb } = preparePcbSideResolvedRenderModel(board, side)
+
+        assert.deepEqual(
+            collectSurfaceDetailIds(pcb),
+            Object.fromEntries(
+                Object.entries(board.pcb).map(([kind, objects]) => [
+                    kind,
+                    objects.filter(visible).map(({ id }) => id)
+                ])
+            )
+        )
+    }
+})
+
+/**
  * Collects primitive identifiers from side-resolved fabrication details.
  * @param {object} pcb Side-resolved PCB model.
  * @returns {Record<string, string[]>}

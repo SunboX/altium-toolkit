@@ -275,6 +275,13 @@ The tests cover:
   renderers
 - Drawings of boards, single layers, and sheets read as strictly as an SVG file,
   with control characters and rests of text fields in names, texts, and fonts
+- Names of nets that hold dollar signs, ampersands, and angle brackets, on every
+  kind of copper object, both sides, single layers, and between keepouts
+- Drawings without the semantic sidecar, which are equal in all else, and drawings
+  of sheets with and without the repair of historical models
+- Numbers, texts, and attributes of board drawings equal to those of the schematic
+  helpers, and forbidden XML characters one by one
+- Repeated 3D models that share one object, and models that differ in one field
 - Exported pads with copper beside their hole, and copper areas that open or close
   the masks, read back from the bytes of the library
 - Non-interactive PCB 3D scene-description builders and model registry logic

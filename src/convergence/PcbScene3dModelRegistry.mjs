@@ -12,6 +12,8 @@ const MILS_PER_INCH = 1000
  */
 export class PcbScene3dModelRegistry {
     #registry
+    /** @type {Map<string, { source: object, shared: object }[]>} */
+    #embeddedModels = new Map()
 
     /**
      * Creates one converged registry around either a preserved native registry
@@ -77,16 +79,42 @@ export class PcbScene3dModelRegistry {
     }
 
     /**
-     * Resolves a component-body model and exposes its signed STEP bounds.
+     * Resolves a component-body model and exposes its signed STEP bounds. All
+     * bodies of a repeated part get the same object, so its text is read once
+     * and a message to another thread carries it once.
      * @param {{ modelId?: string, checksum?: number | null, name?: string }} componentBody Component-body metadata.
      * @returns {object | null}
      */
     resolveComponentBodyModel(componentBody) {
         const model = this.#registry.resolveComponentBodyModel(componentBody)
+        if (!model?.payloadText) return model
+
+        const known = this.#embeddedModels.get(model.payloadText) || []
+        const match = known.find((entry) =>
+            PcbScene3dModelRegistry.#hasSameFields(entry.source, model)
+        )
+        if (match) return match.shared
+
         const sourceBoundsMil =
             PcbScene3dModelRegistry.#resolveSourceBoundsMil(model)
+        const shared = sourceBoundsMil ? { ...model, sourceBoundsMil } : model
+        known.push({ source: model, shared })
+        this.#embeddedModels.set(model.payloadText, known)
+        return shared
+    }
 
-        return sourceBoundsMil ? { ...model, sourceBoundsMil } : model
+    /**
+     * Tells whether two resolved models state the same in every field.
+     * @param {object} left Resolved model.
+     * @param {object} right Resolved model.
+     * @returns {boolean}
+     */
+    static #hasSameFields(left, right) {
+        const names = Object.keys(left)
+        return (
+            names.length === Object.keys(right).length &&
+            names.every((name) => Object.is(left[name], right[name]))
+        )
     }
 
     /**

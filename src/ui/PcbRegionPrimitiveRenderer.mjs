@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { SchematicSvgUtils } from './SchematicSvgUtils.mjs'
+import { PcbSvgUtils } from './PcbSvgUtils.mjs'
 import { PcbCoordinateBounds } from './PcbCoordinateBounds.mjs'
 
 /**
@@ -93,9 +93,9 @@ export class PcbRegionPrimitiveRenderer {
 
         return (
             '<path class="' +
-            SchematicSvgUtils.escapeHtml(className) +
+            PcbSvgUtils.escapeHtml(className) +
             '" d="' +
-            SchematicSvgUtils.escapeHtml(path) +
+            PcbSvgUtils.escapeHtml(path) +
             '" fill-rule="evenodd" />'
         )
     }
@@ -132,9 +132,9 @@ export class PcbRegionPrimitiveRenderer {
         const [first] = contour
         const commands = [
             'M ' +
-                SchematicSvgUtils.formatNumber(first.x) +
+                PcbSvgUtils.formatNumber(first.x) +
                 ' ' +
-                SchematicSvgUtils.formatNumber(first.y)
+                PcbSvgUtils.formatNumber(first.y)
         ]
 
         for (let index = 0; index < contour.length - 1; index += 1) {
@@ -171,9 +171,9 @@ export class PcbRegionPrimitiveRenderer {
                 ) || 360
             return (
                 'A ' +
-                SchematicSvgUtils.formatNumber(current.radius) +
+                PcbSvgUtils.formatNumber(current.radius) +
                 ' ' +
-                SchematicSvgUtils.formatNumber(current.radius) +
+                PcbSvgUtils.formatNumber(current.radius) +
                 ' 0 ' +
                 (delta > 180 ? '1' : '0') +
                 ' ' +
@@ -182,17 +182,17 @@ export class PcbRegionPrimitiveRenderer {
                     ? '1'
                     : '0') +
                 ' ' +
-                SchematicSvgUtils.formatNumber(next.x) +
+                PcbSvgUtils.formatNumber(next.x) +
                 ' ' +
-                SchematicSvgUtils.formatNumber(next.y)
+                PcbSvgUtils.formatNumber(next.y)
             )
         }
 
         return (
             'L ' +
-            SchematicSvgUtils.formatNumber(next.x) +
+            PcbSvgUtils.formatNumber(next.x) +
             ' ' +
-            SchematicSvgUtils.formatNumber(next.y)
+            PcbSvgUtils.formatNumber(next.y)
         )
     }
 

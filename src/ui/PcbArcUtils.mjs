@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { SchematicSvgUtils } from './SchematicSvgUtils.mjs'
+import { PcbSvgUtils } from './PcbSvgUtils.mjs'
 
 /**
  * Builds PCB arc markup and geometry helpers for renderer layout decisions.
@@ -25,26 +25,26 @@ export class PcbArcUtils {
         if (PcbArcUtils.#isFullCircle(arc)) {
             return (
                 '<circle class="' +
-                SchematicSvgUtils.escapeHtml(className) +
+                PcbSvgUtils.escapeHtml(className) +
                 '" cx="' +
-                SchematicSvgUtils.formatNumber(Number(arc.x || 0)) +
+                PcbSvgUtils.formatNumber(Number(arc.x || 0)) +
                 '" cy="' +
-                SchematicSvgUtils.formatNumber(Number(arc.y || 0)) +
+                PcbSvgUtils.formatNumber(Number(arc.y || 0)) +
                 '" r="' +
-                SchematicSvgUtils.formatNumber(radius) +
+                PcbSvgUtils.formatNumber(radius) +
                 '" stroke-width="' +
-                SchematicSvgUtils.formatNumber(strokeWidth) +
+                PcbSvgUtils.formatNumber(strokeWidth) +
                 '" fill="none" />'
             )
         }
 
         return (
             '<path class="' +
-            SchematicSvgUtils.escapeHtml(className) +
+            PcbSvgUtils.escapeHtml(className) +
             '" d="' +
-            SchematicSvgUtils.escapeHtml(PcbArcUtils.#buildPath(arc, radius)) +
+            PcbSvgUtils.escapeHtml(PcbArcUtils.#buildPath(arc, radius)) +
             '" stroke-width="' +
-            SchematicSvgUtils.formatNumber(strokeWidth) +
+            PcbSvgUtils.formatNumber(strokeWidth) +
             '" fill="none" />'
         )
     }
@@ -104,21 +104,21 @@ export class PcbArcUtils {
 
         return (
             'M ' +
-            SchematicSvgUtils.formatNumber(start.x) +
+            PcbSvgUtils.formatNumber(start.x) +
             ' ' +
-            SchematicSvgUtils.formatNumber(start.y) +
+            PcbSvgUtils.formatNumber(start.y) +
             ' A ' +
-            SchematicSvgUtils.formatNumber(radius) +
+            PcbSvgUtils.formatNumber(radius) +
             ' ' +
-            SchematicSvgUtils.formatNumber(radius) +
+            PcbSvgUtils.formatNumber(radius) +
             ' 0 ' +
             (Math.abs(delta) > 180 ? 1 : 0) +
             ' ' +
             (delta >= 0 ? 1 : 0) +
             ' ' +
-            SchematicSvgUtils.formatNumber(end.x) +
+            PcbSvgUtils.formatNumber(end.x) +
             ' ' +
-            SchematicSvgUtils.formatNumber(end.y)
+            PcbSvgUtils.formatNumber(end.y)
         )
     }
 

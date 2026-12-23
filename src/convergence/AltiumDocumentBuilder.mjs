@@ -24,6 +24,7 @@ import { AltiumSchematicSheetSizeNormalizer } from './AltiumSchematicSheetSizeNo
 import { AltiumSchematicShownPartNormalizer } from './AltiumSchematicShownPartNormalizer.mjs'
 import { AltiumSchematicTextPlacementNormalizer } from './AltiumSchematicTextPlacementNormalizer.mjs'
 import { AltiumSourceRecords } from './AltiumSourceRecords.mjs'
+import { AltiumViewModel } from './AltiumViewModel.mjs'
 import { ParserInput } from './ParserInput.mjs'
 
 /**
@@ -136,10 +137,12 @@ export class AltiumDocumentBuilder {
             native,
             normalized.options
         )
-        const runtime =
-            normalized.options.retainSource === 'reference'
+        const runtime = {
+            isTransferred: normalized.options.transferResult === true,
+            ...(normalized.options.retainSource === 'reference'
                 ? { sourceReference: normalized.sourceReference }
-                : {}
+                : {})
+        }
         return DocumentResult.createValidatedOwned(
             {
                 model,
@@ -186,6 +189,12 @@ export class AltiumDocumentBuilder {
             options.preserveRaw ||
             (Array.isArray(options.extensions) &&
                 options.extensions.includes('altium.native-model'))
+        const view =
+            !includeNative &&
+            Array.isArray(options.extensions) &&
+            options.extensions.includes(AltiumViewModel.EXTENSION_ID)
+                ? AltiumViewModel.reduce(native)
+                : null
         const completeness =
             options.extensions === 'full'
                 ? 'full'
@@ -200,15 +209,17 @@ export class AltiumDocumentBuilder {
                 included: [
                     'altium.summary',
                     ...(projectContext ? ['altium.project-context'] : []),
-                    ...(includeNative ? ['altium.native-model'] : [])
+                    ...(includeNative ? ['altium.native-model'] : []),
+                    ...(view ? [AltiumViewModel.EXTENSION_ID] : [])
                 ],
-                omitted: []
+                omitted: view?.omitted || []
             },
             kind: String(native.kind || ''),
             fileType: String(native.fileType || ''),
             summary: native.summary || {},
             ...(projectContext ? { projectContext } : {})
         }
+        if (view) return { ...metadata, native: view.native }
         return includeNative ? { ...metadata, native } : metadata
     }
 

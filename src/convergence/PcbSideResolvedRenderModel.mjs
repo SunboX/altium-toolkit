@@ -27,34 +27,23 @@ export class PcbSideResolvedRenderModel {
         if (!resolved?.pcb) return resolved
 
         const pcb = resolved.pcb
+        const visibleLayers = new Map()
+        const onSide = (primitives) =>
+            PcbSideResolvedRenderModel.#filterPrimitives(
+                primitives,
+                side,
+                visibleLayers
+            )
         return {
             ...resolved,
             pcb: {
                 ...pcb,
-                fills: PcbSideResolvedRenderModel.#filterPrimitives(
-                    pcb.fills,
-                    side
-                ),
-                tracks: PcbSideResolvedRenderModel.#filterPrimitives(
-                    pcb.tracks,
-                    side
-                ),
-                arcs: PcbSideResolvedRenderModel.#filterPrimitives(
-                    pcb.arcs,
-                    side
-                ),
-                regions: PcbSideResolvedRenderModel.#filterPrimitives(
-                    pcb.regions,
-                    side
-                ),
-                shapeBasedRegions: PcbSideResolvedRenderModel.#filterPrimitives(
-                    pcb.shapeBasedRegions,
-                    side
-                ),
-                boardRegions: PcbSideResolvedRenderModel.#filterPrimitives(
-                    pcb.boardRegions,
-                    side
-                ),
+                fills: onSide(pcb.fills),
+                tracks: onSide(pcb.tracks),
+                arcs: onSide(pcb.arcs),
+                regions: onSide(pcb.regions),
+                shapeBasedRegions: onSide(pcb.shapeBasedRegions),
+                boardRegions: onSide(pcb.boardRegions),
                 pads: includeOppositeCopper
                     ? PcbSideResolvedRenderModel.#prepareContextPads(
                           board?.pcb?.pads,
@@ -188,29 +177,37 @@ export class PcbSideResolvedRenderModel {
     }
 
     /**
-     * Filters one primitive collection to the requested surface.
+     * Filters one primitive collection to the requested surface. Thousands of
+     * primitives share a layer, so each layer is judged once.
      * @param {readonly object[] | undefined} primitives
      * @param {'front' | 'back'} side
+     * @param {Map<unknown, boolean>} visibleLayers Judged layers of the side.
      * @returns {object[]}
      */
-    static #filterPrimitives(primitives, side) {
-        return (primitives || []).filter((primitive) =>
-            PcbSideResolvedRenderModel.#isPrimitiveVisibleOnSide(
-                primitive,
-                side
-            )
-        )
+    static #filterPrimitives(primitives, side, visibleLayers) {
+        return (primitives || []).filter((primitive) => {
+            const layerId = primitive?.layerId ?? primitive?.layerCode
+            if (!visibleLayers.has(layerId)) {
+                visibleLayers.set(
+                    layerId,
+                    PcbSideResolvedRenderModel.#isLayerVisibleOnSide(
+                        layerId,
+                        side
+                    )
+                )
+            }
+            return visibleLayers.get(layerId)
+        })
     }
 
     /**
-     * Checks whether a primitive belongs to the requested surface or a shared
+     * Checks whether a layer belongs to the requested surface or is a shared
      * non-surface layer.
-     * @param {object | null} primitive
+     * @param {unknown} layerId
      * @param {'front' | 'back'} side
      * @returns {boolean}
      */
-    static #isPrimitiveVisibleOnSide(primitive, side) {
-        const layerId = primitive?.layerId ?? primitive?.layerCode
+    static #isLayerVisibleOnSide(layerId, side) {
         if (PcbLayerGroups.isCopper(layerId)) return true
 
         const layerSide = PcbLayerGroups.describeLayer(layerId).side

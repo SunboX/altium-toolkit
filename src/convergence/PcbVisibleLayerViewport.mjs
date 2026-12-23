@@ -27,9 +27,11 @@ export class PcbVisibleLayerViewport {
             documentModel,
             hidden
         )
+        // Only the view box of this drawing is read.
         const filteredMarkup = renderHistorical(filteredDocument, {
             ...options,
-            hiddenLayers: undefined
+            hiddenLayers: undefined,
+            includeSemanticMetadata: false
         })
         const viewBox = filteredMarkup.match(
             /<svg class="pcb-svg" viewBox="([^"]+)"/u

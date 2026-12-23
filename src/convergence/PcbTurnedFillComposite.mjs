@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { PcbLayerIdCodec } from '../core/altium/PcbLayerIdCodec.mjs'
-import { SchematicSvgUtils } from '../ui/SchematicSvgUtils.mjs'
+import { PcbSvgUtils } from '../ui/PcbSvgUtils.mjs'
 import { AltiumPcbFillCorners } from './AltiumPcbFillCorners.mjs'
+import { SvgElementEditor } from './SvgElementEditor.mjs'
 
+const FILL_START = ' data-element-key="pcb-fill-'
 const FILL_ELEMENT =
-    /<rect class="[^"]*"( x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*" rx="[^"]*")[^>]* data-element-key="pcb-fill-(\d+)"[^>]*>/gu
+    /^<rect class="[^"]*"( x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*" rx="[^"]*")[^>]* data-element-key="pcb-fill-(\d+)"/u
 
 /**
  * Turns the fills of rendered boards that lie at an angle. The historical
@@ -31,7 +33,8 @@ export class PcbTurnedFillComposite {
         }
         if (!turned.size) return markup
 
-        return markup.replace(FILL_ELEMENT, (element, place, index) => {
+        return SvgElementEditor.replace(markup, FILL_START, (element) => {
+            const [, place, index] = FILL_ELEMENT.exec(element) || []
             const rectangle = turned.get(index)
 
             return rectangle
@@ -91,7 +94,7 @@ export class PcbTurnedFillComposite {
      * @returns {string} SVG attributes.
      */
     static #place({ x, y, width, height, rotation }) {
-        const number = SchematicSvgUtils.formatNumber
+        const number = PcbSvgUtils.formatNumber
         const attributes = Object.entries({
             x: number(x - width / 2),
             y: number(y - height / 2),

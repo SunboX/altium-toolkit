@@ -15,8 +15,9 @@ import { PcbNativeTextKnockoutDetector } from './PcbNativeTextKnockoutDetector.m
 import { PcbPadMaskApertureRenderer } from './PcbPadMaskApertureRenderer.mjs'
 import { PcbRegionPrimitiveRenderer } from './PcbRegionPrimitiveRenderer.mjs'
 import { PcbScene3dBoardOutlineRefiner } from './PcbScene3dBoardOutlineRefiner.mjs'
+import { PcbSemanticAttributeWriter } from './PcbSemanticAttributeWriter.mjs'
 import { PcbTextPrimitiveRenderer } from './PcbTextPrimitiveRenderer.mjs'
-import { SchematicSvgUtils } from './SchematicSvgUtils.mjs'
+import { PcbSvgUtils } from './PcbSvgUtils.mjs'
 import { TextGeometrySidecarBuilder } from './TextGeometrySidecarBuilder.mjs'
 /**
  * Renders normalized PCB models into HTML and SVG markup.
@@ -29,7 +30,7 @@ export class PcbSvgRenderer {
     /**
      * Renders a normalized PCB model into HTML and SVG markup.
      * @param {{ summary: { title?: string }, pcb?: { boardOutline: { segments: Array<Record<string, number | string>>, minX: number, minY: number, widthMil: number, heightMil: number }, layers: { name: string }[], primitiveLayers?: { layerId: number, name: string }[], polygons?: { layer?: string, segments: Array<Record<string, number | string>> }[], fills?: { x1: number, y1: number, x2: number, y2: number, layerCode?: number, layerId?: number }[], tracks?: { x1: number, y1: number, x2: number, y2: number, width: number, layerCode?: number, layerId?: number }[], arcs?: { x: number, y: number, radius: number, startAngle: number, endAngle: number, width: number, layerCode?: number, layerId?: number }[], vias?: { x: number, y: number, diameter: number, holeDiameter: number }[], pads?: { x: number, y: number, sizeTopX?: number, sizeTopY?: number, sizeMidX?: number, sizeMidY?: number, sizeBottomX?: number, sizeBottomY?: number, holeDiameter?: number, shapeTop?: number, shapeMid?: number, shapeBottom?: number, rotation?: number, isPlated?: boolean }[], texts?: { text: string, x: number, y: number, height?: number, rotation?: number, layerId?: number, visible?: boolean }[], components: { designator: string, x: number, y: number, rotation: number, layer: string, pattern: string }[] } }} documentModel
-     * @param {{ viewKind?: string, layerView?: object } | undefined} options Render options.
+     * @param {{ viewKind?: string, layerView?: object, includeSemanticMetadata?: boolean } | undefined} options Render options.
      * @returns {string}
      */
     static render(documentModel, options = {}) {
@@ -72,10 +73,6 @@ export class PcbSvgRenderer {
             pcb,
             displayLayers,
             viewOptions
-        )
-        const semanticMetadata = PcbSvgRenderer.#buildSemanticMetadata(
-            pcb,
-            semanticContext
         )
         const copperGroups = PcbCopperPrimitiveSplitter.split(
             polygons,
@@ -159,8 +156,7 @@ export class PcbSvgRenderer {
         const layerMarkup = displayLayers
             .slice(0, 10)
             .map(
-                (layer) =>
-                    '<li>' + SchematicSvgUtils.escapeHtml(layer.name) + '</li>'
+                (layer) => '<li>' + PcbSvgUtils.escapeHtml(layer.name) + '</li>'
             )
             .join('')
         const polygonMarkup = (polygonList, visibilityClass) =>
@@ -170,7 +166,7 @@ export class PcbSvgRenderer {
                         '<path class="pcb-polygon pcb-polygon--' +
                         visibilityClass +
                         '" d="' +
-                        SchematicSvgUtils.escapeHtml(
+                        PcbSvgUtils.escapeHtml(
                             PcbSvgRenderer.#buildBoardPath(polygon.segments)
                         ) +
                         '"' +
@@ -200,17 +196,15 @@ export class PcbSvgRenderer {
                         '<rect class="pcb-fill pcb-fill--' +
                         visibilityClass +
                         '" x="' +
-                        SchematicSvgUtils.formatNumber(x) +
+                        PcbSvgUtils.formatNumber(x) +
                         '" y="' +
-                        SchematicSvgUtils.formatNumber(y) +
+                        PcbSvgUtils.formatNumber(y) +
                         '" width="' +
-                        SchematicSvgUtils.formatNumber(width) +
+                        PcbSvgUtils.formatNumber(width) +
                         '" height="' +
-                        SchematicSvgUtils.formatNumber(height) +
+                        PcbSvgUtils.formatNumber(height) +
                         '" rx="' +
-                        SchematicSvgUtils.formatNumber(
-                            Math.min(width, height) / 6
-                        ) +
+                        PcbSvgUtils.formatNumber(Math.min(width, height) / 6) +
                         '"' +
                         PcbSvgRenderer.#semanticAttributes(
                             'fill',
@@ -234,15 +228,15 @@ export class PcbSvgRenderer {
                         '<line class="pcb-track pcb-track--' +
                         visibilityClass +
                         '" x1="' +
-                        SchematicSvgUtils.formatNumber(track.x1) +
+                        PcbSvgUtils.formatNumber(track.x1) +
                         '" y1="' +
-                        SchematicSvgUtils.formatNumber(track.y1) +
+                        PcbSvgUtils.formatNumber(track.y1) +
                         '" x2="' +
-                        SchematicSvgUtils.formatNumber(track.x2) +
+                        PcbSvgUtils.formatNumber(track.x2) +
                         '" y2="' +
-                        SchematicSvgUtils.formatNumber(track.y2) +
+                        PcbSvgUtils.formatNumber(track.y2) +
                         '" stroke-width="' +
-                        SchematicSvgUtils.formatNumber(
+                        PcbSvgUtils.formatNumber(
                             Math.max(track.width || 0, 1)
                         ) +
                         '"' +
@@ -324,20 +318,20 @@ export class PcbSvgRenderer {
                     ) +
                     '>' +
                     '<circle class="pcb-via__pad" cx="' +
-                    SchematicSvgUtils.formatNumber(via.x) +
+                    PcbSvgUtils.formatNumber(via.x) +
                     '" cy="' +
-                    SchematicSvgUtils.formatNumber(via.y) +
+                    PcbSvgUtils.formatNumber(via.y) +
                     '" r="' +
-                    SchematicSvgUtils.formatNumber(ringRadius) +
+                    PcbSvgUtils.formatNumber(ringRadius) +
                     '" />' +
                     '<circle class="pcb-via__hole" cx="' +
-                    SchematicSvgUtils.formatNumber(via.x) +
+                    PcbSvgUtils.formatNumber(via.x) +
                     '" cy="' +
-                    SchematicSvgUtils.formatNumber(via.y) +
+                    PcbSvgUtils.formatNumber(via.y) +
                     '" r="' +
-                    SchematicSvgUtils.formatNumber(holeRadius) +
+                    PcbSvgUtils.formatNumber(holeRadius) +
                     '"' +
-                    PcbSvgRenderer.#renderDataAttributes({
+                    PcbSvgUtils.attributes({
                         'data-primitive': 'via-hole',
                         'data-element-key': 'pcb-via-hole-' + viaIndex,
                         'data-hole-owner': 'via',
@@ -391,17 +385,15 @@ export class PcbSvgRenderer {
                 const height = Math.abs(fill.y2 - fill.y1)
                 return (
                     '<rect class="pcb-footprint-fill" x="' +
-                    SchematicSvgUtils.formatNumber(x) +
+                    PcbSvgUtils.formatNumber(x) +
                     '" y="' +
-                    SchematicSvgUtils.formatNumber(y) +
+                    PcbSvgUtils.formatNumber(y) +
                     '" width="' +
-                    SchematicSvgUtils.formatNumber(width) +
+                    PcbSvgUtils.formatNumber(width) +
                     '" height="' +
-                    SchematicSvgUtils.formatNumber(height) +
+                    PcbSvgUtils.formatNumber(height) +
                     '" rx="' +
-                    SchematicSvgUtils.formatNumber(
-                        Math.min(width, height) / 6
-                    ) +
+                    PcbSvgUtils.formatNumber(Math.min(width, height) / 6) +
                     '"' +
                     PcbSvgRenderer.#semanticAttributes(
                         'fill',
@@ -422,17 +414,15 @@ export class PcbSvgRenderer {
             .map(
                 (track, index) =>
                     '<line class="pcb-footprint-track" x1="' +
-                    SchematicSvgUtils.formatNumber(track.x1) +
+                    PcbSvgUtils.formatNumber(track.x1) +
                     '" y1="' +
-                    SchematicSvgUtils.formatNumber(track.y1) +
+                    PcbSvgUtils.formatNumber(track.y1) +
                     '" x2="' +
-                    SchematicSvgUtils.formatNumber(track.x2) +
+                    PcbSvgUtils.formatNumber(track.x2) +
                     '" y2="' +
-                    SchematicSvgUtils.formatNumber(track.y2) +
+                    PcbSvgUtils.formatNumber(track.y2) +
                     '" stroke-width="' +
-                    SchematicSvgUtils.formatNumber(
-                        Math.max(track.width || 0, 1)
-                    ) +
+                    PcbSvgUtils.formatNumber(Math.max(track.width || 0, 1)) +
                     '"' +
                     PcbSvgRenderer.#semanticAttributes(
                         'track',
@@ -531,29 +521,27 @@ export class PcbSvgRenderer {
                 )
                     ? ''
                     : '<rect class="pcb-component__body" x="' +
-                      SchematicSvgUtils.formatNumber(-bodyGeometry.width / 2) +
+                      PcbSvgUtils.formatNumber(-bodyGeometry.width / 2) +
                       '" y="' +
-                      SchematicSvgUtils.formatNumber(-bodyGeometry.height / 2) +
+                      PcbSvgUtils.formatNumber(-bodyGeometry.height / 2) +
                       '" width="' +
-                      SchematicSvgUtils.formatNumber(bodyGeometry.width) +
+                      PcbSvgUtils.formatNumber(bodyGeometry.width) +
                       '" height="' +
-                      SchematicSvgUtils.formatNumber(bodyGeometry.height) +
+                      PcbSvgUtils.formatNumber(bodyGeometry.height) +
                       '" rx="' +
-                      SchematicSvgUtils.formatNumber(
+                      PcbSvgUtils.formatNumber(
                           Math.max(bodyGeometry.height / 5, 4)
                       ) +
                       '" />'
                 return (
                     '<g class="pcb-component pcb-component--' +
-                    SchematicSvgUtils.escapeHtml(
-                        component.layer.toLowerCase()
-                    ) +
+                    PcbSvgUtils.escapeHtml(component.layer.toLowerCase()) +
                     '" transform="translate(' +
-                    SchematicSvgUtils.formatNumber(component.x) +
+                    PcbSvgUtils.formatNumber(component.x) +
                     ' ' +
-                    SchematicSvgUtils.formatNumber(component.y) +
+                    PcbSvgUtils.formatNumber(component.y) +
                     ') rotate(' +
-                    SchematicSvgUtils.formatNumber(component.rotation) +
+                    PcbSvgUtils.formatNumber(component.rotation) +
                     ')"' +
                     PcbSvgRenderer.#semanticAttributes(
                         'component',
@@ -575,9 +563,7 @@ export class PcbSvgRenderer {
         return (
             '<section class="svg-panel">' +
             '<header class="svg-panel__header"><h3>' +
-            SchematicSvgUtils.escapeHtml(
-                documentModel?.summary?.title || 'PCB'
-            ) +
+            PcbSvgUtils.escapeHtml(documentModel?.summary?.title || 'PCB') +
             '</h3><p>' +
             components.length +
             ' placements, ' +
@@ -592,7 +578,7 @@ export class PcbSvgRenderer {
             ' preserveAspectRatio="xMidYMid meet" aria-label="PCB view" data-semantic-schema="' +
             PcbSvgRenderer.#SEMANTIC_SCHEMA +
             '"' +
-            PcbSvgRenderer.#renderDataAttributes({
+            PcbSvgUtils.attributes({
                 'data-doc-id': viewOptions.documentId,
                 'data-doc-ver': viewOptions.documentVersion,
                 'data-view-kind': semanticContext.viewKind,
@@ -610,16 +596,17 @@ export class PcbSvgRenderer {
             '<clipPath id="' +
             clipPathId +
             '"><path d="' +
-            SchematicSvgUtils.escapeHtml(path) +
+            PcbSvgUtils.escapeHtml(path) +
             '" /></clipPath></defs>' +
-            '<metadata id="pcb-semantic-metadata" data-schema="' +
-            PcbSvgRenderer.#SEMANTIC_SCHEMA +
-            '">' +
-            SchematicSvgUtils.escapeHtml(JSON.stringify(semanticMetadata)) +
-            '</metadata>' +
+            (viewOptions.includeSemanticMetadata
+                ? PcbSvgRenderer.#buildSemanticMetadataMarkup(
+                      pcb,
+                      semanticContext
+                  )
+                : '') +
             textGeometryMarkup +
             '<path class="board-outline pcb-layer pcb-layer--edge-cuts" data-layer-name="Edge.Cuts"' +
-            PcbSvgRenderer.#renderDataAttributes({
+            PcbSvgUtils.attributes({
                 'data-primitive': 'board-outline',
                 'data-element-key': 'pcb-board-outline',
                 'data-feature': 'board-outline',
@@ -627,7 +614,7 @@ export class PcbSvgRenderer {
                 'data-layer-display-name': 'Edge.Cuts'
             }) +
             ' d="' +
-            SchematicSvgUtils.escapeHtml(path) +
+            PcbSvgUtils.escapeHtml(path) +
             '"' +
             ' />' +
             padMaskApertureMarkup +
@@ -670,7 +657,7 @@ export class PcbSvgRenderer {
             '</g>' +
             dimensionMarkup +
             '<path class="board-outline board-outline--stroke pcb-layer pcb-layer--edge-cuts" data-layer-name="Edge.Cuts"' +
-            PcbSvgRenderer.#renderDataAttributes({
+            PcbSvgUtils.attributes({
                 'data-primitive': 'board-outline',
                 'data-element-key': 'pcb-board-outline-stroke',
                 'data-feature': 'board-outline',
@@ -678,7 +665,7 @@ export class PcbSvgRenderer {
                 'data-layer-display-name': 'Edge.Cuts'
             }) +
             ' d="' +
-            SchematicSvgUtils.escapeHtml(path) +
+            PcbSvgUtils.escapeHtml(path) +
             '"' +
             ' />' +
             '</svg></div></section>'
@@ -857,15 +844,15 @@ export class PcbSvgRenderer {
             '<rect class="' +
             className +
             '" x="' +
-            SchematicSvgUtils.formatNumber(x) +
+            PcbSvgUtils.formatNumber(x) +
             '" y="' +
-            SchematicSvgUtils.formatNumber(y) +
+            PcbSvgUtils.formatNumber(y) +
             '" width="' +
-            SchematicSvgUtils.formatNumber(width) +
+            PcbSvgUtils.formatNumber(width) +
             '" height="' +
-            SchematicSvgUtils.formatNumber(height) +
+            PcbSvgUtils.formatNumber(height) +
             '" rx="' +
-            SchematicSvgUtils.formatNumber(Math.min(width, height) / 6) +
+            PcbSvgUtils.formatNumber(Math.min(width, height) / 6) +
             '"' +
             PcbSvgRenderer.#semanticAttributes(
                 'fill',
@@ -895,15 +882,15 @@ export class PcbSvgRenderer {
             '<line class="' +
             className +
             '" x1="' +
-            SchematicSvgUtils.formatNumber(track.x1) +
+            PcbSvgUtils.formatNumber(track.x1) +
             '" y1="' +
-            SchematicSvgUtils.formatNumber(track.y1) +
+            PcbSvgUtils.formatNumber(track.y1) +
             '" x2="' +
-            SchematicSvgUtils.formatNumber(track.x2) +
+            PcbSvgUtils.formatNumber(track.x2) +
             '" y2="' +
-            SchematicSvgUtils.formatNumber(track.y2) +
+            PcbSvgUtils.formatNumber(track.y2) +
             '" stroke-width="' +
-            SchematicSvgUtils.formatNumber(Math.max(track.width || 0, 1)) +
+            PcbSvgUtils.formatNumber(Math.max(track.width || 0, 1)) +
             '"' +
             PcbSvgRenderer.#semanticAttributes(
                 'track',
@@ -1032,6 +1019,7 @@ export class PcbSvgRenderer {
                 ? PcbSvgRenderer.#layerDescriptor(options.layerView)
                 : null,
             includeViewBox: includeViewBox === false ? false : true,
+            includeSemanticMetadata: options?.includeSemanticMetadata !== false,
             documentId: String(options?.documentId || options?.docId || ''),
             documentVersion: String(
                 options?.documentVersion || options?.documentVer || ''
@@ -1050,7 +1038,7 @@ export class PcbSvgRenderer {
      */
     static #renderRootViewBoxAttributes(options, viewBox) {
         return options.includeViewBox
-            ? ' viewBox="' + SchematicSvgUtils.escapeHtml(viewBox) + '"'
+            ? ' viewBox="' + PcbSvgUtils.escapeHtml(viewBox) + '"'
             : ''
     }
 
@@ -1070,7 +1058,7 @@ export class PcbSvgRenderer {
             '<metadata id="pcb-text-geometry" data-schema="' +
             TextGeometrySidecarBuilder.SCHEMA_ID +
             '">' +
-            SchematicSvgUtils.escapeHtml(JSON.stringify(metadata)) +
+            PcbSvgUtils.escapeHtml(JSON.stringify(metadata)) +
             '</metadata>'
         )
     }
@@ -1183,7 +1171,7 @@ export class PcbSvgRenderer {
      * @param {object} pcb Normalized PCB model.
      * @param {{ layerId?: number, layerCode?: number, index?: number, name?: string, displayName?: string }[]} displayLayers Visible layer records.
      * @param {{ viewKind?: string, layerView?: object }} viewOptions View options.
-     * @returns {{ viewKind: string, layerView?: object, layersById: Map<number, object>, layersByName: Map<string, object>, layerDescriptors: object[], netByIndex: Map<number, object>, netClassNamesByNetName: Map<string, string[]>, componentsByIndex: Map<number, object>, primitiveIndexes: Record<string, Map<object, number>> }}
+     * @returns {{ viewKind: string, layerView?: object, attributeWriter: PcbSemanticAttributeWriter, layersById: Map<number, object>, layersByName: Map<string, object>, layerDescriptors: object[], netByIndex: Map<number, object>, netClassNamesByNetName: Map<string, string[]>, componentsByIndex: Map<number, object>, primitiveIndexes: Record<string, Map<object, number>> }}
      */
     static #buildSemanticContext(pcb, displayLayers, viewOptions = {}) {
         const layerRecords = [
@@ -1260,6 +1248,7 @@ export class PcbSvgRenderer {
         return {
             viewKind: viewOptions.viewKind || 'top-composite',
             layerView: viewOptions.layerView || null,
+            attributeWriter: new PcbSemanticAttributeWriter(),
             layersById,
             layersByName,
             layerDescriptors,
@@ -1285,6 +1274,27 @@ export class PcbSvgRenderer {
                 )
             }
         }
+    }
+
+    /**
+     * Renders the semantic sidecar, whose text is as long as a third of the
+     * whole drawing. Pages that only show a board can leave it out.
+     * @param {object} pcb Normalized PCB model.
+     * @param {object} semanticContext Semantic lookup context.
+     * @returns {string}
+     */
+    static #buildSemanticMetadataMarkup(pcb, semanticContext) {
+        return (
+            '<metadata id="pcb-semantic-metadata" data-schema="' +
+            PcbSvgRenderer.#SEMANTIC_SCHEMA +
+            '">' +
+            PcbSvgUtils.escapeHtml(
+                JSON.stringify(
+                    PcbSvgRenderer.#buildSemanticMetadata(pcb, semanticContext)
+                )
+            ) +
+            '</metadata>'
+        )
     }
 
     /**
@@ -1652,37 +1662,24 @@ export class PcbSvgRenderer {
         index,
         semanticContext
     ) {
-        const layer = PcbSvgRenderer.#layerForPrimitive(
-            primitive,
-            semanticContext
-        )
         const netName = PcbSvgRenderer.#netNameForPrimitive(
             primitive,
             semanticContext
         )
-        const component = PcbSvgRenderer.#componentForPrimitive(
-            primitive,
-            semanticContext
-        )
-        const netClasses = PcbSvgRenderer.#netClassNames(
-            netName,
-            semanticContext
-        )
 
-        return PcbSvgRenderer.#renderDataAttributes({
-            'data-primitive': primitiveKind,
-            'data-element-key': 'pcb-' + primitiveKind + '-' + index,
-            'data-layer-key': layer?.layerKey,
-            'data-layer-display-name': layer?.displayName,
-            'data-layer-id': layer?.layerId,
-            'data-net': netName,
-            'data-net-index': primitive?.netIndex,
-            'data-net-class': netClasses[0],
-            'data-net-classes': netClasses.length > 1 ? netClasses : undefined,
-            'data-component': component?.designator,
-            'data-component-index': component?.componentIndex,
-            'data-component-unique-id': component?.uniqueId,
-            'data-pad-number':
+        return semanticContext.attributeWriter.write(primitiveKind, index, {
+            layer: PcbSvgRenderer.#layerForPrimitive(
+                primitive,
+                semanticContext
+            ),
+            netName,
+            netIndex: primitive?.netIndex,
+            netClasses: PcbSvgRenderer.#netClassNames(netName, semanticContext),
+            component: PcbSvgRenderer.#componentForPrimitive(
+                primitive,
+                semanticContext
+            ),
+            padNumber:
                 primitiveKind === 'pad'
                     ? PcbSvgRenderer.#padNumber(primitive)
                     : undefined
@@ -1704,7 +1701,7 @@ export class PcbSvgRenderer {
                 index,
                 semanticContext
             ) +
-            PcbSvgRenderer.#renderDataAttributes({
+            PcbSvgUtils.attributes({
                 'data-dimension-kind': dimension?.kind || 'linear',
                 'data-dimension-name': dimension?.name,
                 'data-dimension-text': dimension?.text,
@@ -1726,7 +1723,8 @@ export class PcbSvgRenderer {
             return markup
         }
 
-        return String(markup).replace(/(\s*\/?>)/u, attributes + '$1')
+        // Net names may hold a dollar sign, so no replacement pattern is used.
+        return String(markup).replace(/\s*\/?>/u, (end) => attributes + end)
     }
 
     /**
@@ -1747,34 +1745,6 @@ export class PcbSvgRenderer {
             semanticContext.primitiveIndexes?.[collectionKey]?.get(primitive)
 
         return Number.isInteger(resolved) ? resolved : fallbackIndex
-    }
-
-    /**
-     * Renders a dictionary as SVG data attributes.
-     * @param {Record<string, unknown>} attributes Attribute dictionary.
-     * @returns {string}
-     */
-    static #renderDataAttributes(attributes) {
-        return Object.entries(attributes || {})
-            .filter(([, value]) => {
-                if (Array.isArray(value)) {
-                    return value.length > 0
-                }
-                return value !== null && value !== undefined && value !== ''
-            })
-            .map(([name, value]) => {
-                const renderedValue = Array.isArray(value)
-                    ? value.join(',')
-                    : String(value)
-                return (
-                    ' ' +
-                    name +
-                    '="' +
-                    SchematicSvgUtils.escapeHtml(renderedValue) +
-                    '"'
-                )
-            })
-            .join('')
     }
 
     /**
@@ -2275,9 +2245,9 @@ export class PcbSvgRenderer {
         const [first] = segments
         let path =
             'M ' +
-            SchematicSvgUtils.formatNumber(first.x1) +
+            PcbSvgUtils.formatNumber(first.x1) +
             ' ' +
-            SchematicSvgUtils.formatNumber(first.y1)
+            PcbSvgUtils.formatNumber(first.y1)
 
         for (const segment of segments) {
             if (segment.type === 'arc') {
@@ -2285,24 +2255,24 @@ export class PcbSvgRenderer {
                 const sweep = PcbArcUtils.resolveShortSweepFromCenter(segment)
                 path +=
                     ' A ' +
-                    SchematicSvgUtils.formatNumber(radius) +
+                    PcbSvgUtils.formatNumber(radius) +
                     ' ' +
-                    SchematicSvgUtils.formatNumber(radius) +
+                    PcbSvgUtils.formatNumber(radius) +
                     ' 0 ' +
                     '0' +
                     ' ' +
                     sweep +
                     ' ' +
-                    SchematicSvgUtils.formatNumber(segment.x2) +
+                    PcbSvgUtils.formatNumber(segment.x2) +
                     ' ' +
-                    SchematicSvgUtils.formatNumber(segment.y2)
+                    PcbSvgUtils.formatNumber(segment.y2)
                 continue
             }
             path +=
                 ' L ' +
-                SchematicSvgUtils.formatNumber(segment.x2) +
+                PcbSvgUtils.formatNumber(segment.x2) +
                 ' ' +
-                SchematicSvgUtils.formatNumber(segment.y2)
+                PcbSvgUtils.formatNumber(segment.y2)
         }
 
         return path + ' Z'
@@ -2345,18 +2315,18 @@ export class PcbSvgRenderer {
         if (translateX !== 0 || translateY !== 0) {
             parts.push(
                 'translate(' +
-                    SchematicSvgUtils.formatNumber(translateX) +
+                    PcbSvgUtils.formatNumber(translateX) +
                     ' ' +
-                    SchematicSvgUtils.formatNumber(translateY) +
+                    PcbSvgUtils.formatNumber(translateY) +
                     ')'
             )
         }
         if (scaleX !== 1 || scaleY !== 1) {
             parts.push(
                 'scale(' +
-                    SchematicSvgUtils.formatNumber(scaleX) +
+                    PcbSvgUtils.formatNumber(scaleX) +
                     ' ' +
-                    SchematicSvgUtils.formatNumber(scaleY) +
+                    PcbSvgUtils.formatNumber(scaleY) +
                     ')'
             )
         }
@@ -2455,7 +2425,7 @@ export class PcbSvgRenderer {
             maxX - minX + padding * 2,
             maxY - minY + padding * 2
         ]
-            .map((value) => SchematicSvgUtils.formatNumber(value))
+            .map((value) => PcbSvgUtils.formatNumber(value))
             .join(' ')
     }
 
@@ -2561,22 +2531,22 @@ export class PcbSvgRenderer {
         const hasHole = Number(pad.holeDiameter || 0) > 0
         const ringMarkup = padIsCircular
             ? '<circle class="pcb-pad__ring" cx="' +
-              SchematicSvgUtils.formatNumber(offsetX) +
+              PcbSvgUtils.formatNumber(offsetX) +
               '" cy="' +
-              SchematicSvgUtils.formatNumber(offsetY) +
+              PcbSvgUtils.formatNumber(offsetY) +
               '" r="' +
-              SchematicSvgUtils.formatNumber(ringRadius) +
+              PcbSvgUtils.formatNumber(ringRadius) +
               '" />'
             : '<rect class="pcb-pad__ring" x="' +
-              SchematicSvgUtils.formatNumber(offsetX - size.width / 2) +
+              PcbSvgUtils.formatNumber(offsetX - size.width / 2) +
               '" y="' +
-              SchematicSvgUtils.formatNumber(offsetY - size.height / 2) +
+              PcbSvgUtils.formatNumber(offsetY - size.height / 2) +
               '" width="' +
-              SchematicSvgUtils.formatNumber(size.width) +
+              PcbSvgUtils.formatNumber(size.width) +
               '" height="' +
-              SchematicSvgUtils.formatNumber(size.height) +
+              PcbSvgUtils.formatNumber(size.height) +
               '" rx="' +
-              SchematicSvgUtils.formatNumber(
+              PcbSvgUtils.formatNumber(
                   PcbSvgRenderer.#resolvePadCornerRadius(pad, size)
               ) +
               '" />'
@@ -2588,11 +2558,11 @@ export class PcbSvgRenderer {
             ' pcb-pad--' +
             (hasHole ? 'through-hole' : 'smd') +
             '" transform="translate(' +
-            SchematicSvgUtils.formatNumber(pad.x) +
+            PcbSvgUtils.formatNumber(pad.x) +
             ' ' +
-            SchematicSvgUtils.formatNumber(pad.y) +
+            PcbSvgUtils.formatNumber(pad.y) +
             ') rotate(' +
-            SchematicSvgUtils.formatNumber(Number(pad.rotation || 0)) +
+            PcbSvgUtils.formatNumber(Number(pad.rotation || 0)) +
             ')"' +
             PcbSvgRenderer.#semanticAttributes(
                 'pad',
@@ -2621,7 +2591,7 @@ export class PcbSvgRenderer {
                 aperture.index,
                 semanticContext
             ) +
-            PcbSvgRenderer.#renderDataAttributes({
+            PcbSvgUtils.attributes({
                 'data-pad-number': PcbSvgRenderer.#padNumber(aperture.pad),
                 'data-mask-kind': aperture.spec.kind,
                 'data-mask-side': aperture.spec.side,
@@ -2652,20 +2622,20 @@ export class PcbSvgRenderer {
 
             return (
                 '<g class="pcb-pad__hole-rotation" transform="rotate(' +
-                SchematicSvgUtils.formatNumber(Number(pad.holeRotation || 0)) +
+                PcbSvgUtils.formatNumber(Number(pad.holeRotation || 0)) +
                 ')">' +
                 '<rect class="pcb-pad__hole pcb-pad__hole--slot" x="' +
-                SchematicSvgUtils.formatNumber(-slotLength / 2) +
+                PcbSvgUtils.formatNumber(-slotLength / 2) +
                 '" y="' +
-                SchematicSvgUtils.formatNumber(-holeDiameter / 2) +
+                PcbSvgUtils.formatNumber(-holeDiameter / 2) +
                 '" width="' +
-                SchematicSvgUtils.formatNumber(slotLength) +
+                PcbSvgUtils.formatNumber(slotLength) +
                 '" height="' +
-                SchematicSvgUtils.formatNumber(holeDiameter) +
+                PcbSvgUtils.formatNumber(holeDiameter) +
                 '" rx="' +
-                SchematicSvgUtils.formatNumber(holeRadius) +
+                PcbSvgUtils.formatNumber(holeRadius) +
                 '"' +
-                PcbSvgRenderer.#renderDataAttributes({
+                PcbSvgUtils.attributes({
                     'data-primitive': 'pad-hole',
                     'data-element-key': 'pcb-pad-hole-' + index,
                     'data-hole-owner': 'pad',
@@ -2681,9 +2651,9 @@ export class PcbSvgRenderer {
 
         return (
             '<circle class="pcb-pad__hole" cx="0" cy="0" r="' +
-            SchematicSvgUtils.formatNumber(holeRadius) +
+            PcbSvgUtils.formatNumber(holeRadius) +
             '"' +
-            PcbSvgRenderer.#renderDataAttributes({
+            PcbSvgUtils.attributes({
                 'data-primitive': 'pad-hole',
                 'data-element-key': 'pcb-pad-hole-' + index,
                 'data-hole-owner': 'pad',

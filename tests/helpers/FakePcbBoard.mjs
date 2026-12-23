@@ -271,11 +271,11 @@ export class FakePcbBoard {
     }
 
     /**
-     * Parses a board made of fake records.
+     * Writes the file of a board made of fake records.
      * @param {{ board?: Record<string, string | number>, components?: Buffer[], texts?: Buffer[], pads?: Buffer[], tracks?: Buffer[], arcs?: Buffer[], vias?: Buffer[], fills?: Buffer[], streams?: [string, Buffer][] }} records Records by kind, and further streams of the file.
-     * @returns {{ native: Record<string, any>, rows: (type: string) => Record<string, any>[], model: Record<string, any>[] }} Native document and canonical rows.
+     * @returns {ArrayBuffer} Bytes of the file.
      */
-    static parse({
+    static file({
         board,
         components = [],
         texts,
@@ -309,13 +309,23 @@ export class FakePcbBoard {
                 ...streams
             ]
         })
+
+        return file.buffer.slice(
+            file.byteOffset,
+            file.byteOffset + file.byteLength
+        )
+    }
+
+    /**
+     * Parses a board made of fake records.
+     * @param {Parameters<typeof FakePcbBoard.file>[0]} records Records by kind, and further streams of the file.
+     * @returns {{ native: Record<string, any>, rows: (type: string) => Record<string, any>[], model: Record<string, any>[] }} Native document and canonical rows.
+     */
+    static parse(records) {
         const { extensions, model } = Parser.parse(
             {
                 fileName: 'neutral-board.PcbDoc',
-                data: file.buffer.slice(
-                    file.byteOffset,
-                    file.byteOffset + file.byteLength
-                )
+                data: FakePcbBoard.file(records)
             },
             { extensions: 'full' }
         )

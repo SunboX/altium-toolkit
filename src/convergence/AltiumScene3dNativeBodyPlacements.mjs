@@ -64,6 +64,17 @@ export class AltiumScene3dNativeBodyPlacements {
             },
             options
         )
+        // Bodies of repeated parts share one model, and it stays one object.
+        const placedModels = new Map()
+        const placedModel = (model) => {
+            if (!placedModels.has(model)) {
+                placedModels.set(model, {
+                    ...model,
+                    preserveSourceOrigin: true
+                })
+            }
+            return placedModels.get(model)
+        }
         completed = 0
         for (const { body, owner, model } of native) {
             if (report && completed % 16 === 0)
@@ -99,7 +110,7 @@ export class AltiumScene3dNativeBodyPlacements {
                     ...placement,
                     rotationDeg: 0,
                     bodyRotationDeg: body.rotationDeg,
-                    externalModel: { ...model, preserveSourceOrigin: true },
+                    externalModel: placedModel(model),
                     sourceFrameScale: { x: 1, y: -1, z: 1 },
                     modelTransform: {
                         rotationDeg: {

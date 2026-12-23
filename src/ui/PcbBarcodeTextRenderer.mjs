@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { SchematicSvgUtils } from './SchematicSvgUtils.mjs'
+import { PcbSvgUtils } from './PcbSvgUtils.mjs'
 
 /**
  * Renders PCB barcode text primitives as deterministic SVG bar groups.
@@ -185,14 +185,14 @@ export class PcbBarcodeTextRenderer {
         const bars = PcbBarcodeTextRenderer.#bars(encoding.pattern, layout)
         const className =
             'pcb-text pcb-text--layer-' +
-            SchematicSvgUtils.escapeHtml(String(Number(text.layerId || 0))) +
+            PcbSvgUtils.escapeHtml(String(Number(text.layerId || 0))) +
             ' pcb-text--barcode' +
             (text?.barcode?.inverted ? ' pcb-text--barcode-inverted' : '')
         const background = text?.barcode?.inverted
             ? '<rect class="pcb-barcode__background" x="0" y="0" width="' +
-              SchematicSvgUtils.formatNumber(layout.width) +
+              PcbSvgUtils.formatNumber(layout.width) +
               '" height="' +
-              SchematicSvgUtils.formatNumber(layout.height) +
+              PcbSvgUtils.formatNumber(layout.height) +
               '" />'
             : ''
         const caption = text?.barcode?.showText
@@ -207,16 +207,16 @@ export class PcbBarcodeTextRenderer {
             '"' +
             options.semanticAttributes +
             ' data-barcode-symbology="' +
-            SchematicSvgUtils.escapeHtml(encoding.symbology) +
+            PcbSvgUtils.escapeHtml(encoding.symbology) +
             '" data-barcode-module-count="' +
-            SchematicSvgUtils.escapeHtml(String(encoding.pattern.length)) +
+            PcbSvgUtils.escapeHtml(String(encoding.pattern.length)) +
             '"' +
             '>' +
             background +
             '<g class="pcb-barcode__bars" transform="translate(' +
-            SchematicSvgUtils.formatNumber(layout.marginX) +
+            PcbSvgUtils.formatNumber(layout.marginX) +
             ' ' +
-            SchematicSvgUtils.formatNumber(layout.marginY) +
+            PcbSvgUtils.formatNumber(layout.marginY) +
             ')">' +
             bars +
             '</g>' +
@@ -293,15 +293,11 @@ export class PcbBarcodeTextRenderer {
             .map(
                 (run) =>
                     '<rect class="pcb-barcode__bar" x="' +
-                    SchematicSvgUtils.formatNumber(
-                        run.offset * layout.moduleWidth
-                    ) +
+                    PcbSvgUtils.formatNumber(run.offset * layout.moduleWidth) +
                     '" y="0" width="' +
-                    SchematicSvgUtils.formatNumber(
-                        run.length * layout.moduleWidth
-                    ) +
+                    PcbSvgUtils.formatNumber(run.length * layout.moduleWidth) +
                     '" height="' +
-                    SchematicSvgUtils.formatNumber(layout.barHeight) +
+                    PcbSvgUtils.formatNumber(layout.barHeight) +
                     '" />'
             )
             .join('')
@@ -318,13 +314,13 @@ export class PcbBarcodeTextRenderer {
 
         return (
             '<text class="pcb-barcode__caption" x="' +
-            SchematicSvgUtils.formatNumber(layout.width / 2) +
+            PcbSvgUtils.formatNumber(layout.width / 2) +
             '" y="' +
-            SchematicSvgUtils.formatNumber(layout.height - layout.marginY) +
+            PcbSvgUtils.formatNumber(layout.height - layout.marginY) +
             '" font-size="' +
-            SchematicSvgUtils.formatNumber(fontSize) +
+            PcbSvgUtils.formatNumber(fontSize) +
             '" text-anchor="middle" dominant-baseline="alphabetic">' +
-            SchematicSvgUtils.escapeHtml(String(text.text || '')) +
+            PcbSvgUtils.escapeHtml(String(text.text || '')) +
             '</text>'
         )
     }

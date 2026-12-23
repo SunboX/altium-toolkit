@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { SchematicSvgUtils } from '../ui/SchematicSvgUtils.mjs'
+import { PcbSvgUtils } from '../ui/PcbSvgUtils.mjs'
 import { AltiumPcbArcSweep } from './AltiumPcbArcSweep.mjs'
 
 const HALF_TURN = 180
@@ -132,9 +132,7 @@ export class PcbPrimitiveOutline {
     static #path(commands) {
         return commands
             .map(([letter, ...numbers]) =>
-                [letter, ...numbers.map(SchematicSvgUtils.formatNumber)].join(
-                    ' '
-                )
+                [letter, ...numbers.map(PcbSvgUtils.formatNumber)].join(' ')
             )
             .join(' ')
     }

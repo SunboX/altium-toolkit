@@ -4,10 +4,11 @@
 import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
 import { AltiumPcbKeepouts } from './AltiumPcbKeepouts.mjs'
 import { PcbPrimitiveOutline } from './PcbPrimitiveOutline.mjs'
+import { SvgElementEditor } from './SvgElementEditor.mjs'
 
 const MARK = 'keepout-'
-const MARKED_ELEMENT =
-    /<[a-z]+ class="[^"]*"[^>]* data-net-index="keepout-(\d+)"[^>]*>/gu
+const MARKED_START = ` data-net-index="${MARK}`
+const MARKED_NET = / data-net-index="keepout-(\d+)"/u
 // What a keepout has in common with the element that it replaces.
 const KEPT_ATTRIBUTES =
     / data-(?:element-key|layer-key|layer-display-name|layer-id)="[^"]*"/gu
@@ -81,8 +82,9 @@ export class PcbKeepoutComposite {
     static #move(markup, keepouts, isMirrored, options) {
         const opposite = []
         const visible = []
-        const copper = markup.replace(MARKED_ELEMENT, (element, mark) => {
-            const { object, kind } = keepouts[Number(mark)]
+        const move = (element) => {
+            const mark = Number(MARKED_NET.exec(element)[1])
+            const { object, kind } = keepouts[mark]
             const isVisible = PcbKeepoutComposite.#isVisible(object, options)
             const area = PcbKeepoutComposite.#area(object, kind, isMirrored)
             const drawn =
@@ -96,7 +98,8 @@ export class PcbKeepoutComposite {
             ;(isVisible ? visible : opposite).push(drawn)
 
             return ''
-        })
+        }
+        const copper = SvgElementEditor.replace(markup, MARKED_START, move)
         const drawn = [...opposite, ...visible]
         if (!drawn.length) return copper
 

@@ -49,11 +49,17 @@ export class PcbScene3dDrillCutoutBuilder {
         }
 
         return fills.map((fill) => {
+            const points = PcbScene3dDrillCutoutBuilder.#resolveFillPoints(fill)
+            const bounds = PcbScene3dDrillCutoutBuilder.#resolveFillBounds(
+                fill,
+                points
+            )
             const holes = cutouts
                 .filter((cutout) =>
                     PcbScene3dDrillCutoutBuilder.#cutoutTouchesFill(
                         cutout,
-                        fill
+                        points,
+                        bounds
                     )
                 )
                 .map((cutout) => cutout.points)
@@ -280,12 +286,11 @@ export class PcbScene3dDrillCutoutBuilder {
     /**
      * Returns true when a drill contour should cut one fill.
      * @param {{ x: number, y: number, bounds: { minX: number, minY: number, maxX: number, maxY: number }, points: { x: number, y: number }[] }} cutout
-     * @param {{ points?: { x: number, y: number }[], x1?: number, y1?: number, x2?: number, y2?: number }} fill
+     * @param {{ x: number, y: number }[]} fillPoints Finite points of the fill.
+     * @param {{ minX: number, minY: number, maxX: number, maxY: number } | null} fillBounds Bounds of the fill.
      * @returns {boolean}
      */
-    static #cutoutTouchesFill(cutout, fill) {
-        const fillBounds = PcbScene3dDrillCutoutBuilder.#resolveFillBounds(fill)
-
+    static #cutoutTouchesFill(cutout, fillPoints, fillBounds) {
         if (
             !fillBounds ||
             !PcbScene3dDrillCutoutBuilder.#boundsOverlap(
@@ -296,7 +301,6 @@ export class PcbScene3dDrillCutoutBuilder {
             return false
         }
 
-        const fillPoints = PcbScene3dDrillCutoutBuilder.#resolveFillPoints(fill)
         if (fillPoints.length < 3) {
             return true
         }
@@ -345,11 +349,10 @@ export class PcbScene3dDrillCutoutBuilder {
     /**
      * Resolves one fill's bounds.
      * @param {{ points?: { x: number, y: number }[], x1?: number, y1?: number, x2?: number, y2?: number }} fill
+     * @param {{ x: number, y: number }[]} points Finite points of the fill.
      * @returns {{ minX: number, minY: number, maxX: number, maxY: number } | null}
      */
-    static #resolveFillBounds(fill) {
-        const points = PcbScene3dDrillCutoutBuilder.#resolveFillPoints(fill)
-
+    static #resolveFillBounds(fill, points) {
         if (points.length) {
             return PcbScene3dDrillCutoutBuilder.#resolvePointBounds(points)
         }

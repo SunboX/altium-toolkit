@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { SchematicSvgUtils } from '../ui/SchematicSvgUtils.mjs'
+import { PcbSvgUtils } from '../ui/PcbSvgUtils.mjs'
 import { AltiumPcbArcSweep } from './AltiumPcbArcSweep.mjs'
 import { AltiumPcbContourArcs } from './AltiumPcbContourArcs.mjs'
+import { SvgElementEditor } from './SvgElementEditor.mjs'
 
 const MARK = 'arc-'
-const MARKED_ELEMENT = /<path [^>]* data-net-index="arc-(\d+)"[^>]*>/gu
-const MARKED_NET = / data-net-index="arc-\d+"/u
+const MARKED_START = ` data-net-index="${MARK}`
+const MARKED_NET = / data-net-index="arc-(\d+)"/u
 // The turn of an SVG arc: larger than half a circle, and with the clock.
 const TURN = /( A \S+ \S+ 0) [01] [01] /u
 
@@ -93,8 +94,9 @@ export class PcbArcComposite {
      * @returns {string}
      */
     static #turn(markup, marked) {
-        return markup.replace(MARKED_ELEMENT, (element, mark) => {
-            const { sweep, netIndex } = marked[Number(mark)]
+        return SvgElementEditor.replace(markup, MARKED_START, (element) => {
+            const mark = Number(MARKED_NET.exec(element)[1])
+            const { sweep, netIndex } = marked[mark]
             const isLarge = Number(AltiumPcbArcSweep.isLarge(sweep))
             const isClockwise = Number(sweep > 0)
             const net = String(netIndex ?? '')
@@ -103,7 +105,7 @@ export class PcbArcComposite {
                 .replace(TURN, `$1 ${isLarge} ${isClockwise} `)
                 .replace(MARKED_NET, () =>
                     net
-                        ? ` data-net-index="${SchematicSvgUtils.escapeHtml(net)}"`
+                        ? ` data-net-index="${PcbSvgUtils.escapeHtml(net)}"`
                         : ''
                 )
         })

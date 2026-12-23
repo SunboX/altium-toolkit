@@ -282,3 +282,90 @@ test('PcbScene3dModelRegistry preserves session model source metadata', () => {
     assert.equal(match?.origin, 'session')
     assert.equal(match?.source, 'model-search')
 })
+
+/**
+ * Verifies all bodies of a repeated part get one object, so that its text is
+ * read once and travels to another thread once, while models that differ in
+ * anything stay apart.
+ */
+test('PcbScene3dModelRegistry shares one object between repeated bodies', () => {
+    const payloadText = [
+        "#1=CARTESIAN_POINT('',(0.,0.,0.));",
+        "#2=CARTESIAN_POINT('',(2.54,5.08,7.62));",
+        '#3=SI_UNIT(.MILLI.,.METRE.);'
+    ].join('\n')
+    const model = (id, fields) => ({
+        id,
+        checksum: null,
+        name: id + '.step',
+        format: 'step',
+        sourceStream: 'Models/' + id,
+        payloadText,
+        ...fields
+    })
+    const registry = PcbScene3dModelRegistry.create(
+        [{ name: 'A.step' }],
+        [
+            model('A'),
+            model('B'),
+            model('C', { transform: { dzMil: 5 } }),
+            model('D', { payloadText: payloadText.replace('7.62', '2.54') }),
+            model('E', { format: 'stp', payloadText: 'without a point' })
+        ]
+    )
+    const resolve = (modelId) =>
+        registry.resolveComponentBodyModel({ modelId, embedded: true })
+    const ids = ['A', 'B', 'C', 'D', 'E']
+    const models = ids.map(resolve)
+
+    assert.deepEqual(
+        models.map(({ name }) => name),
+        ids.map((id) => id + '.step')
+    )
+    assert.equal(new Set(models).size, ids.length)
+    for (const [index, id] of [...ids, ...ids].entries()) {
+        assert.equal(resolve(id), models[index % ids.length])
+    }
+
+    assert.deepEqual(models[2].transform, { dzMil: 5 })
+    assert.deepEqual(
+        models.map(({ sourceBoundsMil }) =>
+            sourceBoundsMil
+                ? ['maxX', 'maxY', 'maxZ'].map((name) =>
+                      Math.round(sourceBoundsMil[name])
+                  )
+                : null
+        ),
+        [
+            [100, 200, 300],
+            [100, 200, 300],
+            [100, 200, 300],
+            [100, 200, 100],
+            null
+        ]
+    )
+})
+
+/**
+ * Verifies a registry with models of its own keeps the resolved objects as
+ * they are when they hold no text.
+ */
+test('PcbScene3dModelRegistry resolves bodies with session models as before', () => {
+    const registry = PcbScene3dModelRegistry.create([
+        { name: 'BOX.wrl', relativePath: 'Models/BOX.wrl', source: 'search' }
+    ])
+    const [first, second] = [1, 2].map(() =>
+        registry.resolveComponentBodyModel({ name: 'BOX.wrl' })
+    )
+
+    assert.deepEqual(first, {
+        origin: 'session',
+        file: null,
+        name: 'BOX.wrl',
+        relativePath: 'Models/BOX.wrl',
+        format: 'wrl',
+        source: 'search'
+    })
+    assert.deepEqual(second, first)
+    assert.equal(registry.resolveComponentBodyModel({ name: 'NONE' }), null)
+})

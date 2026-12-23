@@ -17,6 +17,7 @@ import { AltiumWorkerClient } from './AltiumWorkerClient.mjs'
 import { AltiumDocumentBuilder } from './AltiumDocumentBuilder.mjs'
 import { AltiumProjectArchive } from './AltiumProjectArchive.mjs'
 import { AltiumProjectDocumentResolver } from './AltiumProjectDocumentResolver.mjs'
+import { AltiumViewModel } from './AltiumViewModel.mjs'
 import { Parser } from './Parser.mjs'
 import { ParserInput } from './ParserInput.mjs'
 
@@ -32,11 +33,13 @@ const PARSER_OPTION_KEYS = [
     'retainSource',
     'worker',
     'transferInput',
+    'transferResult',
     'signal',
     'onProgress'
 ]
 const PARSER_EXTENSION_IDS = new Set([
     'altium.native-model',
+    AltiumViewModel.EXTENSION_ID,
     'altium.project-context'
 ])
 const PROJECT_EXTENSION_IDS = new Set(['altium.entry-order'])
@@ -84,7 +87,8 @@ export class ProjectLoader {
                 AltiumProjectDocumentResolver.resolve(
                     classified,
                     documents,
-                    normalized.extensions
+                    normalized.extensions,
+                    normalized
                 ),
                 diagnostics,
                 normalized
@@ -220,7 +224,8 @@ export class ProjectLoader {
             AltiumProjectDocumentResolver.resolve(
                 classified,
                 documents,
-                normalized.extensions
+                normalized.extensions,
+                normalized
             ),
             diagnostics,
             normalized

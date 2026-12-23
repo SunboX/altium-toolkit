@@ -22,7 +22,7 @@ export class PcbSvgRenderer {
     /**
      * Renders one native Altium PCB document as SVG markup.
      * @param {Record<string, any>} documentModel Native renderer document.
-     * @param {Record<string, any>} [options] Historical renderer options.
+     * @param {Record<string, any>} [options] Historical renderer options, and `includeSemanticMetadata: false` for a drawing without the semantic sidecar.
      * @returns {string} Rendered SVG panel markup.
      */
     static render(documentModel, options = {}) {

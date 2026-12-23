@@ -21,6 +21,8 @@ import { SchematicPowerPortShapeRenderer } from './SchematicPowerPortShapeRender
 import { SchematicSheetBorderRenderer } from './SchematicSheetBorderRenderer.mjs'
 import { SvgXmlCharacters } from './SvgXmlCharacters.mjs'
 
+const METADATA_END = '</metadata>'
+
 /**
  * Renders native Altium schematic models through the preserved historical
  * renderer while applying convergence-owned visibility semantics.
@@ -31,16 +33,18 @@ export class SchematicSvgRenderer {
     /**
      * Renders one native Altium schematic document as SVG markup.
      * @param {Record<string, any>} documentModel Native renderer document.
-     * @param {Record<string, any>} [options] Historical renderer options.
+     * @param {Record<string, any>} [options] Historical renderer options, `includeSemanticMetadata: false` for a drawing without the semantic sidecar, and `repairLegacyModel: false` for a model of the current parser, which has settled its rows already.
      * @returns {string} Rendered SVG panel markup.
      */
     static render(documentModel, options = {}) {
         const projectParameters = options.projectParameters
+        const isSettled = options.repairLegacyModel === false
         // A model of the historical parser can show a part in another part
         // or display mode of its symbol than its record names. It gets the
         // rows of the named one before anything else changes its rows.
-        const shown =
-            AltiumSchematicShownPartNormalizer.normalize(documentModel)
+        const shown = isSettled
+            ? documentModel
+            : AltiumSchematicShownPartNormalizer.normalize(documentModel)
         const projectResolved = projectParameters
             ? SchematicProjectParameterResolver.applyToDocumentModel(
                   shown,
@@ -54,11 +58,15 @@ export class SchematicSvgRenderer {
         // directions, and the pin labels that parser chose, and misses the
         // pins it left out, so the stored ones are settled for the drawing
         // as well.
-        const settled = AltiumSchematicPinNormalizer.normalize(
-            AltiumSchematicPowerPortDirectionNormalizer.normalize(
-                AltiumSchematicTextPlacementNormalizer.normalize(normalized)
-            )
-        )
+        const settled = isSettled
+            ? normalized
+            : AltiumSchematicPinNormalizer.normalize(
+                  AltiumSchematicPowerPortDirectionNormalizer.normalize(
+                      AltiumSchematicTextPlacementNormalizer.normalize(
+                          normalized
+                      )
+                  )
+              )
         const fidelityNormalized =
             AltiumSchematicFidelityNormalizer.normalize(settled)
         const aligned =
@@ -72,17 +80,20 @@ export class SchematicSvgRenderer {
                   )
               )
             : options
-        const markup = SchematicSheetBorderRenderer.apply(
-            LegacySchematicSvgRenderer.render(
-                AltiumSchematicTextBaselineNormalizer.normalize(
-                    SchematicSvgRenderer.#withoutPinLabels(
-                        SchematicSvgRenderer.#withoutSheetEntries(
-                            renderDocument
-                        )
-                    )
-                ),
-                legacyOptions
+        const historicalMarkup = LegacySchematicSvgRenderer.render(
+            AltiumSchematicTextBaselineNormalizer.normalize(
+                SchematicSvgRenderer.#withoutPinLabels(
+                    SchematicSvgRenderer.#withoutSheetEntries(renderDocument)
+                )
             ),
+            legacyOptions
+        )
+        const markup = SchematicSheetBorderRenderer.apply(
+            options.includeSemanticMetadata === false
+                ? SchematicSvgRenderer.#withoutSemanticMetadata(
+                      historicalMarkup
+                  )
+                : historicalMarkup,
             renderDocument?.schematic
         )
         const contentHeight = SchematicSvgRenderer.#contentHeight(
@@ -107,6 +118,21 @@ export class SchematicSvgRenderer {
                 renderDocument
             )
         )
+    }
+
+    /**
+     * Cuts out the semantic sidecar, which the historical renderer always
+     * writes. Its text is escaped and holds no tag.
+     * @param {string} markup Historical renderer markup.
+     * @returns {string}
+     */
+    static #withoutSemanticMetadata(markup) {
+        const start = markup.indexOf('<metadata id="schematic-semantic-')
+        const end = markup.indexOf(METADATA_END, start)
+
+        return start < 0 || end < 0
+            ? markup
+            : markup.slice(0, start) + markup.slice(end + METADATA_END.length)
     }
 
     /**

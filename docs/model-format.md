@@ -827,7 +827,8 @@ overlay has its usual name showed them only in the view of a single layer before
 SVG string per recovered display layer. Layer SVGs use the same PCB semantic
 metadata sidecar as the composite SVG, with `view.kind` set to `layer`, a
 single included layer id, and `layerSet.layerView` describing the exported
-layer.
+layer. The composite SVG comes without its sidecar with
+`includeSemanticMetadata: false`.
 
 PCB documents expose `pcb.bomProfile` for PCB-only BOM grouping and parameter
 alias normalization. `pcb.layerStackReadModel.fidelityReport` classifies

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { SchematicSvgUtils } from './SchematicSvgUtils.mjs'
+import { PcbSvgUtils } from './PcbSvgUtils.mjs'
 
 /**
  * Renders pad-derived paste and solder-mask apertures as independent SVG layers.
@@ -183,11 +183,11 @@ export class PcbPadMaskApertureRenderer {
             '<circle class="' +
             className +
             '" cx="' +
-            SchematicSvgUtils.formatNumber(Number(pad.x || 0)) +
+            PcbSvgUtils.formatNumber(Number(pad.x || 0)) +
             '" cy="' +
-            SchematicSvgUtils.formatNumber(Number(pad.y || 0)) +
+            PcbSvgUtils.formatNumber(Number(pad.y || 0)) +
             '" r="' +
-            SchematicSvgUtils.formatNumber(radius) +
+            PcbSvgUtils.formatNumber(radius) +
             '"' +
             attributes +
             ' />'
@@ -210,23 +210,23 @@ export class PcbPadMaskApertureRenderer {
             '<rect class="' +
             className +
             '" x="' +
-            SchematicSvgUtils.formatNumber(x) +
+            PcbSvgUtils.formatNumber(x) +
             '" y="' +
-            SchematicSvgUtils.formatNumber(y) +
+            PcbSvgUtils.formatNumber(y) +
             '" width="' +
-            SchematicSvgUtils.formatNumber(size.width) +
+            PcbSvgUtils.formatNumber(size.width) +
             '" height="' +
-            SchematicSvgUtils.formatNumber(size.height) +
+            PcbSvgUtils.formatNumber(size.height) +
             '" rx="' +
-            SchematicSvgUtils.formatNumber(
+            PcbSvgUtils.formatNumber(
                 PcbPadMaskApertureRenderer.#cornerRadius(aperture)
             ) +
             '" transform="rotate(' +
-            SchematicSvgUtils.formatNumber(Number(pad.rotation || 0)) +
+            PcbSvgUtils.formatNumber(Number(pad.rotation || 0)) +
             ' ' +
-            SchematicSvgUtils.formatNumber(Number(pad.x || 0)) +
+            PcbSvgUtils.formatNumber(Number(pad.x || 0)) +
             ' ' +
-            SchematicSvgUtils.formatNumber(Number(pad.y || 0)) +
+            PcbSvgUtils.formatNumber(Number(pad.y || 0)) +
             ')"' +
             attributes +
             ' />'

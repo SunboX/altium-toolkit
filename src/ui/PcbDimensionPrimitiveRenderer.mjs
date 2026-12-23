@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { SchematicSvgUtils } from './SchematicSvgUtils.mjs'
+import { PcbSvgUtils } from './PcbSvgUtils.mjs'
 
 /**
  * Renders parsed PCB dimension records into static SVG primitives.
@@ -77,7 +77,7 @@ export class PcbDimensionPrimitiveRenderer {
 
         return (
             '<g class="pcb-dimension pcb-dimension--' +
-            SchematicSvgUtils.escapeHtml(kind) +
+            PcbSvgUtils.escapeHtml(kind) +
             '"' +
             (typeof attributes === 'function'
                 ? attributes(dimension, index) || ''
@@ -186,19 +186,19 @@ export class PcbDimensionPrimitiveRenderer {
                 end
             ) +
             '<path class="pcb-dimension__arc" d="M ' +
-            SchematicSvgUtils.formatNumber(startArc.x) +
+            PcbSvgUtils.formatNumber(startArc.x) +
             ' ' +
-            SchematicSvgUtils.formatNumber(startArc.y) +
+            PcbSvgUtils.formatNumber(startArc.y) +
             ' A ' +
-            SchematicSvgUtils.formatNumber(radius) +
+            PcbSvgUtils.formatNumber(radius) +
             ' ' +
-            SchematicSvgUtils.formatNumber(radius) +
+            PcbSvgUtils.formatNumber(radius) +
             ' 0 0 ' +
             sweep +
             ' ' +
-            SchematicSvgUtils.formatNumber(endArc.x) +
+            PcbSvgUtils.formatNumber(endArc.x) +
             ' ' +
-            SchematicSvgUtils.formatNumber(endArc.y) +
+            PcbSvgUtils.formatNumber(endArc.y) +
             '" />' +
             PcbDimensionPrimitiveRenderer.#label(dimension, label)
         )
@@ -225,9 +225,9 @@ export class PcbDimensionPrimitiveRenderer {
         const centerMark =
             kind === 'diameter'
                 ? '<circle class="pcb-dimension__center" cx="' +
-                  SchematicSvgUtils.formatNumber(start.x) +
+                  PcbSvgUtils.formatNumber(start.x) +
                   '" cy="' +
-                  SchematicSvgUtils.formatNumber(start.y) +
+                  PcbSvgUtils.formatNumber(start.y) +
                   '" r="3" />'
                 : ''
 
@@ -259,13 +259,13 @@ export class PcbDimensionPrimitiveRenderer {
             '<line class="' +
             className +
             '" x1="' +
-            SchematicSvgUtils.formatNumber(start.x) +
+            PcbSvgUtils.formatNumber(start.x) +
             '" y1="' +
-            SchematicSvgUtils.formatNumber(start.y) +
+            PcbSvgUtils.formatNumber(start.y) +
             '" x2="' +
-            SchematicSvgUtils.formatNumber(end.x) +
+            PcbSvgUtils.formatNumber(end.x) +
             '" y2="' +
-            SchematicSvgUtils.formatNumber(end.y) +
+            PcbSvgUtils.formatNumber(end.y) +
             '" />'
         )
     }
@@ -286,11 +286,11 @@ export class PcbDimensionPrimitiveRenderer {
 
         return (
             '<text class="pcb-dimension__label" x="' +
-            SchematicSvgUtils.formatNumber(point.x) +
+            PcbSvgUtils.formatNumber(point.x) +
             '" y="' +
-            SchematicSvgUtils.formatNumber(point.y) +
+            PcbSvgUtils.formatNumber(point.y) +
             '">' +
-            SchematicSvgUtils.escapeHtml(text) +
+            PcbSvgUtils.escapeHtml(text) +
             '</text>'
         )
     }
@@ -310,7 +310,7 @@ export class PcbDimensionPrimitiveRenderer {
         }
 
         return (
-            SchematicSvgUtils.formatNumber(Number(value)) +
+            PcbSvgUtils.formatNumber(Number(value)) +
             (dimension?.unit ? ' ' + String(dimension.unit).trim() : '')
         )
     }
