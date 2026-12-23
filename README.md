@@ -134,7 +134,8 @@ wires, and nets refer to each other without ambiguity.
 - Boards whose CircuitJSON rows state the net of every pad and via, all texts, and
   the 3D models that the file carries
 - Symbol and footprint libraries of single parts that Altium Designer opens, with
-  slots, rounded corners, texts, and STEP models
+  slots, rounded corners, holes beside the middle, copper of any shape, texts, and
+  STEP models
 - Parts that were placed on the board by hand, with the designator that their
   text shows, and pads on layers without copper as paste or drawing
 - 3D scenes with VRML models of part libraries in their true size

@@ -4,6 +4,7 @@
 import { SourceComponentBundleNormalizer } from '../core/altium/SourceComponentBundleNormalizer.mjs'
 import { AltiumByteWriter } from './AltiumByteWriter.mjs'
 import { AltiumCompoundFileWriter } from './AltiumCompoundFileWriter.mjs'
+import { AltiumFootprintMasks } from './AltiumFootprintMasks.mjs'
 import { AltiumFootprintModels } from './AltiumFootprintModels.mjs'
 import { AltiumFootprintRecords } from './AltiumFootprintRecords.mjs'
 import { AltiumLibraryBoard } from './AltiumLibraryBoard.mjs'
@@ -54,7 +55,7 @@ export class AltiumPcbLibExporter {
         }
         parts.forEach((part, index) => {
             const { name, storage } = names[index]
-            const { records, texts } = drawings[index]
+            const { records, texts, masks } = drawings[index]
             const box = AltiumFootprintRecords.box(part.footprint)
             const bodies = models[index].map((model) =>
                 AltiumFootprintModels.body(model, box)
@@ -81,6 +82,13 @@ export class AltiumPcbLibExporter {
                 storage + '/WideStrings',
                 AltiumPcbLibExporter.#wideTexts(texts)
             )
+            for (const [path, bytes] of AltiumFootprintMasks.streams(
+                storage,
+                masks,
+                bodies.length
+            )) {
+                streams.set(path, bytes)
+            }
         })
         return AltiumCompoundFileWriter.write(streams)
     }

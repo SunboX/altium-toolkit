@@ -553,14 +553,19 @@ The exporter surface is local-first and host-controlled:
   of 10 mil, footprints in mil, both with `y` counting up. Names that repeat get
   a number, and names that a storage cannot have are listed in `SectionKeys`.
   Pads take `holeLength` and `holeRotation` for a slot, counted from the pad, and
-  `cornerRadius` for rounded corners. Texts take an `anchor` from `{ x: 0, y: 0 }`
+  `cornerRadius` for rounded corners. A drilled pad is placed by its hole;
+  `copperOffset` (`x` and `y`, in the frame of the turned pad) moves its copper
+  beside it. `solderMask: false` and `pasteMask: false` keep a mask closed over a
+  pad. Texts take an `anchor` from `{ x: 0, y: 0 }`
   at their lower left corner to `{ x: 1, y: 1 }`. The corners are those of the drawn
   letters, whose width follows the default stroke font of Altium Designer. Texts with `isInverted: true` are
   holes in a filled area. They are written in Arial, since Altium Designer inverts
   TrueType fonts only; with a `strokeWidth` their capital letters are as high as
   `height`. The area reaches `margin` around the letters, or has the size of `frame`
   (`width` and `height`) and holds the text at its `anchor`. `regions` are filled areas with
-  `points`, `holes`, and a `layerId`; cutouts are left out. Tracks, arcs, fills,
+  `points`, `holes`, and a `layerId`; cutouts are left out. On copper,
+  `solderMask: true` and `pasteMask: true` open a mask over them, as over a pad, so
+  a region over a small pad gives the pad an outline of its own. Tracks, arcs, fills,
   and regions with `isKeepout: true` are written as keepouts, not as copper. What
   they keep away is everything, or what `keepoutTargets` lists (`tracks`, `vias`,
   `pads`, and `copperpour`, each `true` or `false`). `keepoutRestrictions`, the

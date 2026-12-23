@@ -3,6 +3,7 @@
 
 import { AltiumArialLetters } from './AltiumArialLetters.mjs'
 import { AltiumByteWriter } from './AltiumByteWriter.mjs'
+import { AltiumFootprintMasks } from './AltiumFootprintMasks.mjs'
 import { AltiumFootprintRegions } from './AltiumFootprintRegions.mjs'
 import { AltiumKeepoutTargets } from './AltiumKeepoutTargets.mjs'
 import { AltiumLibraryLayers } from './AltiumLibraryLayers.mjs'
@@ -43,6 +44,9 @@ const PAD_RULES = Object.freeze({
 /** The value that says that a mask follows the rules of the board. */
 const FROM_RULES = 1
 
+/** The value that says that a mask reaches as far as the pad states. */
+const AS_STATED = 2
+
 /** Width of a stroke if a drawing states none, in mil. */
 const DEFAULT_STROKE = 10
 
@@ -63,27 +67,26 @@ export class AltiumFootprintRecords {
     /**
      * Builds all records of a footprint.
      * @param {object} footprint Normalized footprint.
-     * @returns {{ records: Uint8Array[], texts: string[], layers: number[] }}
+     * @returns {{ records: Uint8Array[], texts: string[], layers: number[], masks: import('./AltiumFootprintMasks.mjs').MaskOpening[] }}
      */
     static build(footprint) {
         const texts = footprint.texts.filter((text) =>
             String(text.text ?? '').trim()
         )
         const regions = AltiumFootprintRegions.list(footprint)
+        const before = [
+            ...footprint.pads.map((pad) => AltiumFootprintRecords.#pad(pad)),
+            ...footprint.tracks.map((track) =>
+                AltiumFootprintRecords.#track(track)
+            ),
+            ...footprint.arcs
+                .filter((arc) => arc.radius > 0)
+                .map((arc) => AltiumFootprintRecords.#arc(arc)),
+            ...footprint.fills.map((fill) => AltiumFootprintRecords.#fill(fill))
+        ]
         return {
             records: [
-                ...footprint.pads.map((pad) =>
-                    AltiumFootprintRecords.#pad(pad)
-                ),
-                ...footprint.tracks.map((track) =>
-                    AltiumFootprintRecords.#track(track)
-                ),
-                ...footprint.arcs
-                    .filter((arc) => arc.radius > 0)
-                    .map((arc) => AltiumFootprintRecords.#arc(arc)),
-                ...footprint.fills.map((fill) =>
-                    AltiumFootprintRecords.#fill(fill)
-                ),
+                ...before,
                 ...regions.map((region) =>
                     AltiumFootprintRegions.record(
                         region,
@@ -94,6 +97,7 @@ export class AltiumFootprintRecords {
                     AltiumFootprintRecords.#text(text, index)
                 )
             ],
+            masks: AltiumFootprintMasks.list(regions, before.length),
             texts: texts.map((text) => String(text.text)),
             layers: [
                 ...footprint.tracks,
@@ -130,7 +134,11 @@ export class AltiumFootprintRecords {
                 AltiumFootprintRecords.#number(pad.width),
                 AltiumFootprintRecords.#number(pad.height)
             )
-            add(pad.x, pad.y, reach / 2)
+            const offset = AltiumFootprintRecords.#turned(
+                AltiumFootprintRecords.#copperOffset(pad),
+                pad.rotation
+            )
+            add(pad.x + offset.x, pad.y + offset.y, reach / 2)
         }
         for (const { x1, y1, x2, y2 } of tracks) {
             add(x1, y1)
@@ -157,7 +165,9 @@ export class AltiumFootprintRecords {
     }
 
     /**
-     * Builds a pad.
+     * Builds a pad. Its place is the one of its hole. The copper can lie beside
+     * it, by `copperOffset` in the frame of the turned pad. The masks open over
+     * it unless `solderMask` or `pasteMask` is `false`.
      * @param {object} pad Pad with its place in mil.
      * @returns {Uint8Array}
      */
@@ -182,6 +192,11 @@ export class AltiumFootprintRecords {
         const main = AltiumFootprintRecords.#head(layer).mil(pad.x).mil(pad.y)
         // Top, inner and bottom layers can differ. Here they are the same.
         for (let part = 0; part < 3; part += 1) main.mil(width).mil(height)
+        // An opening that shrinks by more than the size of the pad is none.
+        const closed = -Math.max(width, height)
+        const [hasPaste, isFree] = [pad.pasteMask, pad.solderMask].map(
+            (opening) => opening !== false
+        )
         main.mil(hole)
             .u8(shape, shape, shape)
             .f64(AltiumFootprintRecords.#degrees(pad.rotation))
@@ -192,10 +207,13 @@ export class AltiumFootprintRecords {
             .mil(PAD_RULES.airGap)
             .mil(PAD_RULES.planeExpansion)
             .mil(PAD_RULES.planeClearance)
-            .mil(PAD_RULES.pasteExpansion)
-            .mil(PAD_RULES.solderExpansion)
+            .mil(hasPaste ? PAD_RULES.pasteExpansion : closed)
+            .mil(isFree ? PAD_RULES.solderExpansion : closed)
             .fill(7)
-            .u8(FROM_RULES, FROM_RULES)
+            .u8(
+                hasPaste ? FROM_RULES : AS_STATED,
+                isFree ? FROM_RULES : AS_STATED
+            )
             .fill(7)
         return new AltiumByteWriter()
             .u8(OBJECTS.pad)
@@ -217,7 +235,8 @@ export class AltiumFootprintRecords {
     }
 
     /**
-     * Builds the part of a pad that only slots and rounded corners need.
+     * Builds the part of a pad that only slots, rounded corners, and copper
+     * beside its hole need.
      * @param {object} pad Pad with its place in mil.
      * @param {{ width: number, height: number, hole: number, shape: number, corner: number }} sizes Sizes of the pad.
      * @returns {Uint8Array | undefined}
@@ -225,21 +244,50 @@ export class AltiumFootprintRecords {
     static #padExtras(pad, { width, height, hole, shape, corner }) {
         const slot = AltiumFootprintRecords.#number(pad.holeLength)
         const isSlot = hole > 0 && slot > hole
-        if (!isSlot && !corner) return undefined
+        // Altium Designer moves the copper of drilled pads only.
+        const offset = AltiumFootprintRecords.#copperOffset(hole > 0 ? pad : {})
+        if (!isSlot && !corner && !offset.x && !offset.y) return undefined
         const extras = new AltiumByteWriter()
         const { all, inner } = PAD_LAYERS
         for (let index = 0; index < inner; index += 1) extras.mil(width)
         for (let index = 0; index < inner; index += 1) extras.mil(height)
-        return extras
+        extras
             .fill(inner, shape)
             .u8(0, isSlot ? SLOT : 0)
             .mil(isSlot ? slot : 0)
             .f64(isSlot ? AltiumFootprintRecords.#degrees(pad.holeRotation) : 0)
-            .fill(all * 8)
+        for (let index = 0; index < all; index += 1) extras.mil(offset.x)
+        for (let index = 0; index < all; index += 1) extras.mil(offset.y)
+        return extras
             .u8(corner ? 1 : 0)
             .fill(all, corner ? ROUNDED_RECTANGLE : shape)
             .fill(all, corner)
             .toBytes()
+    }
+
+    /**
+     * Reads how far the copper of a pad lies beside its hole.
+     * @param {object} pad Pad with its offset in mil.
+     * @returns {{ x: number, y: number }}
+     */
+    static #copperOffset(pad) {
+        return {
+            x: AltiumFootprintRecords.#number(pad.copperOffset?.x),
+            y: AltiumFootprintRecords.#number(pad.copperOffset?.y)
+        }
+    }
+
+    /**
+     * Turns a distance counter-clockwise.
+     * @param {{ x: number, y: number }} distance Distance.
+     * @param {unknown} rotation Angle in degrees.
+     * @returns {{ x: number, y: number }}
+     */
+    static #turned({ x, y }, rotation) {
+        const radians =
+            (AltiumFootprintRecords.#number(rotation) * Math.PI) / 180
+        const [cos, sin] = [Math.cos(radians), Math.sin(radians)]
+        return { x: x * cos - y * sin, y: x * sin + y * cos }
     }
 
     /**

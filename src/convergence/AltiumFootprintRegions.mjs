@@ -12,8 +12,9 @@ const FEWEST_CORNERS = 3
 const UNITS_PER_MIL = 10000
 
 /**
- * A filled area with any number of corners, in mil.
- * @typedef {{ points: { x: number, y: number }[], holes?: { x: number, y: number }[][], kind?: number, isKeepout?: boolean, keepoutRestrictions?: number, isBoardCutout?: boolean }} FootprintRegion
+ * A filled area with any number of corners, in mil. An area on copper can state
+ * that the solder mask leaves it free and that it gets paste.
+ * @typedef {{ points: { x: number, y: number }[], holes?: { x: number, y: number }[][], kind?: number, isKeepout?: boolean, keepoutRestrictions?: number, isBoardCutout?: boolean, solderMask?: boolean, pasteMask?: boolean }} FootprintRegion
  */
 
 /**

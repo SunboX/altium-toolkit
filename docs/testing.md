@@ -270,6 +270,8 @@ The tests cover:
   renderers
 - Drawings of boards, single layers, and sheets read as strictly as an SVG file,
   with control characters and rests of text fields in names, texts, and fonts
+- Exported pads with copper beside their hole, and copper areas that open or close
+  the masks, read back from the bytes of the library
 - Non-interactive PCB 3D scene-description builders and model registry logic
 
 Fixture data must remain repo-owned and obfuscated. Do not add native provided

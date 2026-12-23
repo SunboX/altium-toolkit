@@ -47,6 +47,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   drawn as keepouts, not as copper, neither in the 3D scene nor to select
 - Texts of exported footprints as wide as Altium Designer draws its default stroke
   font, so that centered and right-aligned ones stand at their place
+- Pads of exported footprints with copper beside their hole, and copper areas that
+  open the masks as pads do, so that pads keep an outline of their own
 - 3D models of the host found by their file names, with or without folders
 - The side on which items of a board can be selected, from the number of their
   layer and not from the name that the board gives it
