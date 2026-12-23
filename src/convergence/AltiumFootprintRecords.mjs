@@ -53,6 +53,12 @@ const DEFAULT_STROKE = 10
 /** The value that says that a text has a TrueType font. */
 const TRUE_TYPE = 1
 
+/** Font of a text that needs a TrueType font and states none. */
+const DEFAULT_FONT = 'Arial'
+
+/** Letters in the field for the name of a font, with the zero behind them. */
+const FONT_NAME_LENGTH = 32
+
 /** The value that says that a text starts at its lower left corner. */
 const LOWER_LEFT = 3
 
@@ -383,8 +389,9 @@ export class AltiumFootprintRecords {
     }
 
     /**
-     * Builds a text in the stroke font. Altium Designer inverts the letters of
-     * TrueType fonts only, so an inverted text takes Arial.
+     * Builds a text in the stroke font, or in the TrueType font that it states.
+     * Altium Designer inverts the letters of TrueType fonts only, so an inverted
+     * text without a font takes Arial.
      * @param {object} text Text with its place in mil.
      * @param {number} index Number of the text in the list of wide texts.
      * @returns {Uint8Array}
@@ -394,9 +401,7 @@ export class AltiumFootprintRecords {
         const height = AltiumFootprintRecords.#textHeight(text)
         const frame = AltiumFootprintRecords.#textFrame(text)
         const place = AltiumFootprintRecords.#textCorner(text, height, frame)
-        const font = new AltiumByteWriter()
-        for (const character of 'Arial') font.u8(character.charCodeAt(0), 0)
-        const fontName = font.fill(64 - 10).toBytes()
+        const isTrueType = AltiumFootprintRecords.#isTrueType(text)
         const body = AltiumFootprintRecords.#head(layer)
             .mil(place.x)
             .mil(place.y)
@@ -406,9 +411,11 @@ export class AltiumFootprintRecords {
             .u8(text.isMirrored ? 1 : 0)
             .mil(text.strokeWidth || height * 0.15)
             .fill(3)
-            .u8(text.isInverted ? TRUE_TYPE : 0)
-            .fill(2)
-            .bytes(fontName)
+            .u8(isTrueType ? TRUE_TYPE : 0)
+            // The stroke font has neither of them.
+            .u8(isTrueType && text.isBold ? 1 : 0)
+            .u8(isTrueType && text.isItalic ? 1 : 0)
+            .bytes(AltiumFootprintRecords.#fontName(text.fontName))
             .u8(text.isInverted ? 1 : 0)
             .mil(AltiumFootprintRecords.#textMargin(text, frame))
             .u32(index)
@@ -426,11 +433,36 @@ export class AltiumFootprintRecords {
             .mil(BAR_CODE_HEIGHT)
             .fill(13)
             .u8(1, 0, 0)
-            .bytes(fontName)
+            .bytes(AltiumFootprintRecords.#fontName())
             .u8(1)
         return new AltiumByteWriter()
             .bytes(AltiumFootprintRecords.#record(OBJECTS.text, body))
             .textBlock(text.text)
+            .toBytes()
+    }
+
+    /**
+     * Tells whether a text has a TrueType font.
+     * @param {object} text Text with its place in mil.
+     * @returns {boolean}
+     */
+    static #isTrueType(text) {
+        return Boolean(text.isInverted || text.fontName)
+    }
+
+    /**
+     * Writes the name of a font into its field, which ends with a zero.
+     * @param {unknown} [name] Name of the font.
+     * @returns {Uint8Array}
+     */
+    static #fontName(name) {
+        const units = Array.from(
+            { length: FONT_NAME_LENGTH - 1 },
+            (_, index) => String(name || DEFAULT_FONT).charCodeAt(index) || 0
+        )
+        return new AltiumByteWriter()
+            .u8(...units.flatMap((unit) => [unit & 0xff, unit >> 8]))
+            .fill(2)
             .toBytes()
     }
 
@@ -442,7 +474,7 @@ export class AltiumFootprintRecords {
      */
     static #textHeight(text) {
         const height = AltiumFootprintRecords.#number(text.height, 40)
-        return text.isInverted && text.strokeWidth > 0
+        return AltiumFootprintRecords.#isTrueType(text) && text.strokeWidth > 0
             ? AltiumArialLetters.heightFor(height)
             : height
     }
@@ -499,9 +531,9 @@ export class AltiumFootprintRecords {
         const shown = String(text.shownText ?? text.text)
         const size =
             frame ??
-            (text.isInverted
+            (AltiumFootprintRecords.#isTrueType(text)
                 ? {
-                      width: AltiumArialLetters.width(shown, height),
+                      width: AltiumArialLetters.width(shown, height, text),
                       height: AltiumArialLetters.capitalHeight(height)
                   }
                 : { width: AltiumStrokeLetters.width(shown, height), height })

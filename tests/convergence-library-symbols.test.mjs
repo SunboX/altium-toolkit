@@ -196,6 +196,42 @@ test('symbols hold every kind of drawing', () => {
     assert.equal(text.Justification, '4')
 })
 
+test('areas of symbols keep their fill', () => {
+    const points = [
+        { x: 0, y: 0 },
+        { x: 5, y: 0 },
+        { x: 5, y: 5 }
+    ]
+    const fillOf = (drawing) => {
+        const { records } = symbolOf(
+            part({
+                pins: [{ number: '1', x: 0, y: 0 }],
+                primitives: [{ x: 3, y: 4, radius: 2, points, ...drawing }]
+            })
+        )
+        const { AreaColor, IsSolid } = records.find(({ RECORD }) =>
+            ['7', '8'].includes(RECORD)
+        )
+        return [Number(AreaColor), IsSolid]
+    }
+    const [body, line, green] = [0xb0ffff, 0xff0000, 0x3ca028]
+
+    for (const type of ['ellipse', 'polygon']) {
+        const filled = { type, filled: true }
+        assert.deepEqual(fillOf({ ...filled, fillColor: '#28a03c' }), [
+            green,
+            'T'
+        ])
+        assert.deepEqual(fillOf({ ...filled, fillStyle: 'body' }), [body, 'T'])
+        assert.deepEqual(fillOf({ ...filled, fillStyle: 'line' }), [line, 'T'])
+        assert.deepEqual(
+            fillOf({ ...filled, fillStyle: 'line', color: '#28a03c' }),
+            [green, 'T']
+        )
+        assert.equal(fillOf({ type })[1], undefined)
+    }
+})
+
 test('symbols name their designator, comment, and footprint', () => {
     const { records } = symbolOf(
         part(

@@ -91,7 +91,9 @@ export class SelectedPartAltiumExportAdapter {
             symbol: {
                 ...bundle.symbol,
                 primitives: [
-                    ...bundle.symbol.primitives,
+                    ...SelectedPartAltiumExportAdapter.#areasFirst(
+                        bundle.symbol.primitives
+                    ),
                     ...list(selectedPart?.symbol?.texts).map((text) => ({
                         ...text,
                         type: 'text',
@@ -110,6 +112,23 @@ export class SelectedPartAltiumExportAdapter {
                 )
             }
         }
+    }
+
+    /**
+     * Sorts drawings that come as one list for every kind. Areas hide what is
+     * below them, so the body comes first, then all other areas, then lines.
+     * @param {object[]} primitives Drawings of a symbol.
+     * @returns {object[]}
+     */
+    static #areasFirst(primitives) {
+        const rank = ({ type, filled, fillColor, fillStyle }) => {
+            const isBox = type === 'rectangle'
+            if (!(filled ?? isBox)) return 2
+            const isBody =
+                fillStyle === 'body' || (isBox && !fillStyle && !fillColor)
+            return isBody ? 0 : 1
+        }
+        return [...primitives].sort((one, other) => rank(one) - rank(other))
     }
 
     /**

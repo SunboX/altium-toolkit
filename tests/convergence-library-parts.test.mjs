@@ -155,6 +155,48 @@ test('selected parts keep their areas', () => {
     assert.deepEqual(regions[1].holes, [])
 })
 
+test('areas of selected parts hide no other drawing', () => {
+    const source = selectedPart()
+    const box = { x: 0, y: 0, width: 10, height: 10 }
+    Object.assign(source.symbol, {
+        rectangles: [{ ...box, filled: true, fillColor: '#28a03c' }, box],
+        lines: [{ x1: 0, y1: 0, x2: 10, y2: 0 }],
+        arcs: [],
+        ellipses: [
+            { x: 5, y: 5, radius: 2 },
+            { x: 5, y: 5, radius: 3, filled: true, fillStyle: 'line' }
+        ],
+        polygons: [
+            {
+                points: [
+                    { x: 0, y: 0 },
+                    { x: 20, y: 0 },
+                    { x: 0, y: 20 }
+                ],
+                filled: true,
+                fillStyle: 'body'
+            }
+        ]
+    })
+    const { primitives } =
+        SelectedPartAltiumExportAdapter.buildBundle(source).symbol
+
+    // Bodies come first, then other areas, then everything without a fill.
+    assert.deepEqual(
+        primitives
+            .filter(({ type }) => type !== 'text')
+            .map(({ type, filled }) => [type, filled]),
+        [
+            ['rectangle', undefined],
+            ['polygon', true],
+            ['rectangle', true],
+            ['ellipse', true],
+            ['line', undefined],
+            ['ellipse', undefined]
+        ]
+    )
+})
+
 test('selected parts export the same bytes every time', () => {
     const [first, second] = [exportedPart(), exportedPart()]
     assert.deepEqual([...first.keys()], [...second.keys()])

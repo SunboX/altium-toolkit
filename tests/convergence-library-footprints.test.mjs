@@ -405,6 +405,28 @@ test('texts are as wide as the letters that Altium draws', () => {
         ['.', 1],
         ['50 mil', 31],
         ['Output', 31],
+        // Letters that are narrower or wider than others, between two of them
+        // and at the end.
+        ...[
+            ['!', 2, 0],
+            ['|', 3, 0],
+            ["'", 4, 1],
+            ['(', 5, 2],
+            [':', 5, 1],
+            ['>', 5, 3],
+            [',', 6, 2],
+            ['j', 6, 2],
+            ['k', 6, 3],
+            ['r', 6, 3],
+            ['%', 7, 5],
+            ['"', 8, 5],
+            ['\u00b0', 9, 9],
+            ['\u00b1', 8, 8],
+            ['\u00b5', 4, 2]
+        ].flatMap(([letter, advance, end]) => [
+            ['H' + letter + 'H', 10 + advance],
+            ['H' + letter, 6 + end]
+        ]),
         ['', 0]
     ]
     for (const [text, sixths] of drawn) {
@@ -433,6 +455,50 @@ test('texts are as wide as the letters that Altium draws', () => {
             const way = isMirrored ? 1 : -1
             assert.ok(Math.abs(left - way * x * sixths * 10) < 0.001, text)
         }
+    }
+})
+
+test('texts keep their TrueType font and its style', () => {
+    const written = (fields) => {
+        const { records } = footprintOf(
+            part({
+                texts: [{ x: 0, y: 0, text: 'HH', height: 60, ...fields }]
+            })
+        )
+        const bytes = records[0].parts[0]
+        const [x, , height] = AltiumLibraryReader.mils(bytes, 13, 3)
+        const name = new TextDecoder('utf-16le').decode(bytes.subarray(46, 110))
+        return {
+            x,
+            height,
+            style: [bytes[43], bytes[44], bytes[45]],
+            name: name.slice(0, name.indexOf('\0'))
+        }
+    }
+    const right = { anchor: { x: 1, y: 0 } }
+
+    // The stroke font has neither a name nor a style.
+    assert.deepEqual(
+        written({ isBold: true, isItalic: true, strokeWidth: 9 }).style,
+        [0, 0, 0]
+    )
+    const verdana = written({ fontName: 'Verdana', isItalic: true })
+    assert.deepEqual([verdana.name, verdana.style], ['Verdana', [1, 0, 1]])
+    // A name that is too long for its field still ends with a zero.
+    assert.equal(written({ fontName: 'x'.repeat(40) }).name, 'x'.repeat(31))
+
+    // Widths of the drawn letters in Altium Designer, in mil. The capital
+    // letters are as high as the text states if it has a pen.
+    for (const [style, width] of [
+        [{}, 107.28],
+        [{ isBold: true }, 108.26],
+        [{ isItalic: true }, 120.06],
+        [{ isBold: true, isItalic: true }, 120.65]
+    ]) {
+        const text = { fontName: 'Arial', strokeWidth: 9, ...style }
+        const { x, height } = written({ ...text, ...right })
+        assert.ok(Math.abs(height - 93.58) < 0.01)
+        assert.ok(Math.abs(x + width) < 0.3, JSON.stringify([style, x]))
     }
 })
 
@@ -476,12 +542,13 @@ test('inverted texts take the only kind of font that Altium inverts', () => {
     const pen = written({ isInverted: true, strokeWidth: 10 })
     assert.ok(Math.abs(pen.height - 99.8) < 0.1)
     assert.ok(Math.abs(pen.margin - (64 / 9 + 5)) < 0.001)
-    // Two letters of 0.722 with a font size of 57.3 and capitals of 41.
+    // Two letters of 0.722 with a font size of 57.3 and capitals of 41. The
+    // room of 0.16 beside them does not count.
     const middle = { x: 0.5, y: 0.5 }
-    assert.deepEqual(written({ ...inverted, anchor: middle }).place, [-41, -21])
+    assert.deepEqual(written({ ...inverted, anchor: middle }).place, [-37, -21])
     assert.deepEqual(
         written({ ...inverted, anchor: middle, isMirrored: true }).place,
-        [41, -21]
+        [37, -21]
     )
 
     // A frame lies with its corner at the place, and tells where its text is.

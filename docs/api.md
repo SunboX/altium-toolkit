@@ -550,7 +550,10 @@ The exporter surface is local-first and host-controlled:
 - `AltiumSchLibExporter.export(bundles)` and
   `AltiumPcbLibExporter.export(bundles)` write `.SchLib` and `.PcbLib` byte
   arrays in the binary format that Altium Designer opens. Symbols count in steps
-  of 10 mil, footprints in mil, both with `y` counting up. Names that repeat get
+  of 10 mil, footprints in mil, both with `y` counting up. Drawings of symbols take a
+  `color` for their line. Rectangles, ellipses, and polygons with `filled: true` take
+  a `fillColor` (`#rrggbb` or a number of Altium Designer), or a `fillStyle`: `body`
+  is the color of symbol bodies, `line` the one of their own line. Names that repeat get
   a number, and names that a storage cannot have are listed in `SectionKeys`.
   Pads take `holeLength` and `holeRotation` for a slot, counted from the pad, and
   `cornerRadius` for rounded corners. A drilled pad is placed by its hole;
@@ -558,10 +561,13 @@ The exporter surface is local-first and host-controlled:
   beside it. `solderMask: false` and `pasteMask: false` keep a mask closed over a
   pad. Texts take an `anchor` from `{ x: 0, y: 0 }`
   at their lower left corner to `{ x: 1, y: 1 }`. The corners are those of the drawn
-  letters, whose width follows the default stroke font of Altium Designer. Texts with `isInverted: true` are
-  holes in a filled area. They are written in Arial, since Altium Designer inverts
-  TrueType fonts only; with a `strokeWidth` their capital letters are as high as
-  `height`. The area reaches `margin` around the letters, or has the size of `frame`
+  letters, without the room beside them. Their width follows the default stroke font
+  of Altium Designer, or Arial for texts in any TrueType font. `fontName` names a
+  TrueType font, for which `isBold` and `isItalic` count; the stroke font has no
+  styles. With a `strokeWidth` the capital letters of a TrueType text are as high as
+  `height`. Texts with `isInverted: true` are holes in a filled area. Without a
+  `fontName` they are written in Arial, since Altium Designer inverts TrueType fonts
+  only. The area reaches `margin` around the letters, or has the size of `frame`
   (`width` and `height`) and holds the text at its `anchor`. `regions` are filled areas with
   `points`, `holes`, and a `layerId`; cutouts are left out. On copper,
   `solderMask: true` and `pasteMask: true` open a mask over them, as over a pad, so

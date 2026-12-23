@@ -7,17 +7,29 @@ const STEPS = 6
 /** Steps from one letter to the next. */
 const ADVANCE = 6
 
-/** Steps from one of the narrow letters to the next letter. */
-const NARROW_ADVANCE = 5
+/** These steps behind letters that are narrower or wider than others. */
+const OTHER_ADVANCES = new Map([
+    ['!', 2],
+    ['|', 3],
+    ...[..."'µÖß"].map((letter) => [letter, 4]),
+    ...[...'1Iiltf().:;>[]'].map((letter) => [letter, 5]),
+    ['%', 7],
+    ...[...'"±'].map((letter) => [letter, 8]),
+    ['°', 9]
+])
 
 /** Steps from the middle of the first line of a letter to that of its last. */
 const WIDTH = 4
 
-/** Steps between these lines in letters that are narrower than others. */
-const NARROW_WIDTHS = new Map([
-    ...[...'1Iilt'].map((letter) => [letter, 2]),
-    ...[...'f()'].map((letter) => [letter, 3]),
-    ['.', 1]
+/** Steps between these lines in letters that are narrower or wider. */
+const OTHER_WIDTHS = new Map([
+    ...[...'!|'].map((letter) => [letter, 0]),
+    ...[..."'.:;"].map((letter) => [letter, 1]),
+    ...[...'1Iiltfj(),[]`µ'].map((letter) => [letter, 2]),
+    ...[...'kr<>{}'].map((letter) => [letter, 3]),
+    ...[...'"%'].map((letter) => [letter, 5]),
+    ['±', 8],
+    ['°', 9]
 ])
 
 /**
@@ -38,11 +50,10 @@ export class AltiumStrokeLetters {
         const last = letters.pop()
         if (last === undefined) return 0
         const start = letters.reduce(
-            (sum, letter) =>
-                sum + (NARROW_WIDTHS.has(letter) ? NARROW_ADVANCE : ADVANCE),
+            (sum, letter) => sum + (OTHER_ADVANCES.get(letter) ?? ADVANCE),
             0
         )
-        const steps = start + (NARROW_WIDTHS.get(last) ?? WIDTH)
+        const steps = start + (OTHER_WIDTHS.get(last) ?? WIDTH)
         return (steps / STEPS) * height
     }
 }

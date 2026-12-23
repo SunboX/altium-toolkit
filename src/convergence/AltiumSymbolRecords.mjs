@@ -235,7 +235,11 @@ export class AltiumSymbolRecords {
                 Math.max(y, top)
             ),
             ...AltiumSymbolRecords.#stroke(box.lineWidth, COLORS.outline, box),
-            ...AltiumSymbolRecords.#fill(box, box.filled !== false)
+            ...AltiumSymbolRecords.#fill(
+                box,
+                box.filled !== false,
+                COLORS.outline
+            )
         }
     }
 
@@ -268,8 +272,9 @@ export class AltiumSymbolRecords {
             ...AltiumSymbolRecords.#stroke(shape.width, COLORS.drawing, shape),
             ...(isArea
                 ? AltiumSymbolRecords.#fill(
-                      { fillColor: shape.color ?? COLORS.drawing, ...shape },
-                      shape.filled === true
+                      { fillStyle: 'line', ...shape },
+                      shape.filled === true,
+                      COLORS.drawing
                   )
                 : {}),
             LocationCount: points.length,
@@ -327,7 +332,11 @@ export class AltiumSymbolRecords {
                 COLORS.drawing,
                 ellipse
             ),
-            ...AltiumSymbolRecords.#fill(ellipse, ellipse.filled === true)
+            ...AltiumSymbolRecords.#fill(
+                ellipse,
+                ellipse.filled === true,
+                COLORS.drawing
+            )
         }
     }
 
@@ -387,16 +396,20 @@ export class AltiumSymbolRecords {
     }
 
     /**
-     * Builds the fields of an area.
-     * @param {object} drawing Drawing with its color.
+     * Builds the fields of an area. Without a color of its own it takes the one
+     * of its line or of the body, as its `fillStyle` tells.
+     * @param {object} drawing Drawing with its colors.
      * @param {boolean} isSolid Whether the drawing hides what is below it.
+     * @param {number} lineColor Color of the line if the drawing states none.
      * @returns {Record<string, unknown>}
      */
-    static #fill(drawing, isSolid) {
+    static #fill(drawing, isSolid, lineColor) {
         return {
             AreaColor: AltiumSymbolRecords.#color(
                 drawing.fillColor,
-                COLORS.body
+                drawing.fillStyle === 'line'
+                    ? AltiumSymbolRecords.#color(drawing.color, lineColor)
+                    : COLORS.body
             ),
             IsSolid: isSolid || undefined
         }
