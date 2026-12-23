@@ -343,6 +343,13 @@ layers in `pcb.layers`, and without both it is 2. `summary.layerCount` of the
 native model counts every entry of the stack, so also dielectrics, solder mask,
 paste, and overlays.
 
+`altium_copper_layer_ids` of the `pcb_board` lists the numbers that these copper
+layers have in Altium, from the top to the bottom, such as `[1, 2, 39, 3, 32]`.
+Rows name inner layers by their place, which differs from the number as soon as a
+plane or a layer out of turn lies above. The entry at place `n` is the layer that
+rows call `inner<n>` or state as `In<n>.Cu`. Boards without inner layers, and
+boards that do not tell their stack, leave it out.
+
 Tracks, vias, and copper texts of parts name inner layers in the same way:
 
 - A `pcb_trace` on an inner layer states its place, such as `inner2`, at every

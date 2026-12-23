@@ -229,6 +229,8 @@ The tests cover:
 - More inner layers than Circuit JSON knows: pads, ports, tracks, vias, arcs, fills,
   and keepouts with their exact layer, one row on each of them for objects on all
   layers, and boards with eight inner layers, which need no such statement
+- Numbers of the copper layers that boards list for the places that rows name: planes,
+  layers out of turn, and boards without inner layers or without a stated stack
 - Keepouts on copper layers made of tracks, arcs, fills, and regions: their flag in
   boards, text boards, and footprint libraries, both sides, inner and single
   layers, the area of each kind, 3D scenes, selection, and unchanged drawings of

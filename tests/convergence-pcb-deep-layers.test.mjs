@@ -68,6 +68,21 @@ test('eight inner layers have names of their own', () => {
 })
 
 /**
+ * Verifies the board tells Altium's numbers of the layers that rows only count.
+ * Planes and layers out of turn have other numbers than their place.
+ */
+test('boards list the numbers of their copper layers from the top', () => {
+    const idsOf = (options) =>
+        parse(options).rows('pcb_board')[0].altium_copper_layer_ids
+    const mixed = [2, PLANE, 5, 3]
+
+    assert.deepEqual(idsOf({ board: stackOf(INNER) }), [TOP, ...INNER, BOTTOM])
+    assert.deepEqual(idsOf({ board: stackOf(mixed) }), [TOP, ...mixed, BOTTOM])
+    assert.equal(idsOf({ board: stackOf([]) }), undefined)
+    assert.equal(idsOf({ tracks: [track([0, 0, 90, 0])] }), undefined)
+})
+
+/**
  * Verifies pads and their ports below the eighth inner layer. Circuit JSON has
  * no name for these layers.
  */

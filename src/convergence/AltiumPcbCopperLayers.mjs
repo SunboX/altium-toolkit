@@ -78,6 +78,16 @@ export class AltiumPcbCopperLayers {
     }
 
     /**
+     * Lists the numbers of the copper layers from the top to the bottom.
+     * @returns {number[]} Altium layer numbers, or none if no inner layer is known.
+     */
+    get layerIds() {
+        const inner = [...new Set(this.#innerLayers.map(Number))]
+
+        return inner.length ? [TOP_LAYER, ...inner, BOTTOM_LAYER] : []
+    }
+
+    /**
      * Names every copper layer from the top to the bottom.
      * @returns {string[]}
      */

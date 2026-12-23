@@ -76,13 +76,15 @@ export class AltiumPcbProjection {
      * States the number of copper layers and the way of the outline. The adapter
      * counts every entry of the stack, so also dielectrics, solder mask, paste,
      * and overlays, and it leaves out the arcs of the outline. An outline of
-     * rows consists of points, so points along the arcs stand for them.
+     * rows consists of points, so points along the arcs stand for them. The
+     * names of rows count inner layers from the top, so the board also states
+     * which number each of them has in Altium.
      * @param {object[]} rows Rows of one board.
      * @param {Record<string, any>} pcb Native board.
      * @returns {object[]}
      */
     static #describeBoard(rows, pcb) {
-        const { count } = new AltiumPcbCopperLayers(pcb)
+        const { count, layerIds } = new AltiumPcbCopperLayers(pcb)
         const corners = AltiumPcbOutlinePath.corners(
             Primitives.array(pcb.boardOutline?.segments)
         )
@@ -93,6 +95,9 @@ export class AltiumPcbProjection {
                 ? {
                       ...row,
                       num_layers: count,
+                      ...(layerIds.length
+                          ? { altium_copper_layer_ids: layerIds }
+                          : {}),
                       ...(outline.length ? { outline } : {})
                   }
                 : row
