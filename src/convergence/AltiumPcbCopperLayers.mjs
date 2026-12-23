@@ -8,8 +8,6 @@ const BOARD_STREAM = 'Board6/Data'
 const TOP_LAYER = 1
 const BOTTOM_LAYER = 32
 
-// Circuit JSON knows six inner layers.
-const LAST_INNER_LAYER = 6
 const FIRST_MID_LAYER = 2
 const FIRST_PLANE = 39
 
@@ -106,12 +104,13 @@ export class AltiumPcbCopperLayers {
     }
 
     /**
-     * Names one inner layer.
+     * Names one inner layer. The names count all of them, also more than
+     * Circuit JSON knows, which `AltiumPcbDeepLayers` resolves.
      * @param {unknown} layerId Altium layer number.
      * @returns {string} Name such as `inner1`.
      */
     innerName(layerId) {
-        return 'inner' + Math.min(this.#innerPlace(layerId), LAST_INNER_LAYER)
+        return 'inner' + this.#innerPlace(layerId)
     }
 
     /**

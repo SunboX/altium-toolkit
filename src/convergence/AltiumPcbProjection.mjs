@@ -3,6 +3,7 @@
 
 import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
+import { AltiumPcbDeepLayers } from './AltiumPcbDeepLayers.mjs'
 import { AltiumPcbDrawingLayers } from './AltiumPcbDrawingLayers.mjs'
 import { AltiumPcbModelProjection } from './AltiumPcbModelProjection.mjs'
 import { AltiumPcbNetIdentity } from './AltiumPcbNetIdentity.mjs'
@@ -68,7 +69,7 @@ export class AltiumPcbProjection {
                 parts,
                 Primitives.number(board?.thickness, 0)
             )
-        ]
+        ].map((row) => AltiumPcbDeepLayers.named(row))
     }
 
     /**

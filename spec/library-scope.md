@@ -49,6 +49,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   font, so that centered and right-aligned ones stand at their place
 - Pads of exported footprints with copper beside their hole, and copper areas that
   open the masks as pads do, so that pads keep an outline of their own
+- Copper of boards with more inner layers than Circuit JSON names, with the exact
+  layer beside, so that exports to KiCad put it on the right one
 - 3D models of the host found by their file names, with or without folders
 - The side on which items of a board can be selected, from the number of their
   layer and not from the name that the board gives it

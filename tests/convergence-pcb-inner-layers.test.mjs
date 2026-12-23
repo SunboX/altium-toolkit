@@ -369,8 +369,7 @@ test('boards count their copper layers only', () => {
 })
 
 /**
- * Verifies the names of all layers, also of more inner layers than Circuit
- * JSON knows.
+ * Verifies the names count all inner layers.
  */
 test('copper layers are named from the top to the bottom', () => {
     const inner = [2, 3, 4, 5, 6, 7, 8, 9]
@@ -380,11 +379,11 @@ test('copper layers are named from the top to the bottom', () => {
 
     assert.deepEqual(copper.names, [
         'top',
-        ...[1, 2, 3, 4, 5, 6].map((place) => 'inner' + place),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map((place) => 'inner' + place),
         'bottom'
     ])
     assert.equal(copper.count, 10)
-    assert.deepEqual(copper.span(9, 8), ['inner6'])
+    assert.deepEqual(copper.span(9, 8), ['inner7', 'inner8'])
     assert.equal(copper.innerKicadName(9), 'In8.Cu')
     assert.deepEqual(
         [TOP, 3, BOTTOM, TOP_OVERLAY, MULTI_LAYER, undefined].map((id) =>

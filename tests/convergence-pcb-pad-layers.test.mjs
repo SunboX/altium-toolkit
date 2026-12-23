@@ -319,6 +319,6 @@ test('the copper stack is read from the board record', () => {
     })
     assert.deepEqual(
         [40, 3, 20].map((id) => listed.innerName(id)),
-        ['inner1', 'inner2', 'inner6']
+        ['inner1', 'inner2', 'inner19']
     )
 })

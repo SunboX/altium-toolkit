@@ -224,8 +224,11 @@ The tests cover:
   scenes
 - Inner copper layers in the rows of boards: tracks with and without a stated
   stack, gaps of planes, keepouts, tracks and pads on all layers, ends of blind
-  and buried vias, oval pads, texts, more inner layers than Circuit JSON knows,
-  and the number of copper layers with and without a stated stack
+  and buried vias, oval pads, texts, and the number of copper layers with and
+  without a stated stack
+- More inner layers than Circuit JSON knows: pads, ports, tracks, vias, arcs, fills,
+  and keepouts with their exact layer, one row on each of them for objects on all
+  layers, and boards with eight inner layers, which need no such statement
 - Keepouts on copper layers made of tracks, arcs, fills, and regions: their flag in
   boards, text boards, and footprint libraries, both sides, inner and single
   layers, the area of each kind, 3D scenes, selection, and unchanged drawings of

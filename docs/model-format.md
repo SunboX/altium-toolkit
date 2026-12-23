@@ -356,8 +356,11 @@ Tracks, vias, and copper texts of parts name inner layers in the same way:
   `pcb_trace`. The native `tracks` keep it with `isKeepout`.
 - `layers` of a `pcb_via` names the two layers at its ends, the upper one first:
   `top` and `bottom`, or for a blind or buried via such as `inner4` and `bottom`.
-- Circuit JSON knows six inner layers. Everything below the sixth is stated as
-  `inner6`. The native model keeps the numbers of all layers.
+- Circuit JSON knows eight inner layers. Everything below the eighth is stated as
+  `inner8` too. Rows and points of a `route` on these layers name the exact one as
+  `source_layer`, such as `In12.Cu`, and vias, ports, and keepouts list all of
+  theirs as `source_layers`, as in the rows of `kicad-toolkit`. The native model
+  keeps the numbers of all layers.
 - An arc on copper that belongs to a part is a `pcb_trace` as well. It states its
   `shape`, `arc` or `circle`, with `start`, `mid`, and `end` or with `center` and
   `radius`, and its `route` follows the curve.
