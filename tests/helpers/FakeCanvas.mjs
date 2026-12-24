@@ -12,6 +12,49 @@ export class FakeCanvas {
      * @returns {string[]} Fonts that have measured something so far.
      */
     static install(t, width) {
+        const { context, fonts } = FakeCanvas.#measure(width)
+        const { document } = globalThis
+        globalThis.document = {
+            createElement: () => ({ getContext: () => context })
+        }
+        t.after(() => {
+            globalThis.document = document
+        })
+
+        return fonts
+    }
+
+    /**
+     * Installs what a worker has instead until the end of a test.
+     * @param {import('node:test').TestContext} t Test.
+     * @param {(text: string, font: string) => number} width Width of a text in parts of the font size.
+     * @returns {string[]} Fonts that have measured something so far.
+     */
+    static installInWorker(t, width) {
+        const { context, fonts } = FakeCanvas.#measure(width)
+        const { OffscreenCanvas } = globalThis
+        globalThis.OffscreenCanvas = class {
+            /**
+             * Returns the drawing surface.
+             * @returns {object}
+             */
+            getContext() {
+                return context
+            }
+        }
+        t.after(() => {
+            globalThis.OffscreenCanvas = OffscreenCanvas
+        })
+
+        return fonts
+    }
+
+    /**
+     * Creates a surface that measures texts.
+     * @param {(text: string, font: string) => number} width Width of a text in parts of the font size.
+     * @returns {{ context: object, fonts: string[] }} Surface and the fonts that have measured something so far.
+     */
+    static #measure(width) {
         const fonts = []
         const context = {
             font: '',
@@ -28,14 +71,7 @@ export class FakeCanvas {
                 }
             }
         }
-        const { document } = globalThis
-        globalThis.document = {
-            createElement: () => ({ getContext: () => context })
-        }
-        t.after(() => {
-            globalThis.document = document
-        })
 
-        return fonts
+        return { context, fonts }
     }
 }

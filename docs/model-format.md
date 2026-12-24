@@ -843,7 +843,8 @@ not the room beside them:
   move single pairs of letters together. Their widths and edges are read from the font
   that comes with the board. A browser loads this font only after the first drawing, so
   areas that it measured did not fit and changed with the next drawing. Letters of other
-  fonts are measured by the browser, and estimated where there is none.
+  fonts are measured by the browser, in a page as well as in a worker, and estimated where
+  there is none.
 
 `PcbSvgRenderer.renderLayerSvgs(documentModel)` returns one layer descriptor and
 SVG string per recovered display layer. Layer SVGs use the same PCB semantic

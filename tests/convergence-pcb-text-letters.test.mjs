@@ -195,6 +195,16 @@ test('fonts that do not come with the board are measured by the browser', (t) =>
     )
 })
 
+test('a worker measures fonts of the browser like its page', (t) => {
+    const fonts = FakeCanvas.installInWorker(t, () => 0.6)
+
+    assert.deepEqual(measure('AB', {}, []), [0.05, 1.15, 0.75, -0.25])
+    assert.deepEqual(
+        [...new Set(fonts)],
+        ["normal 400 1000px 'Fake Blocks', Arial, sans-serif"]
+    )
+})
+
 test('a damaged font is measured like one that is missing', (t) => {
     FakeCanvas.install(t, () => 0.6)
     const damaged = { ...font(), payloadBase64: 'AAEAAAAKAIAAAwAg' }

@@ -185,12 +185,16 @@ export class PcbTextLetters {
     }
 
     /**
-     * Prepares a browser for measuring. An embedded font is left out, since
-     * the letters in question are missing there.
-     * @returns {CanvasRenderingContext2D | null}
+     * Prepares a browser for measuring, in a page as well as in a worker. An
+     * embedded font is left out, since the letters in question are missing
+     * there.
+     * @returns {CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null}
      */
     #openCanvas() {
-        const canvas = globalThis.document?.createElement?.('canvas')
+        const { document, OffscreenCanvas } = globalThis
+        const canvas =
+            document?.createElement?.('canvas') ??
+            (OffscreenCanvas ? new OffscreenCanvas(1, 1) : null)
         const context = canvas?.getContext?.('2d') ?? null
         if (context) {
             const { family, weight, style } = this.font
