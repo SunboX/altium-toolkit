@@ -1,17 +1,74 @@
+# Publishes a release to npmjs.com through npm trusted publishing, without a token.
+# npm accepts only this repository and this file name. A new trusted publisher on
+# npmjs.com must allow "npm publish", and it expires unless a release goes through
+# within two days.
+# Fallback: run `npm publish` in a clone of the release tag and confirm it with
+# two-factor authentication. A version below the newest one needs `--tag older`.
 name: Publish Package
 
 on:
-    push:
-        tags:
-            - 'v*'
+    release:
+        types: [published]
+    workflow_dispatch:
 
 permissions:
     contents: read
-    id-token: write
+
+# Releases created in quick succession reach npm one after the other.
+concurrency:
+    group: npm-package
+    cancel-in-progress: false
+    queue: max
 
 jobs:
-    publish:
+    test:
         runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v6
+              with:
+                  fetch-depth: 0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version: 24
+                  package-manager-cache: false
+
+            # A dependency released at the same moment reaches npm only after its own tests.
+            - name: Wait for dependencies
+              timeout-minutes: 30
+              run: |
+                  for DEPENDENCY in $(node -p "const { packages } = require('./package-lock.json'); Object.keys(packages[''].dependencies).map((name) => name + '@' + packages['node_modules/' + name].version).join(' ')"); do
+                      until [ -n "$(npm view "$DEPENDENCY" version 2>/dev/null)" ]; do
+                          echo "$DEPENDENCY is not on npm yet."
+                          sleep 30
+                      done
+                  done
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Check formatting
+              run: npm run check:format
+
+            - name: Run tests
+              run: npm test
+
+            - name: Check packed feature contracts
+              run: npm run check:features -- --strict
+
+    # Only this job may publish, so it runs no code from dependencies.
+    publish:
+        needs: test
+        # A manual run on a branch only tests.
+        if: github.ref_type == 'tag'
+        runs-on: ubuntu-latest
+
+        permissions:
+            contents: read
+            id-token: write
 
         steps:
             - name: Checkout
@@ -26,21 +83,27 @@ jobs:
                   registry-url: https://registry.npmjs.org
                   package-manager-cache: false
 
-            - name: Install dependencies
-              run: npm ci
-
             - name: Check release tag
               run: |
                   node -e "const pkg = require('./package.json'); const expected = 'v' + pkg.version; const actual = process.env.GITHUB_REF_NAME; if (actual !== expected) { console.error('Tag ' + actual + ' does not match package version ' + expected); process.exit(1); }"
 
-            - name: Check formatting
-              run: npm run check:format
-
-            - name: Run tests
-              run: npm test
-
-            - name: Check packed feature contracts
-              run: npm run check:features -- --strict
-
             - name: Publish to npm
-              run: npm publish
+              run: |
+                  PACKAGE="$(node -p "const pkg = require('./package.json'); pkg.name + '@' + pkg.version")"
+
+                  if [ -n "$(npm view "$PACKAGE" version 2>/dev/null)" ]; then
+                      echo "::notice::$PACKAGE is already on npm, nothing to publish."
+                      exit 0
+                  fi
+
+                  # Releases can come in any order, but only the highest version is "latest".
+                  # npm takes an older one only with a tag of its own.
+                  OPTIONS=()
+                  if [ "$GITHUB_REF_NAME" != "$(git tag --list 'v*' --sort=-version:refname | head -n 1)" ]; then
+                      OPTIONS=(--tag older)
+                  fi
+
+                  if ! npm publish "${OPTIONS[@]}"; then
+                      echo "::error::npm did not accept $PACKAGE. E404 means that the trusted publisher on npmjs.com is missing, expired, or does not match this workflow."
+                      exit 1
+                  fi
