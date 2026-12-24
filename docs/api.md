@@ -711,10 +711,10 @@ import {
   and needs the usual drawing.
 - `PcbSvgRenderer.render()` also takes `options.joinTracks: true` since 1.4.98.
   Neighboring tracks that share their look, layer, net, and part then become one
-  `<path>`, up to 16 in one. Boards with many tracks have about half of the elements,
-  so that browsers show them sooner and need less memory. Everything stays above and
-  below the same objects. Tracks have no `data-element-key` then, since an element can
-  stand for several of them.
+  `<path>`, up to 16 in one, and so do neighboring arcs. Boards with many tracks have
+  about half of the elements, so that browsers show them sooner and need less memory.
+  Everything stays above and below the same objects. Tracks and arcs have no
+  `data-element-key` then, since an element can stand for several of them.
 - `PcbSvgRenderer.renderLayerSvgs(documentModel)` returns deterministic
   per-layer PCB SVG entries with layer descriptors and layer-filtered SVG
   markup.

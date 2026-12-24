@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { PcbArcMarkup } from './PcbArcMarkup.mjs'
 import { PcbArcUtils } from './PcbArcUtils.mjs'
 import { PcbCoordinateBounds } from './PcbCoordinateBounds.mjs'
 import { PcbDimensionPrimitiveRenderer } from './PcbDimensionPrimitiveRenderer.mjs'
@@ -229,27 +230,11 @@ export class PcbSvgRenderer {
                 semanticContext
             )
         const arcMarkup = (arcList, visibilityClass) =>
-            arcList
-                .map((arc, index) =>
-                    PcbSvgRenderer.#appendSvgAttributes(
-                        PcbArcUtils.buildMarkup(
-                            arc,
-                            'pcb-arc pcb-arc--' + visibilityClass
-                        ),
-                        PcbSvgRenderer.#semanticAttributes(
-                            'arc',
-                            arc,
-                            PcbSvgRenderer.#primitiveIndex(
-                                semanticContext,
-                                'arcs',
-                                arc,
-                                index
-                            ),
-                            semanticContext
-                        )
-                    )
-                )
-                .join('')
+            PcbSvgRenderer.#renderArcs(
+                arcList,
+                () => 'pcb-arc pcb-arc--' + visibilityClass,
+                semanticContext
+            )
         const regionMarkup = (regionList, visibilityClass) =>
             regionList
                 .map((region, index) =>
@@ -389,24 +374,11 @@ export class PcbSvgRenderer {
             () => 'pcb-footprint-track',
             semanticContext
         )
-        const footprintArcMarkup = footprintPrimitives.arcs
-            .map((arc, index) =>
-                PcbSvgRenderer.#appendSvgAttributes(
-                    PcbArcUtils.buildMarkup(arc, 'pcb-footprint-arc'),
-                    PcbSvgRenderer.#semanticAttributes(
-                        'arc',
-                        arc,
-                        PcbSvgRenderer.#primitiveIndex(
-                            semanticContext,
-                            'arcs',
-                            arc,
-                            index
-                        ),
-                        semanticContext
-                    )
-                )
-            )
-            .join('')
+        const footprintArcMarkup = PcbSvgRenderer.#renderArcs(
+            footprintPrimitives.arcs,
+            () => 'pcb-footprint-arc',
+            semanticContext
+        )
         const footprintRegionMarkup = footprintPrimitives.regions
             .map((region, index) =>
                 PcbSvgRenderer.#appendSvgAttributes(
@@ -730,20 +702,16 @@ export class PcbSvgRenderer {
                 ),
             semanticContext
         )
-        const arcMarkup = primitives.arcs
-            .map((arc, index) =>
-                PcbSvgRenderer.#renderDetailArc(
+        const arcMarkup = PcbSvgRenderer.#renderArcs(
+            primitives.arcs,
+            (arc) =>
+                PcbSvgRenderer.#detailPrimitiveClass(
+                    'arc',
                     arc,
-                    PcbSvgRenderer.#primitiveIndex(
-                        semanticContext,
-                        'arcs',
-                        arc,
-                        index
-                    ),
                     semanticContext
-                )
-            )
-            .join('')
+                ),
+            semanticContext
+        )
         const regionMarkup = primitives.regions
             .map((region, index) =>
                 PcbSvgRenderer.#renderDetailRegion(
@@ -850,29 +818,43 @@ export class PcbSvgRenderer {
     }
 
     /**
-     * Renders one non-copper arc primitive.
-     * @param {object} arc Arc primitive.
-     * @param {number} index Stable primitive index.
+     * Renders arcs, one element each or joined with their neighbors. Joined
+     * elements have no key of a single arc.
+     * @param {object[]} arcs Arc primitives.
+     * @param {(arc: object) => string} classNameOf Returns the class names of an arc.
      * @param {object} semanticContext Semantic lookup context.
      * @returns {string}
      */
-    static #renderDetailArc(arc, index, semanticContext) {
-        return PcbSvgRenderer.#appendSvgAttributes(
-            PcbArcUtils.buildMarkup(
-                arc,
-                PcbSvgRenderer.#detailPrimitiveClass(
-                    'arc',
-                    arc,
-                    semanticContext
-                )
-            ),
+    static #renderArcs(arcs, classNameOf, semanticContext) {
+        const attributesOf = (arc, index) =>
             PcbSvgRenderer.#semanticAttributes(
                 'arc',
                 arc,
                 index,
                 semanticContext
             )
-        )
+        if (semanticContext.joinTracks) {
+            return PcbArcMarkup.renderJoined(arcs, classNameOf, (arc) =>
+                attributesOf(arc, null)
+            )
+        }
+
+        return arcs
+            .map((arc, index) =>
+                PcbSvgRenderer.#appendSvgAttributes(
+                    PcbArcUtils.buildMarkup(arc, classNameOf(arc)),
+                    attributesOf(
+                        arc,
+                        PcbSvgRenderer.#primitiveIndex(
+                            semanticContext,
+                            'arcs',
+                            arc,
+                            index
+                        )
+                    )
+                )
+            )
+            .join('')
     }
 
     /**

@@ -23,7 +23,7 @@ export class PcbSvgRenderer {
     /**
      * Renders one native Altium PCB document as SVG markup.
      * @param {Record<string, any>} documentModel Native renderer document.
-     * @param {Record<string, any>} [options] Historical renderer options, `includeSemanticMetadata: false` for a drawing without the semantic sidecar, and `joinTracks: true` to draw neighboring tracks of one net as one element.
+     * @param {Record<string, any>} [options] Historical renderer options, `includeSemanticMetadata: false` for a drawing without the semantic sidecar, and `joinTracks: true` to draw neighboring tracks or arcs of one net as one element.
      * @returns {string} Rendered SVG panel markup.
      */
     static render(documentModel, options = {}) {

@@ -2,11 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { PcbJoinedStrokes } from './PcbJoinedStrokes.mjs'
 import { PcbSvgUtils } from './PcbSvgUtils.mjs'
-
-// More tracks hardly save anything, but browsers would paint far parts of a
-// board for each small part of it that is in view.
-const MOST_JOINED_TRACKS = 16
 
 /**
  * Writes straight tracks as SVG elements.
@@ -45,47 +42,25 @@ export class PcbTrackMarkup {
      * @returns {string}
      */
     static renderJoined(tracks, classNameOf, attributesOf) {
-        const elements = []
-        let shared = ''
-        let joined = []
-        const finish = () => {
-            if (joined.length === 1) {
-                elements.push(
-                    '<line' +
-                        shared +
-                        ' ' +
-                        PcbTrackMarkup.#ends(joined[0]) +
-                        ' />'
-                )
-            } else if (joined.length) {
-                elements.push(
-                    '<path' +
-                        shared +
-                        ' fill="none" d="' +
-                        joined.map(PcbTrackMarkup.#way).join('') +
-                        '" />'
-                )
-            }
-            joined = []
-        }
-
-        for (const track of tracks) {
-            const attributes =
+        return PcbJoinedStrokes.render(
+            tracks,
+            (track) =>
                 ' class="' +
                 classNameOf(track) +
                 '" stroke-width="' +
                 PcbTrackMarkup.#width(track) +
                 '"' +
-                attributesOf(track)
-            if (attributes !== shared || joined.length === MOST_JOINED_TRACKS) {
-                finish()
-                shared = attributes
+                attributesOf(track),
+            {
+                wayOf: PcbTrackMarkup.#way,
+                renderSingle: (track, attributes) =>
+                    '<line' +
+                    attributes +
+                    ' ' +
+                    PcbTrackMarkup.#ends(track) +
+                    ' />'
             }
-            joined.push(track)
-        }
-        finish()
-
-        return elements.join('')
+        )
     }
 
     /**
