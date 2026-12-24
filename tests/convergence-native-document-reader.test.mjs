@@ -5,9 +5,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { AltiumNativeDocumentReader } from '../src/convergence/AltiumNativeDocumentReader.mjs'
-import { AltiumSchematicFractionInput } from '../src/convergence/AltiumSchematicFractionInput.mjs'
 import { AltiumSchematicHistoricalSelection } from '../src/convergence/AltiumSchematicHistoricalSelection.mjs'
-import { AltiumSchematicSheetSizeInput } from '../src/convergence/AltiumSchematicSheetSizeInput.mjs'
 import { AltiumSchematicShownPartNormalizer } from '../src/convergence/AltiumSchematicShownPartNormalizer.mjs'
 import { AltiumParser } from '../src/core/altium/AltiumParser.mjs'
 import { SchematicRandomSheetTestFactory } from './core/SchematicRandomSheetTestFactory.mjs'
@@ -61,19 +59,43 @@ function outcome(read) {
 }
 
 /**
- * Verifies that a document reads the same in both readers, down to the order
- * of the keys.
- * @param {string} fileName Source file name.
+ * Reads a sheet with the historical parser. That parser looks for hidden
+ * designators in the text of the whole file, where scattered sectors tear
+ * records apart, so they are taken from a file that keeps its records whole.
  * @param {ArrayBuffer} buffer Document bytes.
+ * @param {ArrayBuffer} whole File with the same records in one piece.
+ * @returns {Record<string, any>} Native renderer model.
+ */
+function historicalSheet(buffer, whole) {
+    const read = (bytes) =>
+        AltiumParser.parseArrayBufferToRendererModel(FILE_NAME, bytes)
+    const model = read(buffer)
+    if (whole === buffer) return model
+
+    const { components } = read(whole).schematic
+
+    for (const [index, component] of model.schematic.components.entries()) {
+        delete component.schematicDesignatorVisible
+        if (components[index].schematicDesignatorVisible === false) {
+            component.schematicDesignatorVisible = false
+        }
+    }
+
+    return model
+}
+
+/**
+ * Verifies that a sheet reads the same in both readers, down to the order
+ * of the keys.
+ * @param {ArrayBuffer} buffer Document bytes.
+ * @param {ArrayBuffer} whole File with the same records in one piece.
  * @returns {Record<string, any> | string} Common outcome.
  */
-function assertSameModel(fileName, buffer) {
+function assertSameSheet(buffer, whole) {
     const bytes = new Uint8Array(buffer).slice()
-    const expected = outcome(() =>
-        AltiumParser.parseArrayBufferToRendererModel(fileName, buffer)
-    )
+    const expected = outcome(() => historicalSheet(buffer, whole))
     const actual = outcome(() =>
-        AltiumNativeDocumentReader.read(fileName, buffer)
+        AltiumNativeDocumentReader.read(FILE_NAME, buffer)
     )
 
     assert.deepEqual(actual, expected)
@@ -81,6 +103,18 @@ function assertSameModel(fileName, buffer) {
     assert.deepEqual(new Uint8Array(buffer), bytes)
 
     return actual
+}
+
+/**
+ * Reads a schematic with its decimals and in the size its record describes,
+ * as the parser does.
+ * @param {ArrayBuffer} buffer Document bytes.
+ * @returns {Record<string, any>} Native document.
+ */
+function readStated(buffer) {
+    return AltiumNativeDocumentReader.read(FILE_NAME, buffer, {
+        isStated: true
+    })
 }
 
 /**
@@ -106,8 +140,14 @@ test('document reader reads random sheets like the historical parser', () => {
     const visibility = new Set()
 
     for (let round = 0; round < 120; round += 1) {
-        for (const buffer of forms(sheets)) {
-            const { schematic } = assertSameModel(FILE_NAME, buffer)
+        const [text, compound, scattered] = forms(sheets)
+
+        for (const [buffer, whole] of [
+            [text, text],
+            [compound, compound],
+            [scattered, compound]
+        ]) {
+            const { schematic } = assertSameSheet(buffer, whole)
 
             for (const [key, value] of Object.entries(schematic)) {
                 if (Object.keys(value).length) filled.add(key)
@@ -337,28 +377,14 @@ test('document reader reads streams that do not divide into frames', () => {
     ])
 })
 
-/**
- * Reads a schematic through the stages that join its decimals and state the
- * size of its sheet, as the parser does.
- * @param {ArrayBuffer} buffer Document bytes.
- * @returns {Record<string, any>} Native document.
- */
-function readThroughInputStages(buffer) {
-    return AltiumSchematicFractionInput.parse(FILE_NAME, buffer, (joined) =>
-        AltiumSchematicSheetSizeInput.parse(FILE_NAME, joined, (stated) =>
-            AltiumNativeDocumentReader.read(FILE_NAME, stated)
-        )
-    )
-}
-
 test('shown parts are the same with and without the choice of the reader', () => {
     const sheets = new SchematicRandomSheetTestFactory(23)
     let changed = 0
 
     for (let round = 0; round < 60; round += 1) {
         const [, buffer] = forms(sheets)
-        const known = readThroughInputStages(buffer)
-        const unknown = readThroughInputStages(buffer)
+        const known = readStated(buffer)
+        const unknown = readStated(buffer)
         const rows = unknown.schematic.ownership.records
 
         // The choice goes to one stage only.
@@ -375,4 +401,64 @@ test('shown parts are the same with and without the choice of the reader', () =>
     }
 
     assert.ok(changed > 10, String(changed))
+})
+
+/**
+ * Verifies the choice between all that a sheet tells and what viewers get:
+ * nothing else changes, and the list of streams keeps the facts that tell
+ * how the owners of the records are counted.
+ */
+test('document reader builds no reports about a sheet for viewers', () => {
+    const sheets = new SchematicRandomSheetTestFactory(47)
+    const reports = [
+        'bindings',
+        'codeSymbols',
+        'connectivityQa',
+        'directiveSemantics',
+        'displayModes',
+        'imageDiagnostics',
+        'implementations',
+        'nativeStreams',
+        'qa'
+    ]
+
+    for (let round = 0; round < 20; round += 1) {
+        for (const buffer of forms(sheets)) {
+            const { schematic, ...complete } = readStated(buffer)
+            const { schematic: seen, ...rest } =
+                AltiumNativeDocumentReader.read(FILE_NAME, buffer, {
+                    isStated: true,
+                    isView: true
+                })
+            const others = Object.fromEntries(
+                Object.entries(schematic).filter(
+                    ([name]) => !reports.includes(name)
+                )
+            )
+
+            assert.deepEqual(rest, complete)
+            assert.deepEqual(
+                Object.fromEntries(
+                    Object.entries(seen).filter(
+                        ([name]) => name !== 'nativeStreams'
+                    )
+                ),
+                others
+            )
+            assert.equal(
+                seen.nativeStreams?.summary.streamCount,
+                schematic.nativeStreams?.summary.streamCount
+            )
+            assert.deepEqual(
+                seen.nativeStreams?.streams.map((stream) => [
+                    stream.sourceStream,
+                    stream.known
+                ]),
+                schematic.nativeStreams?.streams.map((stream) => [
+                    stream.sourceStream,
+                    stream.known
+                ])
+            )
+        }
+    }
 })

@@ -274,6 +274,54 @@ test('owned read model normalizer shares documents without native record streams
 })
 
 /**
+ * Verifies the stages that leave the ownership rows of one schematic alone
+ * share one index of them, and that it ends with their work: another
+ * schematic, other rows, and any later reading get an index of their own.
+ */
+test('native ownership is indexed once for work that keeps its rows', () => {
+    const read = (label) =>
+        Records.schematic(Records.document([Records.part(7, label, 100)]))
+    const schematic = read('A')
+    const other = read('B')
+    const { records } = schematic.ownership
+    const index = AltiumSchematicNativeOwnership.of
+    const shared = AltiumSchematicNativeOwnership.sharing(records, () => {
+        const first = index(schematic)
+
+        assert.equal(index(schematic), first)
+        assert.equal(index({ ...schematic, texts: [] }), first)
+        assert.notEqual(index(other), index(other))
+        assert.notEqual(
+            index({
+                ...schematic,
+                ownership: { ...schematic.ownership, records: [...records] }
+            }),
+            first
+        )
+
+        return first
+    })
+
+    assert.equal(shared.typeOf(2), '1')
+    assert.notEqual(index(schematic), shared)
+    assert.notEqual(index(schematic), index(schematic))
+    assert.throws(
+        () =>
+            AltiumSchematicNativeOwnership.sharing(records, () => {
+                index(schematic)
+                throw new RangeError('The work fails.')
+            }),
+        { name: 'RangeError', message: 'The work fails.' }
+    )
+    assert.notEqual(index(schematic), index(schematic))
+    // A document without ownership rows has nothing to share.
+    assert.equal(
+        AltiumSchematicNativeOwnership.sharing(undefined, () => 'done'),
+        'done'
+    )
+})
+
+/**
  * Verifies the normalized native model stays plain data that can be cloned,
  * with no field view left in a read model.
  */

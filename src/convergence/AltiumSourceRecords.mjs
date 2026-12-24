@@ -62,15 +62,15 @@ export class AltiumSourceRecords {
     }
 
     /**
-     * Returns whether the schematic parser read a record. Its own count
-     * covers the records of both storage forms, as does anything it put on
+     * Returns whether the schematic parser read a record. The ownership rows
+     * cover the records of both storage forms, as does anything it put on
      * the sheet.
      * @param {Record<string, any> | undefined} sheet Native schematic section.
      * @returns {boolean} Whether a record was read.
      */
     static #readSheet(sheet) {
         return (
-            AltiumSourceRecords.#count(sheet?.qa?.summary?.recordCount) > 0 ||
+            AltiumSourceRecords.#hasEntries(sheet?.ownership?.records) ||
             AltiumSourceRecords.#hasContent(sheet)
         )
     }

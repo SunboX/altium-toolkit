@@ -1,9 +1,29 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// What the list of the streams of a sheet tells about them. A drawing needs
+// their names only: they tell how the owners of the records are counted.
+const SHEET_STREAM_FACTS = [
+    'schema',
+    'summary.knownStreamCount',
+    'summary.unknownStreamCount',
+    'summary.consumedStreamCount',
+    'summary.unconsumedStreamCount',
+    'summary.emptyStreamCount',
+    'summary.byteCount',
+    'streams.source',
+    'streams.sourceStorage',
+    'streams.leafName',
+    'streams.byteLength',
+    'streams.consumed',
+    'streams.classification',
+    'streams.checksum'
+].map((name) => `schematic.nativeStreams.${name}`)
+
 // Reports about a document with their numbers in the summary, its raw records,
-// and tables that only repeat the owners of its records. No drawing, 3D view,
-// bill of materials, or exporter reads them.
+// catalogs of what its symbols could show or are linked to, and tables that
+// only repeat the owners of its records. No drawing, 3D view, bill of
+// materials, or exporter reads them.
 const LEFT_OUT = Object.freeze({
     pcb: Object.freeze([
         'summary.routeReviewGroupCount',
@@ -27,9 +47,14 @@ const LEFT_OUT = Object.freeze({
     ]),
     schematic: Object.freeze([
         'schematic.qa',
+        'schematic.connectivityQa',
         'schematic.implementations',
+        'schematic.bindings',
+        'schematic.codeSymbols',
+        'schematic.displayModes',
         'schematic.directiveSemantics',
         'schematic.imageDiagnostics',
+        ...SHEET_STREAM_FACTS,
         'schematic.ownership.hierarchy',
         'schematic.ownership.recordsByRecordIndex',
         'schematic.ownership.recordsByIndexInSheet',

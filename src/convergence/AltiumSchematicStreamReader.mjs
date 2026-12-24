@@ -24,9 +24,10 @@ export class AltiumSchematicStreamReader {
     /**
      * Reads the streams of one document.
      * @param {ArrayBuffer} arrayBuffer Document bytes.
+     * @param {{ isView?: boolean }} [options] Whether the facts about the streams may be missing that viewers do not get.
      * @returns {{ records: { raw: string, fields: Record<string, string | string[]>, sourceStream: string }[], opaqueRecords: Record<string, any>[], nativeStreams: Record<string, any>, embeddedFiles: Record<string, any> } | null} Records and stream lists, or null for a file that keeps no records in streams.
      */
-    static read(arrayBuffer) {
+    static read(arrayBuffer, { isView = false } = {}) {
         if (!SchematicStreamExtractor.isCompoundDocument(arrayBuffer)) {
             return null
         }
@@ -66,7 +67,8 @@ export class AltiumSchematicStreamReader {
             opaqueRecords,
             ...AltiumSchematicStreamReader.#inventories(
                 new Map(names.map((name) => [name, container.getStream(name)])),
-                [RECORD_STREAM, ...auxiliaryNames]
+                [RECORD_STREAM, ...auxiliaryNames],
+                isView
             )
         }
     }
@@ -75,13 +77,23 @@ export class AltiumSchematicStreamReader {
      * Lists the files embedded in a document and all of its streams.
      * @param {Map<string, Uint8Array>} streams Streams by name.
      * @param {string[]} recordStreamNames Names of the record streams.
+     * @param {boolean} isView Whether the list only has to tell the streams.
      * @returns {{ nativeStreams: Record<string, any>, embeddedFiles: Record<string, any> }}
      */
-    static #inventories(streams, recordStreamNames) {
+    static #inventories(streams, recordStreamNames, isView) {
         const embeddedFiles = EmbeddedFileInventoryBuilder.buildFromStreams(
             streams,
             { skipStreamNames: recordStreamNames }
         )
+        if (isView) {
+            return {
+                embeddedFiles,
+                nativeStreams: AltiumSchematicStreamReader.#streamNames(
+                    streams,
+                    recordStreamNames
+                )
+            }
+        }
 
         return {
             embeddedFiles,
@@ -99,6 +111,26 @@ export class AltiumSchematicStreamReader {
                     knownStreamNames: recordStreamNames
                 }
             )
+        }
+    }
+
+    /**
+     * Lists the streams of a document in the form of their inventory, but
+     * without the sums over their bytes. The rows that own the records are
+     * found by the order of the record streams.
+     * @param {Map<string, Uint8Array>} streams Streams by name.
+     * @param {string[]} recordStreamNames Names of the record streams.
+     * @returns {{ summary: { streamCount: number }, streams: { sourceStream: string, known: boolean }[] }}
+     */
+    static #streamNames(streams, recordStreamNames) {
+        return {
+            summary: { streamCount: streams.size },
+            streams: [...streams.keys()]
+                .sort((left, right) => left.localeCompare(right))
+                .map((sourceStream) => ({
+                    sourceStream,
+                    known: recordStreamNames.includes(sourceStream)
+                }))
         }
     }
 

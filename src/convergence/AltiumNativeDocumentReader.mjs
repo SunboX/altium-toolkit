@@ -23,7 +23,7 @@ import { ParserInput } from './ParserInput.mjs'
 
 /**
  * Readers of the document kinds by the suffix of their file names.
- * @type {Map<string, (fileName: string, buffer: ArrayBuffer) => Record<string, any>>}
+ * @type {Map<string, (fileName: string, buffer: ArrayBuffer, options: { isView?: boolean, isStated?: boolean }) => Record<string, any>>}
  */
 const READERS = new Map([
     ['schdoc', AltiumSchematicDocumentReader.read],
@@ -91,13 +91,14 @@ export class AltiumNativeDocumentReader {
      * Reads one document.
      * @param {string} fileName Source file name.
      * @param {ArrayBuffer} buffer Document bytes.
+     * @param {{ isView?: boolean, isStated?: boolean }} [options] How a schematic is read: whether its reports and catalogs may be missing, because viewers do not get them, and whether its numbers are read with their decimals and its sheet in the size its record describes.
      * @returns {Record<string, any>} Native renderer model.
      */
-    static read(fileName, buffer) {
+    static read(fileName, buffer, options = {}) {
         const reader = READERS.get(ParserInput.suffix(fileName))
 
         return reader
-            ? reader(fileName, buffer)
+            ? reader(fileName, buffer, options)
             : AltiumParser.parseArrayBufferToRendererModel(fileName, buffer)
     }
 }

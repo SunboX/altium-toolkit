@@ -11,8 +11,8 @@ import { AltiumCircuitJsonProjection } from './AltiumCircuitJsonProjection.mjs'
 import { AltiumOleInputTailNormalizer } from './AltiumOleInputTailNormalizer.mjs'
 import { AltiumSchematicComponentNameNormalizer } from './AltiumSchematicComponentNameNormalizer.mjs'
 import { AltiumSchematicContactNetNormalizer } from './AltiumSchematicContactNetNormalizer.mjs'
-import { AltiumSchematicFractionInput } from './AltiumSchematicFractionInput.mjs'
 import { AltiumSchematicImageNormalizer } from './AltiumSchematicImageNormalizer.mjs'
+import { AltiumSchematicNativeOwnership } from './AltiumSchematicNativeOwnership.mjs'
 import { AltiumSchematicNetLabelNormalizer } from './AltiumSchematicNetLabelNormalizer.mjs'
 import { AltiumSchematicOwnedReadModelNormalizer } from './AltiumSchematicOwnedReadModelNormalizer.mjs'
 import { AltiumSchematicOwnershipNormalizer } from './AltiumSchematicOwnershipNormalizer.mjs'
@@ -20,7 +20,6 @@ import { AltiumSchematicPinNormalizer } from './AltiumSchematicPinNormalizer.mjs
 import { AltiumSchematicPowerPortDirectionNormalizer } from './AltiumSchematicPowerPortDirectionNormalizer.mjs'
 import { AltiumSchematicReadModelKeyNormalizer } from './AltiumSchematicReadModelKeyNormalizer.mjs'
 import { AltiumSchematicSheetEntryNormalizer } from './AltiumSchematicSheetEntryNormalizer.mjs'
-import { AltiumSchematicSheetSizeInput } from './AltiumSchematicSheetSizeInput.mjs'
 import { AltiumSchematicSheetSizeNormalizer } from './AltiumSchematicSheetSizeNormalizer.mjs'
 import { AltiumSchematicShownPartNormalizer } from './AltiumSchematicShownPartNormalizer.mjs'
 import { AltiumSchematicTextPlacementNormalizer } from './AltiumSchematicTextPlacementNormalizer.mjs'
@@ -45,38 +44,57 @@ export class AltiumDocumentBuilder {
         const buffer = AltiumOleInputTailNormalizer.normalize(
             ParserInput.arrayBuffer(normalized.input.data)
         )
+        const isView = AltiumDocumentBuilder.#isView(normalized.options)
         const parsed = AltiumDocumentBuilder.#parseNative(
             fileName,
             buffer,
             report,
-            { isView: AltiumDocumentBuilder.#isView(normalized.options) }
+            { isView }
         )
         AltiumSourceRecords.assertRead(fileName, buffer, parsed)
-        const native = AltiumSchematicReadModelKeyNormalizer.normalize(
-            AltiumSchematicOwnedReadModelNormalizer.normalize(
-                AltiumSchematicContactNetNormalizer.normalize(
-                    AltiumSchematicSheetEntryNormalizer.normalize(
-                        AltiumSchematicNetLabelNormalizer.normalize(
-                            AltiumSchematicPinNormalizer.normalize(
-                                AltiumSchematicPowerPortDirectionNormalizer.normalize(
-                                    AltiumSchematicTextPlacementNormalizer.normalize(
-                                        AltiumSchematicComponentNameNormalizer.normalize(
-                                            AltiumSchematicOwnershipNormalizer.normalize(
-                                                AltiumSchematicImageNormalizer.normalize(
-                                                    AltiumSchematicShownPartNormalizer.normalize(
-                                                        parsed
-                                                    )
-                                                )
-                                            )
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
+
+        return AltiumSchematicNativeOwnership.sharing(
+            parsed.schematic?.ownership?.records,
+            () =>
+                AltiumDocumentBuilder.#project(
+                    AltiumDocumentBuilder.#normalize(parsed, isView),
+                    report
                 )
-            )
         )
+    }
+
+    /**
+     * Settles what a schematic shows and how its objects are linked, one
+     * stage after the other.
+     * @param {Record<string, any>} parsed Native renderer model as it was read.
+     * @param {boolean} isView Whether only viewers get the model.
+     * @returns {Record<string, any>} Native renderer model.
+     */
+    static #normalize(parsed, isView) {
+        return [
+            AltiumSchematicShownPartNormalizer,
+            AltiumSchematicImageNormalizer,
+            // It only fills the tables that viewers do not get.
+            ...(isView ? [] : [AltiumSchematicOwnershipNormalizer]),
+            AltiumSchematicComponentNameNormalizer,
+            AltiumSchematicTextPlacementNormalizer,
+            AltiumSchematicPowerPortDirectionNormalizer,
+            AltiumSchematicPinNormalizer,
+            AltiumSchematicNetLabelNormalizer,
+            AltiumSchematicSheetEntryNormalizer,
+            AltiumSchematicContactNetNormalizer,
+            AltiumSchematicOwnedReadModelNormalizer,
+            AltiumSchematicReadModelKeyNormalizer
+        ].reduce((document, stage) => stage.normalize(document), parsed)
+    }
+
+    /**
+     * Projects a native model to CircuitJSON.
+     * @param {Record<string, any>} native Native renderer model.
+     * @param {Function} [report] Active document phase observer.
+     * @returns {{ native: Record<string, any>, model: object[], nativeSidecarCount: number }} Decoded source data.
+     */
+    static #project(native, report) {
         report?.('adapt')
         const adapted = CircuitJsonModelAdapter.fromRendererModel(
             AltiumPcbTrackProjection.withFirstTrack(native)
@@ -101,8 +119,8 @@ export class AltiumDocumentBuilder {
     }
 
     /**
-     * Runs the historical parser on a document that states its numbers and
-     * its sheet the way that parser reads them.
+     * Reads the native document, a schematic on the sheet that its record
+     * describes.
      * @param {string} fileName Source file name.
      * @param {ArrayBuffer} buffer Document bytes.
      * @param {Function | undefined} report Active document phase observer.
@@ -111,18 +129,11 @@ export class AltiumDocumentBuilder {
      */
     static #parseNative(fileName, buffer, report, options) {
         return AltiumSchematicSheetSizeNormalizer.normalize(
-            AltiumSchematicFractionInput.parse(fileName, buffer, (joined) =>
-                AltiumSchematicSheetSizeInput.parse(
-                    fileName,
-                    joined,
-                    (stated) =>
-                        AltiumPcbBodyRecordReader.parseDocument(
-                            fileName,
-                            stated,
-                            report,
-                            options
-                        )
-                )
+            AltiumPcbBodyRecordReader.parseDocument(
+                fileName,
+                buffer,
+                report,
+                options
             )
         )
     }

@@ -1,32 +1,27 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { AltiumRecordReader } from './AltiumRecordReader.mjs'
-import { AltiumRecordTexts } from './AltiumRecordTexts.mjs'
-
-const LINE_BREAKS = /[\r\n]/gu
 const PART_RECORD = '1'
 const DESIGNATOR = 'designator'
-// Texts that can hold a placed part or a designator. No other record says
-// anything here, so all others stay unread.
-const RELEVANT_TEXT = /RECORD[\t ]*=[\t ]*1[\t ]*(?:\||$)|designator/iu
 
 /**
  * Marks the placed parts of a schematic whose designators are hidden, the
- * way the historical resolver finds them: in the printable text of the whole
- * file, by the designators that stand between one part and the next.
+ * way the historical resolver decides it: by the designators that stand
+ * between one part and the next. That resolver looks for them in the
+ * printable text of the whole file. Here they come from the records, which
+ * are read already and stay whole wherever the file keeps their bytes.
  */
 export class AltiumSchematicHiddenDesignators {
     /**
      * Marks the parts of a schematic in place.
      * @param {{ uniqueId?: string, schematicDesignatorVisible?: boolean }[]} components Placed parts of the model.
-     * @param {ArrayBuffer} arrayBuffer Document bytes.
+     * @param {{ fields: Record<string, string | string[]> }[]} records Records in file order.
      * @returns {void}
      */
-    static mark(components, arrayBuffer) {
+    static mark(components, records) {
         if (!components.length) return
 
-        const hidden = AltiumSchematicHiddenDesignators.#uniqueIds(arrayBuffer)
+        const hidden = AltiumSchematicHiddenDesignators.#uniqueIds(records)
 
         for (const component of components) {
             if (hidden.has(String(component.uniqueId || ''))) {
@@ -37,18 +32,14 @@ export class AltiumSchematicHiddenDesignators {
 
     /**
      * Collects the parts of which every designator is hidden.
-     * @param {ArrayBuffer} arrayBuffer Document bytes.
+     * @param {{ fields: Record<string, string | string[]> }[]} records Records in file order.
      * @returns {Set<string>} Unique ids.
      */
-    static #uniqueIds(arrayBuffer) {
+    static #uniqueIds(records) {
         const field = AltiumSchematicHiddenDesignators.#field
         const parts = []
 
-        for (const text of AltiumRecordTexts.read(arrayBuffer)) {
-            if (!RELEVANT_TEXT.test(text.replace(LINE_BREAKS, ''))) continue
-
-            const { fields } = AltiumRecordReader.readRecord(text)
-
+        for (const { fields } of records) {
             if (field(fields, 'RECORD') === PART_RECORD) {
                 parts.push({
                     uniqueId:

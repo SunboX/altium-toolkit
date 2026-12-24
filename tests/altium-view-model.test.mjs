@@ -12,6 +12,7 @@ import {
 } from '../src/extensions.mjs'
 import { Parser } from '../src/parser.mjs'
 import { ProjectLoader } from '../src/project.mjs'
+import { SchematicRandomSheetTestFactory } from './core/SchematicRandomSheetTestFactory.mjs'
 import { FakePcbBoard } from './helpers/FakePcbBoard.mjs'
 import { FakeRegions } from './helpers/FakeRegions.mjs'
 
@@ -47,9 +48,29 @@ const OUTLINE = FakePcbBoard.contour([
 ])
 const SHEET_REPORTS = [
     'qa',
+    'connectivityQa',
     'implementations',
     'directiveSemantics',
-    'imageDiagnostics'
+    'imageDiagnostics',
+    'bindings',
+    'codeSymbols',
+    'displayModes'
+]
+const STREAM_FACTS = [
+    'schema',
+    'summary.knownStreamCount',
+    'summary.unknownStreamCount',
+    'summary.consumedStreamCount',
+    'summary.unconsumedStreamCount',
+    'summary.emptyStreamCount',
+    'summary.byteCount',
+    'streams.source',
+    'streams.sourceStorage',
+    'streams.leafName',
+    'streams.byteLength',
+    'streams.consumed',
+    'streams.classification',
+    'streams.checksum'
 ]
 const OWNER_TABLES = [
     'hierarchy',
@@ -58,6 +79,11 @@ const OWNER_TABLES = [
     'childrenByParentKey',
     'parentsByChildKey'
 ]
+const SHEET_OMITTED = [
+    ...SHEET_REPORTS.map((name) => `schematic.${name}`),
+    ...STREAM_FACTS.map((name) => `schematic.nativeStreams.${name}`),
+    ...OWNER_TABLES.map((name) => `schematic.ownership.${name}`)
+].toSorted()
 
 /**
  * Creates a made-up board with one part.
@@ -227,6 +253,52 @@ function viewOf(native) {
 }
 
 /**
+ * Verifies viewers get the same sheet as everyone, only without reports.
+ * @param {Record<string, any>} view Document with the view model.
+ * @param {Record<string, any>} native Document with the native model.
+ * @returns {void}
+ */
+function assertSheetView(view, native) {
+    const complete = AltiumExtensionResolver.nativeModel(native)
+    const reduced = AltiumExtensionResolver.nativeModel(view)
+    const { nativeStreams, ownership } = complete.schematic
+
+    assert.deepEqual(reduced, {
+        ...complete,
+        schematic: {
+            ...without(complete.schematic, SHEET_REPORTS),
+            ...(nativeStreams
+                ? {
+                      nativeStreams: {
+                          summary: {
+                              streamCount: nativeStreams.summary.streamCount
+                          },
+                          streams: nativeStreams.streams.map(
+                              ({ known, sourceStream }) => ({
+                                  known,
+                                  sourceStream
+                              })
+                          )
+                      }
+                  }
+                : {}),
+            ownership: without(ownership, OWNER_TABLES)
+        }
+    })
+    assert.deepEqual(
+        view.extensions.altium.$meta.omitted.toSorted(),
+        SHEET_OMITTED
+    )
+    assert.deepEqual(view.model, native.model)
+    assert.deepEqual(view.assets, native.assets)
+    assert.deepEqual(view.diagnostics, native.diagnostics)
+    assert.equal(
+        SchematicSvgRenderer.render(reduced),
+        SchematicSvgRenderer.render(complete)
+    )
+}
+
+/**
  * Leaves out the message about the source records.
  * @param {{ message: string }[]} diagnostics Messages about a document.
  * @returns {{ message: string }[]}
@@ -302,29 +374,42 @@ test('the view model of a board names what it lacks', () => {
 test('the view model of a sheet is the native model without reports', () => {
     const native = Parser.parse(createSheet(), { extensions: NATIVE })
     const view = Parser.parse(createSheet(), { extensions: VIEW })
-    const complete = AltiumExtensionResolver.nativeModel(native)
-    const reduced = AltiumExtensionResolver.nativeModel(view)
+    const { schematic } = AltiumExtensionResolver.nativeModel(native)
 
-    for (const name of SHEET_REPORTS) {
-        assert.ok(Object.hasOwn(complete.schematic, name), name)
-    }
-    assert.ok(complete.schematic.ownership.records.length > 0)
-    assert.deepEqual(reduced, {
-        ...complete,
-        schematic: {
-            ...without(complete.schematic, SHEET_REPORTS),
-            ownership: without(complete.schematic.ownership, OWNER_TABLES)
+    assert.ok(schematic.ownership.records.length > 0)
+    assertSheetView(view, native)
+})
+
+test('random sheets look the same in the view model and in the native model', () => {
+    const sheets = new SchematicRandomSheetTestFactory(83)
+    const present = new Set()
+
+    for (let round = 0; round < 24; round += 1) {
+        const records = sheets.records()
+
+        for (const data of [
+            SchematicRandomSheetTestFactory.text(records),
+            SchematicRandomSheetTestFactory.compound(records),
+            SchematicRandomSheetTestFactory.compound(records, {
+                scattered: true
+            })
+        ]) {
+            const input = { fileName: 'made.SchDoc', data }
+            const native = Parser.parse(input, { extensions: NATIVE })
+
+            assertSheetView(Parser.parse(input, { extensions: VIEW }), native)
+            for (const name of Object.keys(
+                AltiumExtensionResolver.nativeModel(native).schematic
+            )) {
+                present.add(name)
+            }
         }
-    })
-    assert.deepEqual(view.extensions.altium.$meta.omitted, [
-        ...SHEET_REPORTS.map((name) => `schematic.${name}`),
-        ...OWNER_TABLES.map((name) => `schematic.ownership.${name}`)
-    ])
-    assert.deepEqual(view.model, native.model)
-    assert.equal(
-        SchematicSvgRenderer.render(reduced),
-        SchematicSvgRenderer.render(complete)
-    )
+    }
+
+    // The sheets are of no use unless they have all that viewers do not get.
+    for (const name of [...SHEET_REPORTS, 'nativeStreams']) {
+        assert.ok(present.has(name), name)
+    }
 })
 
 test('the complete native model wins over the view model', () => {

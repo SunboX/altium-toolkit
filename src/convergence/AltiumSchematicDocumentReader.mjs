@@ -36,6 +36,7 @@ import { AltiumSchematicHiddenDesignators } from './AltiumSchematicHiddenDesigna
 import { AltiumSchematicHistoricalSelection } from './AltiumSchematicHistoricalSelection.mjs'
 import { AltiumSchematicOwnershipRows } from './AltiumSchematicOwnershipRows.mjs'
 import { AltiumSchematicRecordRows } from './AltiumSchematicRecordRows.mjs'
+import { AltiumSchematicStatedRecords } from './AltiumSchematicStatedRecords.mjs'
 import { AltiumSchematicStreamReader } from './AltiumSchematicStreamReader.mjs'
 
 const {
@@ -65,13 +66,23 @@ export class AltiumSchematicDocumentReader {
      * Reads one schematic.
      * @param {string} fileName Source file name.
      * @param {ArrayBuffer} arrayBuffer Document bytes.
+     * @param {{ isView?: boolean, isStated?: boolean }} [options] Whether the reports and catalogs may be missing, because viewers do not get them, and whether numbers are read with their decimals and the sheet in the size its record describes. The historical parser does neither.
      * @returns {Record<string, any>} Native renderer model.
      */
-    static read(fileName, arrayBuffer) {
-        const streams = AltiumSchematicStreamReader.read(arrayBuffer)
-        const records = (
+    static read(
+        fileName,
+        arrayBuffer,
+        { isView = false, isStated = false } = {}
+    ) {
+        const streams = AltiumSchematicStreamReader.read(arrayBuffer, {
+            isView
+        })
+        const storedRecords = (
             streams?.records || AltiumRecordReader.read(arrayBuffer)
         ).map((record, recordIndex) => ({ ...record, recordIndex }))
+        const records = isStated
+            ? AltiumSchematicStatedRecords.of(storedRecords)
+            : storedRecords
         const partRecords = records.filter(
             ({ fields }) => getField(fields, 'RECORD') === PART_RECORD
         )
@@ -87,7 +98,10 @@ export class AltiumSchematicDocumentReader {
             ({ fields }) => selection.draws(fields),
             selection.activeParts
         )
-        const sidecars = AltiumSchematicDocumentReader.#sidecars(records)
+        const sidecars = AltiumSchematicDocumentReader.#sidecars(
+            records,
+            isView
+        )
         const storedSheet = AltiumSchematicDocumentReader.#storedSheet(
             sheetRecord?.fields,
             drawing
@@ -106,7 +120,8 @@ export class AltiumSchematicDocumentReader {
             records,
             drawing,
             components,
-            sidecars
+            sidecars,
+            isView
         )
         const sheet = AltiumSchematicDocumentReader.#fittedSheet(
             storedSheet,
@@ -119,7 +134,7 @@ export class AltiumSchematicDocumentReader {
             arrayBuffer,
             streams
         )
-        const ownership = AltiumSchematicOwnershipRows.of(records)
+        const ownership = AltiumSchematicOwnershipRows.of(storedRecords)
         const document = AltiumSchematicDocumentReader.#document(fileName, {
             records,
             ownership,
@@ -130,10 +145,16 @@ export class AltiumSchematicDocumentReader {
             components,
             objects,
             sheet,
-            files
+            files,
+            isView
         })
 
         AltiumSchematicHistoricalSelection.keep(ownership.records, selection)
+
+        AltiumSchematicHiddenDesignators.mark(
+            document.schematic.components,
+            records
+        )
 
         return AltiumSchematicDocumentReader.#finished(document, arrayBuffer)
     }
@@ -141,23 +162,29 @@ export class AltiumSchematicDocumentReader {
     /**
      * Reads the facts of a schematic that are not drawn from their records.
      * @param {{ fields: Record<string, string | string[]>, recordIndex: number }[]} records Records in file order.
+     * @param {boolean} isView Whether only viewers get the model.
      * @returns {Record<string, any>} Facts by their key in the model, null for what the schematic does not have.
      */
-    static #sidecars(records) {
+    static #sidecars(records, isView) {
+        const viewed = {
+            harnesses: SchematicHarnessParser.parse(records),
+            crossSheetConnectors:
+                SchematicCrossSheetConnectorParser.parse(records),
+            repeatedChannels: SchematicRepeatedChannelParser.parse(records)
+        }
+        if (isView) return viewed
+
         const implementations = SchematicImplementationParser.parse(records)
 
         return {
-            harnesses: SchematicHarnessParser.parse(records),
+            ...viewed,
             implementations,
             codeSymbols: SchematicCodeSymbolParser.parse(records),
             displayModes: SchematicDisplayModeCatalogParser.parse(records),
             bindings: SchematicBindingProvenanceParser.parse(
                 records,
                 implementations
-            ),
-            crossSheetConnectors:
-                SchematicCrossSheetConnectorParser.parse(records),
-            repeatedChannels: SchematicRepeatedChannelParser.parse(records)
+            )
         }
     }
 
@@ -298,9 +325,10 @@ export class AltiumSchematicDocumentReader {
      * @param {Record<string, any>} drawing Drawing rows; the pin rows change in place.
      * @param {Record<string, any>[]} components Placed parts.
      * @param {Record<string, any>} sidecars Facts that are not drawn.
+     * @param {boolean} isView Whether only viewers get the model.
      * @returns {Record<string, any>}
      */
-    static #objects(records, drawing, components, sidecars) {
+    static #objects(records, drawing, components, sidecars, isView) {
         const { rows, ports, junctions, drawn } = drawing
         const directiveRecords = []
         const crossRecords = []
@@ -337,8 +365,9 @@ export class AltiumSchematicDocumentReader {
                 SchematicDirectiveParser.parseSchematicDirectives(
                     directiveRecords
                 ),
-            directiveSemantics:
-                SchematicDirectiveParser.parseDirectiveSemantics(records),
+            directiveSemantics: isView
+                ? null
+                : SchematicDirectiveParser.parseDirectiveSemantics(records),
             crosses: SchematicPinParser.parseSchematicCrosses(crossRecords),
             sheetSymbols: sheetSymbols.map(
                 ({ sourceRecordIndex, indexInSheet, ...sheetSymbol }) =>
@@ -444,7 +473,9 @@ export class AltiumSchematicDocumentReader {
                 pies: rows.pies,
                 ieeeSymbols: rows.ieeeSymbols,
                 directives: objects.directives,
-                directiveSemantics: objects.directiveSemantics,
+                ...AltiumSchematicDocumentReader.#present({
+                    directiveSemantics: objects.directiveSemantics
+                }),
                 texts: rows.texts,
                 textFrames: rows.textFrames,
                 ...(hyperlinks.length ? { hyperlinks } : {}),
@@ -457,9 +488,14 @@ export class AltiumSchematicDocumentReader {
                 junctions,
                 busEntries: objects.busEntries,
                 images: files.images,
-                imageDiagnostics: SchematicImageDiagnosticsBuilder.build({
-                    images: files.images
-                }),
+                ...(parts.isView
+                    ? {}
+                    : {
+                          imageDiagnostics:
+                              SchematicImageDiagnosticsBuilder.build({
+                                  images: files.images
+                              })
+                      }),
                 ...(files.thumbnails.length
                     ? { thumbnails: files.thumbnails }
                     : {}),
@@ -482,25 +518,40 @@ export class AltiumSchematicDocumentReader {
                     nativeStreams,
                     opaqueRecords: opaqueRecords.length ? opaqueRecords : null
                 }),
-                qa: SchematicQaReportBuilder.build({
-                    records,
-                    sheet,
-                    lines: rows.lines,
-                    texts: rows.texts
-                }),
-                connectivityQa: AltiumSchematicConnectivityReport.build({
-                    nets: objects.nets,
-                    lines: rows.lines,
-                    texts: rows.texts,
-                    pins: rows.pins,
-                    ports,
-                    junctions,
-                    sheetEntries: objects.sheetEntries,
-                    harnesses: sidecars.harnesses
-                })
+                ...(parts.isView
+                    ? {}
+                    : AltiumSchematicDocumentReader.#reports(parts))
             },
             bom
         })
+    }
+
+    /**
+     * Builds the reports about a schematic.
+     * @param {Record<string, any>} parts Everything that was read.
+     * @returns {{ qa: Record<string, any>, connectivityQa: Record<string, any> }}
+     */
+    static #reports({ records, sheet, drawing, objects, sidecars }) {
+        const { rows, ports, junctions } = drawing
+
+        return {
+            qa: SchematicQaReportBuilder.build({
+                records,
+                sheet,
+                lines: rows.lines,
+                texts: rows.texts
+            }),
+            connectivityQa: AltiumSchematicConnectivityReport.build({
+                nets: objects.nets,
+                lines: rows.lines,
+                texts: rows.texts,
+                pins: rows.pins,
+                ports,
+                junctions,
+                sheetEntries: objects.sheetEntries,
+                harnesses: sidecars.harnesses
+            })
+        }
     }
 
     /**
@@ -510,11 +561,6 @@ export class AltiumSchematicDocumentReader {
      * @returns {Record<string, any>}
      */
     static #finished(document, arrayBuffer) {
-        AltiumSchematicHiddenDesignators.mark(
-            document.schematic.components,
-            arrayBuffer
-        )
-
         return AltiumSchematicPackedImageResolver.hydrate(
             AltiumSchematicFreeGraphicStrokeNormalizer.normalize(
                 AltiumSchematicSheetBoundsNormalizer.normalize(

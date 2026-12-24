@@ -32,6 +32,13 @@ const SOLE_OWNER_TYPES = Object.freeze({
  * historical parsers one owner at a time.
  */
 export class AltiumSchematicNativeOwnership {
+    /**
+     * Indexes of the record sequences that do not change for now, null until
+     * one is asked for.
+     * @type {WeakMap<object[], AltiumSchematicNativeOwnership | null>}
+     */
+    static #shared = new WeakMap()
+
     /** @type {Record<string, any>[]} */
     #records
 
@@ -55,6 +62,25 @@ export class AltiumSchematicNativeOwnership {
     constructor(records, links) {
         this.#records = records
         this.#links = links
+    }
+
+    /**
+     * Runs work whose steps all leave the ownership rows of one schematic as
+     * they are, so that they share one index of these rows.
+     * @template T
+     * @param {Record<string, any>[] | undefined} records Ownership rows.
+     * @param {() => T} work Work on the schematic.
+     * @returns {T} Result of the work.
+     */
+    static sharing(records, work) {
+        if (!Array.isArray(records)) return work()
+
+        AltiumSchematicNativeOwnership.#shared.set(records, null)
+        try {
+            return work()
+        } finally {
+            AltiumSchematicNativeOwnership.#shared.delete(records)
+        }
     }
 
     /**
@@ -88,12 +114,21 @@ export class AltiumSchematicNativeOwnership {
             return null
         }
 
-        return new AltiumSchematicNativeOwnership(
-            schematic.ownership.records,
+        const { records } = schematic.ownership
+        const known = AltiumSchematicNativeOwnership.#shared.get(records)
+        if (known) return known
+
+        const ownership = new AltiumSchematicNativeOwnership(
+            records,
             AltiumSchematicOwnerIndexResolver.resolveSchematicOwnerLinks(
                 schematic
             )
         )
+        if (known === null) {
+            AltiumSchematicNativeOwnership.#shared.set(records, ownership)
+        }
+
+        return ownership
     }
 
     /**

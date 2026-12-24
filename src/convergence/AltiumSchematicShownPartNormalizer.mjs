@@ -9,7 +9,7 @@ import { AltiumSchematicHistoricalSelection } from './AltiumSchematicHistoricalS
 import { AltiumSchematicPartOwners } from './AltiumSchematicPartOwners.mjs'
 import { AltiumSchematicRecordRows } from './AltiumSchematicRecordRows.mjs'
 import { AltiumSchematicSheetFormat } from './AltiumSchematicSheetFormat.mjs'
-import { AltiumSchematicSheetSizeInput } from './AltiumSchematicSheetSizeInput.mjs'
+import { AltiumSchematicStatedRecords } from './AltiumSchematicStatedRecords.mjs'
 
 const { getField, parseNumericField } = ParserUtils
 // Row lists of the model that hold what the records of a part draw.
@@ -145,7 +145,7 @@ export class AltiumSchematicShownPartNormalizer {
     /**
      * Gives the ways the historical parser may have read the records, one by
      * one: with the decimals of numbers joined or as stored, and with the
-     * sheet record as the input stage stated it or as stored. Readings that
+     * sheet record stating the size of its sheet or as stored. Readings that
      * read alike come once.
      * @param {Record<string, any>[]} records Ownership rows in file order.
      * @returns {Generator<{ fields: Record<string, string | string[]>, recordIndex: number }[]>}
@@ -161,7 +161,7 @@ export class AltiumSchematicShownPartNormalizer {
         const stated =
             sheet < 0
                 ? null
-                : AltiumSchematicSheetSizeInput.statedFields(stored[sheet])
+                : AltiumSchematicStatedRecords.sheetFields(stored[sheet])
         const read = (fields, sheetFields) =>
             records.map((record, index) => ({
                 fields: AltiumRecordFieldView.of(

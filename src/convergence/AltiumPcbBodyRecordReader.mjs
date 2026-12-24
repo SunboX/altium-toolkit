@@ -36,7 +36,7 @@ export class AltiumPcbBodyRecordReader {
      * @param {string} fileName Source filename.
      * @param {ArrayBuffer} buffer Document bytes.
      * @param {Function} [report] Active document phase observer.
-     * @param {{ isView?: boolean }} [options] Whether the reports about a board may be missing, because viewers do not get them.
+     * @param {{ isView?: boolean }} [options] Whether the reports about a document may be missing, because viewers do not get them.
      * @returns {object} Native document.
      */
     static parseDocument(fileName, buffer, report, { isView = false } = {}) {
@@ -46,7 +46,10 @@ export class AltiumPcbBodyRecordReader {
             !textStreams &&
             !(isBoard && PcbStreamExtractor.isCompoundDocument(buffer))
         ) {
-            const document = AltiumNativeDocumentReader.read(fileName, buffer)
+            const document = AltiumNativeDocumentReader.read(fileName, buffer, {
+                isView,
+                isStated: true
+            })
             AltiumPcbComponentComments.apply(document.pcb?.components)
             return document
         }

@@ -121,11 +121,13 @@ tables: on boards `rawRecords`, `nativeStreams`, `componentPrimitives`,
 `routeAnalysis`, `maskPaste`, `reviewMetadata`, `footprintExtractionManifest`,
 `bomProfile`, `embeddedModelIntegrity`, `ownership`, the `effectiveMaskPaste` of
 pads and vias, and the numbers of these reports in the `summary`; on sheets
-`qa`, `implementations`, `directiveSemantics`, `imageDiagnostics`, and the
-lookup tables of `ownership`, whose `records` stay. Messages with large boards
-get up to 40 percent smaller that way. The reports of a board are not even
-built, and only those source records are read that the model needs, which more
-than halves the time to read a large board. The result also lacks the message
+`qa`, `connectivityQa`, `implementations`, `bindings`, `codeSymbols`,
+`displayModes`, `directiveSemantics`, `imageDiagnostics`, everything but the
+names in `nativeStreams`, and the lookup tables of `ownership`, whose `records`
+stay. Messages with large boards get up to 40 percent smaller that way. These
+reports are not even built, and only those source records of a board are read
+that the model needs. That saves a fifth to almost half of the time that the
+complete model of a large document takes. The result also lacks the message
 that counts the source records, because it holds none. `$meta.omitted` names the
 missing parts, and `AltiumExtensionResolver.nativeModel(document)` returns this
 model like the complete one. If both ids are selected, the result holds the
