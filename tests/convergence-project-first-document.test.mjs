@@ -121,7 +121,9 @@ function names(project) {
     return project.documents.map((document) => document.source.fileName)
 }
 
-test('a viewer has one file read first without changing the project', async () => {
+test('a viewer has one file read first without changing the project', async (t) => {
+    // Sheets can show the time at which they were read.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 5) })
     const plain = await ProjectLoader.loadAsync(entriesOf(projectFiles()), VIEW)
     for (const name of [BOARD, FIRST_SHEET, SECOND_SHEET, PROJECT]) {
         const { option, offered, seen } = viewer(name)

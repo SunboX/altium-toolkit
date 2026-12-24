@@ -73,6 +73,10 @@ test('PcbScene3dBuilder exposes Altium silkscreen drill cutouts', () => {
         }),
         'Expected the slotted through-hole pad to produce a long cutout'
     )
+    // A copy of the scene for another thread contains shared contours once.
+    topSilkscreen.drillCutouts.forEach((cutout, index) =>
+        assert.equal(cutout, bottomSilkscreen.drillCutouts[index])
+    )
 })
 
 /**

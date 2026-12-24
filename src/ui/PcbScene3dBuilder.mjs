@@ -135,6 +135,12 @@ export class PcbScene3dBuilder {
             components,
             componentBodyModels
         )
+        // Drills go through the whole board. Both sides share their contours, so
+        // a message between threads contains them once.
+        const drillCutouts = PcbScene3dDrillCutoutBuilder.buildCutouts(
+            pads,
+            vias
+        )
         const topSilkscreen = PcbScene3dBuilder.#buildSilkscreenSide(
             primitiveLayers,
             fills,
@@ -144,8 +150,7 @@ export class PcbScene3dBuilder {
             silkscreenRegions,
             boardOutline,
             'top',
-            pads,
-            vias
+            drillCutouts
         )
         const bottomSilkscreen = PcbScene3dBuilder.#buildSilkscreenSide(
             primitiveLayers,
@@ -156,8 +161,7 @@ export class PcbScene3dBuilder {
             silkscreenRegions,
             boardOutline,
             'bottom',
-            pads,
-            vias
+            drillCutouts
         )
 
         PcbScene3dBuilder.#applySilkscreenAppearance(
@@ -2226,8 +2230,7 @@ export class PcbScene3dBuilder {
      * @param {{ points?: object[], holes?: object[][], layerCode?: number, layerId?: number }[]} regions
      * @param {{ minX?: number, minY?: number, widthMil?: number, heightMil?: number }} boardOutline
      * @param {'top' | 'bottom'} side
-     * @param {{ x?: number, y?: number, holeDiameter?: number, drillDiameter?: number, holeSlotLength?: number, slotLength?: number, rotation?: number, holeRotation?: number }[]} pads
-     * @param {{ x?: number, y?: number, holeDiameter?: number, drillDiameter?: number }[]} vias
+     * @param {{ x: number, y: number, bounds: { minX: number, minY: number, maxX: number, maxY: number }, points: { x: number, y: number }[] }[]} drillCutouts
      * @returns {{ fills: object[], tracks: object[], arcs: object[], regions: object[], texts: object[], nativeTextKnockouts: boolean }}
      */
     static #buildSilkscreenSide(
@@ -2239,8 +2242,7 @@ export class PcbScene3dBuilder {
         regions,
         boardOutline,
         side,
-        pads,
-        vias
+        drillCutouts
     ) {
         const normalized = PcbEdgeFacingGlyphNormalizer.normalize(
             PcbFootprintPrimitiveSelector.select(
@@ -2264,11 +2266,6 @@ export class PcbScene3dBuilder {
                 arcs: normalized.arcs
             },
             boardOutline
-        )
-
-        const drillCutouts = PcbScene3dDrillCutoutBuilder.buildCutouts(
-            pads,
-            vias
         )
 
         return {

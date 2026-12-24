@@ -468,7 +468,9 @@ test('a project resolves its strings in the view model', () => {
     }
 })
 
-test('a transferred result has the same content with open source data', () => {
+test('a transferred result has the same content with open source data', (t) => {
+    // Sheets can show the time at which they were read.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 5) })
     const { data, fileName } = createSheet()
     const board = createBoard()
     const entries = [
