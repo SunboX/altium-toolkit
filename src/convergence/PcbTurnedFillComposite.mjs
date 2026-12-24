@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { PcbLayerIdCodec } from '../core/altium/PcbLayerIdCodec.mjs'
 import { PcbSvgUtils } from '../ui/PcbSvgUtils.mjs'
 import { AltiumPcbFillCorners } from './AltiumPcbFillCorners.mjs'
+import { PcbLayerViewPrimitives } from './PcbLayerViewPrimitives.mjs'
 import { SvgElementEditor } from './SvgElementEditor.mjs'
 
 const FILL_START = ' data-element-key="pcb-fill-'
@@ -24,7 +24,7 @@ export class PcbTurnedFillComposite {
      */
     static apply(markup, documentModel, layerView) {
         const turned = new Map()
-        for (const [index, fill] of PcbTurnedFillComposite.#drawnFills(
+        for (const [index, fill] of PcbLayerViewPrimitives.select(
             documentModel?.pcb?.fills || [],
             layerView
         ).entries()) {
@@ -43,48 +43,6 @@ export class PcbTurnedFillComposite {
                   )
                 : element
         })
-    }
-
-    /**
-     * Lists the fills in the order of their numbers in the markup. A drawing
-     * of a single layer numbers the fills of this layer on their own.
-     * @param {Record<string, any>[]} fills Fills of the board.
-     * @param {Record<string, any>} [layerView] The only drawn layer, if any.
-     * @returns {Record<string, any>[]}
-     */
-    static #drawnFills(fills, layerView) {
-        if (!layerView) return fills
-
-        const layerId = PcbTurnedFillComposite.#firstNumber([
-            layerView.layerId,
-            layerView.layerCode,
-            layerView.id,
-            layerView.index
-        ])
-        // Stacks of later Altium versions name layers by saved identifiers,
-        // fills by the short ones.
-        const legacyLayerId =
-            PcbTurnedFillComposite.#firstNumber([
-                layerView.legacyLayerId,
-                layerView.legacyId
-            ]) ?? PcbLayerIdCodec.legacyLayerIdFromV7SaveId(layerId)
-
-        return fills.filter((fill) => {
-            const id = PcbTurnedFillComposite.#firstNumber([
-                fill?.layerId,
-                fill?.layerCode
-            ])
-            return id !== undefined && [layerId, legacyLayerId].includes(id)
-        })
-    }
-
-    /**
-     * Finds the first finite number, as the historical renderer does.
-     * @param {unknown[]} values Candidates.
-     * @returns {number | undefined}
-     */
-    static #firstNumber(values) {
-        return values.map(Number).find(Number.isFinite)
     }
 
     /**

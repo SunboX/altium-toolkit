@@ -124,6 +124,11 @@ export class AltiumPcbTextRecords {
     /** Resolves the text role independently of the selected stroke font. */
     static #annotation(text, view, start, size, owners) {
         const { role, isComment, isDesignator, isPlaceholder, ...result } = text
+        // Letters keep this far away from an edge of their filled area that
+        // they are aligned to.
+        if (size >= 137) {
+            result.textOffsetMil = view.getInt32(start + 133, true) / 10000
+        }
         // The extended Texts6 tail distinguishes an automatic string envelope
         // from the user-sized rectangle of a text frame.
         if (size >= 240) {

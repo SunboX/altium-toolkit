@@ -5,6 +5,7 @@ import { PcbSvgRenderer as LegacyPcbSvgRenderer } from '../ui/PcbSvgRenderer.mjs
 import { PcbArcComposite } from './PcbArcComposite.mjs'
 import { PcbCopperTextComposite } from './PcbCopperTextComposite.mjs'
 import { PcbDrawingTextComposite } from './PcbDrawingTextComposite.mjs'
+import { PcbInvertedTextComposite } from './PcbInvertedTextComposite.mjs'
 import { PcbKeepoutComposite } from './PcbKeepoutComposite.mjs'
 import { PcbTurnedFillComposite } from './PcbTurnedFillComposite.mjs'
 import { PcbVisibleLayerViewport } from './PcbVisibleLayerViewport.mjs'
@@ -38,8 +39,12 @@ export class PcbSvgRenderer {
         )
         const drawingMarkup = PcbCopperTextComposite.apply(
             PcbDrawingTextComposite.apply(
-                PcbTurnedFillComposite.apply(
-                    historicalMarkup,
+                PcbInvertedTextComposite.apply(
+                    PcbTurnedFillComposite.apply(
+                        historicalMarkup,
+                        documentModel,
+                        options?.layerView
+                    ),
                     documentModel,
                     options?.layerView
                 ),
@@ -76,7 +81,8 @@ export class PcbSvgRenderer {
     /**
      * Renders one deterministic SVG entry per physical or primitive layer.
      * Layer exports intentionally preserve the historical layer-only output,
-     * apart from keepouts, long arcs, and the fills that lie at an angle.
+     * apart from keepouts, long arcs, the fills that lie at an angle, and the
+     * areas of inverted texts.
      * @param {Record<string, any>} documentModel Native renderer document.
      * @returns {{ layerId?: number, layerKey: string, displayName: string, role: string, svg: string }[]}
      */
@@ -98,7 +104,15 @@ export class PcbSvgRenderer {
         ).map((layer) => ({
             ...layer,
             svg: SvgXmlCharacters.clean(
-                PcbTurnedFillComposite.apply(layer.svg, documentModel, layer)
+                PcbInvertedTextComposite.apply(
+                    PcbTurnedFillComposite.apply(
+                        layer.svg,
+                        documentModel,
+                        layer
+                    ),
+                    documentModel,
+                    layer
+                )
             )
         }))
     }

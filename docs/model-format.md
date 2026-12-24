@@ -233,7 +233,8 @@ family/style, source stream, self-contained base64 payload, TrueType/OpenType
 format hint, MIME type, byte counts, and basic sfnt metrics such as
 units-per-em, ascent, descent, cell height, cap height, average advance width,
 and weight class. Decoded TrueType PCB text primitives may reference these
-metrics through `embeddedFontIndex` and `fontMetrics`. Raw record entries expose
+metrics through `embeddedFontIndex` and `fontMetrics`. `textOffsetMil` states how
+far the letters of a text keep away from the edges of its area. Raw record entries expose
 the registry id, source stream, primitive family/type, byte offsets, byte
 counts, parse status, encoding style, and a base64 payload for unsupported or
 partially decoded primitive stream data.
@@ -825,6 +826,24 @@ earlier versions only the ones in the stroke font.
 `PcbSvgRenderer.render()` draws the texts on the copper of the shown side in the group
 `pcb-copper-texts`, in the color of the copper and below pads and vias. Boards whose
 overlay has its usual name showed them only in the view of a single layer before.
+
+`PcbSvgRenderer` draws an inverted text in a TrueType font as Altium Designer does, as a
+filled area with the letters cut out of it. Only what is visible of the letters counts,
+not the room beside them:
+
+- The area reaches `marginBorderWidth` around the letters. The first letter starts at
+  the place of the text, which lies on the baseline.
+- An area with a size of its own (`useInvertedRectangle`, or `isFrame` for a text frame)
+  has its lower left corner at the place of the text. It holds the letters at one of nine
+  points, which `textboxRectJustification` counts by columns from the upper left (1) to
+  the lower right (9). They keep `textOffsetMil` away from an edge that they are aligned
+  to, in a text frame `textBorderMil`. An area that is too small grows to the right and
+  up.
+- The letters follow each other by their widths alone, since Altium Designer does not
+  move single pairs of letters together. Their widths and edges are read from the font
+  that comes with the board. A browser loads this font only after the first drawing, so
+  areas that it measured did not fit and changed with the next drawing. Letters of other
+  fonts are measured by the browser, and estimated where there is none.
 
 `PcbSvgRenderer.renderLayerSvgs(documentModel)` returns one layer descriptor and
 SVG string per recovered display layer. Layer SVGs use the same PCB semantic

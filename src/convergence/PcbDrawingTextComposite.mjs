@@ -3,6 +3,7 @@
 
 import { PcbTextPrimitiveRenderer } from '../ui/PcbTextPrimitiveRenderer.mjs'
 import { PcbConvergenceLayerModel } from './PcbConvergenceLayerModel.mjs'
+import { PcbInvertedTextComposite } from './PcbInvertedTextComposite.mjs'
 
 /**
  * Adds side-correct drawing annotations outside the board-only text clip.
@@ -38,12 +39,15 @@ export class PcbDrawingTextComposite {
         )
         if (!texts.length) return markup
 
-        const textMarkup = PcbTextPrimitiveRenderer.render(texts, {
-            semanticContext: PcbDrawingTextComposite.semanticContext(
-                documentModel,
-                lookup
-            )
-        })
+        const textMarkup = PcbInvertedTextComposite.apply(
+            PcbTextPrimitiveRenderer.render(texts, {
+                semanticContext: PcbDrawingTextComposite.semanticContext(
+                    documentModel,
+                    lookup
+                )
+            }),
+            documentModel
+        )
         return PcbDrawingTextComposite.#insertDrawingGroup(markup, textMarkup)
     }
 

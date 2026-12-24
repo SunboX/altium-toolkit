@@ -5,6 +5,7 @@ import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
 import { PcbTextPrimitiveRenderer } from '../ui/PcbTextPrimitiveRenderer.mjs'
 import { AltiumPcbTextAnchor } from './AltiumPcbTextAnchor.mjs'
 import { PcbDrawingTextComposite } from './PcbDrawingTextComposite.mjs'
+import { PcbInvertedTextComposite } from './PcbInvertedTextComposite.mjs'
 
 const SURFACE_GROUP = '<g class="pcb-copper pcb-copper--surface">'
 const TEXT_GROUP = /<g class="pcb-texts"[^>]*>/u
@@ -70,14 +71,17 @@ export class PcbCopperTextComposite {
             TRANSFORM.exec(TEXT_GROUP.exec(markup)?.[0] || '')?.[0] || ''
         const context = PcbDrawingTextComposite.semanticContext(documentModel)
         // The masks of inverted texts are numbered in every group.
-        const drawn = texts
-            .map((text, index) =>
-                PcbCopperTextComposite.#draw(text, context).replace(
-                    KNOCKOUT_ID,
-                    `$1pcb-copper-text-knockout-${index}-`
+        const drawn = PcbInvertedTextComposite.apply(
+            texts
+                .map((text, index) =>
+                    PcbCopperTextComposite.#draw(text, context).replace(
+                        KNOCKOUT_ID,
+                        `$1pcb-copper-text-knockout-${index}-`
+                    )
                 )
-            )
-            .join('')
+                .join(''),
+            documentModel
+        )
 
         return markup.replace(
             SURFACE_GROUP,

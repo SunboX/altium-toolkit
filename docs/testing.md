@@ -239,6 +239,14 @@ The tests cover:
   holes, their area, layers, and targets, the keepout layer, boards in the text
   format, objects that are no keepouts, and marked objects in exported footprint
   libraries
+- Areas of inverted texts in a font that comes with the board: the first drawing and later
+  ones, both sides, copper, drawings, and single layers, all nine points of an area with a
+  size, distances from its edges, areas that are too small, turned, mirrored, and longer
+  texts, names with leftovers behind their end, records of several lengths, and unchanged
+  drawings of boards without them
+- Letters of fonts: all kinds of tables, shared widths, blanks, missing letters, damaged
+  files, outlines with all kinds of steps and parts, the font that a browser chooses, and
+  its artificial bold and slanted letters
 - Ways of arcs: short, half, and long ones and full circles on copper, overlay, and
   mechanical layers, seen from the top, from below, and on single layers; half
   circles of parts, nets of arcs, keepouts, contours of regions, polygons, and
