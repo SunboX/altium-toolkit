@@ -19,7 +19,7 @@ export class PcbSemanticAttributeWriter {
     /**
      * Writes the attributes of one object.
      * @param {string} primitiveKind Public primitive kind.
-     * @param {number} index Stable primitive index.
+     * @param {number | null} index Stable primitive index, null for an element that stands for several objects.
      * @param {{ layer?: object | null, netName?: string, netIndex?: unknown, netClasses: string[], component?: object | null, padNumber?: string }} owner Layer, net, and part of the object.
      * @returns {string}
      */
@@ -28,7 +28,9 @@ export class PcbSemanticAttributeWriter {
 
         return (
             ` data-primitive="${primitiveKind}"` +
-            ` data-element-key="pcb-${primitiveKind}-${index}"` +
+            (index === null
+                ? ''
+                : ` data-element-key="pcb-${primitiveKind}-${index}"`) +
             PcbSemanticAttributeWriter.#shared(
                 this.#layers,
                 owner.layer,

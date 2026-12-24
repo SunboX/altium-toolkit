@@ -17,6 +17,7 @@ import { PcbRegionPrimitiveRenderer } from './PcbRegionPrimitiveRenderer.mjs'
 import { PcbScene3dBoardOutlineRefiner } from './PcbScene3dBoardOutlineRefiner.mjs'
 import { PcbSemanticAttributeWriter } from './PcbSemanticAttributeWriter.mjs'
 import { PcbTextPrimitiveRenderer } from './PcbTextPrimitiveRenderer.mjs'
+import { PcbTrackMarkup } from './PcbTrackMarkup.mjs'
 import { PcbSvgUtils } from './PcbSvgUtils.mjs'
 import { TextGeometrySidecarBuilder } from './TextGeometrySidecarBuilder.mjs'
 /**
@@ -30,7 +31,7 @@ export class PcbSvgRenderer {
     /**
      * Renders a normalized PCB model into HTML and SVG markup.
      * @param {{ summary: { title?: string }, pcb?: { boardOutline: { segments: Array<Record<string, number | string>>, minX: number, minY: number, widthMil: number, heightMil: number }, layers: { name: string }[], primitiveLayers?: { layerId: number, name: string }[], polygons?: { layer?: string, segments: Array<Record<string, number | string>> }[], fills?: { x1: number, y1: number, x2: number, y2: number, layerCode?: number, layerId?: number }[], tracks?: { x1: number, y1: number, x2: number, y2: number, width: number, layerCode?: number, layerId?: number }[], arcs?: { x: number, y: number, radius: number, startAngle: number, endAngle: number, width: number, layerCode?: number, layerId?: number }[], vias?: { x: number, y: number, diameter: number, holeDiameter: number }[], pads?: { x: number, y: number, sizeTopX?: number, sizeTopY?: number, sizeMidX?: number, sizeMidY?: number, sizeBottomX?: number, sizeBottomY?: number, holeDiameter?: number, shapeTop?: number, shapeMid?: number, shapeBottom?: number, rotation?: number, isPlated?: boolean }[], texts?: { text: string, x: number, y: number, height?: number, rotation?: number, layerId?: number, visible?: boolean }[], components: { designator: string, x: number, y: number, rotation: number, layer: string, pattern: string }[] } }} documentModel
-     * @param {{ viewKind?: string, layerView?: object, includeSemanticMetadata?: boolean } | undefined} options Render options.
+     * @param {{ viewKind?: string, layerView?: object, includeSemanticMetadata?: boolean, joinTracks?: boolean } | undefined} options Render options.
      * @returns {string}
      */
     static render(documentModel, options = {}) {
@@ -222,38 +223,11 @@ export class PcbSvgRenderer {
                 })
                 .join('')
         const trackMarkup = (trackList, visibilityClass) =>
-            trackList
-                .map(
-                    (track, index) =>
-                        '<line class="pcb-track pcb-track--' +
-                        visibilityClass +
-                        '" x1="' +
-                        PcbSvgUtils.formatNumber(track.x1) +
-                        '" y1="' +
-                        PcbSvgUtils.formatNumber(track.y1) +
-                        '" x2="' +
-                        PcbSvgUtils.formatNumber(track.x2) +
-                        '" y2="' +
-                        PcbSvgUtils.formatNumber(track.y2) +
-                        '" stroke-width="' +
-                        PcbSvgUtils.formatNumber(
-                            Math.max(track.width || 0, 1)
-                        ) +
-                        '"' +
-                        PcbSvgRenderer.#semanticAttributes(
-                            'track',
-                            track,
-                            PcbSvgRenderer.#primitiveIndex(
-                                semanticContext,
-                                'tracks',
-                                track,
-                                index
-                            ),
-                            semanticContext
-                        ) +
-                        ' />'
-                )
-                .join('')
+            PcbSvgRenderer.#renderTracks(
+                trackList,
+                () => 'pcb-track pcb-track--' + visibilityClass,
+                semanticContext
+            )
         const arcMarkup = (arcList, visibilityClass) =>
             arcList
                 .map((arc, index) =>
@@ -410,34 +384,11 @@ export class PcbSvgRenderer {
                 )
             })
             .join('')
-        const footprintTrackMarkup = footprintPrimitives.tracks
-            .map(
-                (track, index) =>
-                    '<line class="pcb-footprint-track" x1="' +
-                    PcbSvgUtils.formatNumber(track.x1) +
-                    '" y1="' +
-                    PcbSvgUtils.formatNumber(track.y1) +
-                    '" x2="' +
-                    PcbSvgUtils.formatNumber(track.x2) +
-                    '" y2="' +
-                    PcbSvgUtils.formatNumber(track.y2) +
-                    '" stroke-width="' +
-                    PcbSvgUtils.formatNumber(Math.max(track.width || 0, 1)) +
-                    '"' +
-                    PcbSvgRenderer.#semanticAttributes(
-                        'track',
-                        track,
-                        PcbSvgRenderer.#primitiveIndex(
-                            semanticContext,
-                            'tracks',
-                            track,
-                            index
-                        ),
-                        semanticContext
-                    ) +
-                    ' />'
-            )
-            .join('')
+        const footprintTrackMarkup = PcbSvgRenderer.#renderTracks(
+            footprintPrimitives.tracks,
+            () => 'pcb-footprint-track',
+            semanticContext
+        )
         const footprintArcMarkup = footprintPrimitives.arcs
             .map((arc, index) =>
                 PcbSvgRenderer.#appendSvgAttributes(
@@ -769,20 +720,16 @@ export class PcbSvgRenderer {
                 )
             )
             .join('')
-        const trackMarkup = primitives.tracks
-            .map((track, index) =>
-                PcbSvgRenderer.#renderDetailTrack(
+        const trackMarkup = PcbSvgRenderer.#renderTracks(
+            primitives.tracks,
+            (track) =>
+                PcbSvgRenderer.#detailPrimitiveClass(
+                    'track',
                     track,
-                    PcbSvgRenderer.#primitiveIndex(
-                        semanticContext,
-                        'tracks',
-                        track,
-                        index
-                    ),
                     semanticContext
-                )
-            )
-            .join('')
+                ),
+            semanticContext
+        )
         const arcMarkup = primitives.arcs
             .map((arc, index) =>
                 PcbSvgRenderer.#renderDetailArc(
@@ -865,40 +812,40 @@ export class PcbSvgRenderer {
     }
 
     /**
-     * Renders one non-copper track primitive.
-     * @param {{ x1: number, y1: number, x2: number, y2: number, width?: number }} track Track primitive.
-     * @param {number} index Stable primitive index.
+     * Renders straight tracks, one element each or joined with their
+     * neighbors. Joined elements have no key of a single track.
+     * @param {object[]} tracks Track primitives.
+     * @param {(track: object) => string} classNameOf Returns the class names of a track.
      * @param {object} semanticContext Semantic lookup context.
      * @returns {string}
      */
-    static #renderDetailTrack(track, index, semanticContext) {
-        const className = PcbSvgRenderer.#detailPrimitiveClass(
-            'track',
-            track,
-            semanticContext
-        )
-
-        return (
-            '<line class="' +
-            className +
-            '" x1="' +
-            PcbSvgUtils.formatNumber(track.x1) +
-            '" y1="' +
-            PcbSvgUtils.formatNumber(track.y1) +
-            '" x2="' +
-            PcbSvgUtils.formatNumber(track.x2) +
-            '" y2="' +
-            PcbSvgUtils.formatNumber(track.y2) +
-            '" stroke-width="' +
-            PcbSvgUtils.formatNumber(Math.max(track.width || 0, 1)) +
-            '"' +
+    static #renderTracks(tracks, classNameOf, semanticContext) {
+        const attributesOf = (track, index) =>
             PcbSvgRenderer.#semanticAttributes(
                 'track',
                 track,
                 index,
                 semanticContext
-            ) +
-            ' />'
+            )
+        if (semanticContext.joinTracks) {
+            return PcbTrackMarkup.renderJoined(tracks, classNameOf, (track) =>
+                attributesOf(track, null)
+            )
+        }
+
+        return PcbTrackMarkup.renderSingle(
+            tracks,
+            classNameOf,
+            (track, index) =>
+                attributesOf(
+                    track,
+                    PcbSvgRenderer.#primitiveIndex(
+                        semanticContext,
+                        'tracks',
+                        track,
+                        index
+                    )
+                )
         )
     }
 
@@ -1020,6 +967,7 @@ export class PcbSvgRenderer {
                 : null,
             includeViewBox: includeViewBox === false ? false : true,
             includeSemanticMetadata: options?.includeSemanticMetadata !== false,
+            joinTracks: options?.joinTracks === true,
             documentId: String(options?.documentId || options?.docId || ''),
             documentVersion: String(
                 options?.documentVersion || options?.documentVer || ''
@@ -1170,8 +1118,8 @@ export class PcbSvgRenderer {
      * Builds reusable semantic lookup data for one PCB render.
      * @param {object} pcb Normalized PCB model.
      * @param {{ layerId?: number, layerCode?: number, index?: number, name?: string, displayName?: string }[]} displayLayers Visible layer records.
-     * @param {{ viewKind?: string, layerView?: object }} viewOptions View options.
-     * @returns {{ viewKind: string, layerView?: object, attributeWriter: PcbSemanticAttributeWriter, layersById: Map<number, object>, layersByName: Map<string, object>, layerDescriptors: object[], netByIndex: Map<number, object>, netClassNamesByNetName: Map<string, string[]>, componentsByIndex: Map<number, object>, primitiveIndexes: Record<string, Map<object, number>> }}
+     * @param {{ viewKind?: string, layerView?: object, joinTracks?: boolean }} viewOptions View options.
+     * @returns {{ viewKind: string, layerView?: object, joinTracks: boolean, attributeWriter: PcbSemanticAttributeWriter, layersById: Map<number, object>, layersByName: Map<string, object>, layerDescriptors: object[], netByIndex: Map<number, object>, netClassNamesByNetName: Map<string, string[]>, componentsByIndex: Map<number, object>, primitiveIndexes: Record<string, Map<object, number>> }}
      */
     static #buildSemanticContext(pcb, displayLayers, viewOptions = {}) {
         const layerRecords = [
@@ -1248,6 +1196,7 @@ export class PcbSvgRenderer {
         return {
             viewKind: viewOptions.viewKind || 'top-composite',
             layerView: viewOptions.layerView || null,
+            joinTracks: viewOptions.joinTracks === true,
             attributeWriter: new PcbSemanticAttributeWriter(),
             layersById,
             layersByName,
@@ -1652,7 +1601,7 @@ export class PcbSvgRenderer {
      * Renders semantic data attributes for one SVG element.
      * @param {string} primitiveKind Public primitive kind.
      * @param {object} primitive Primitive record.
-     * @param {number} index Stable primitive index.
+     * @param {number | null} index Stable primitive index, null for an element that stands for several primitives.
      * @param {object} semanticContext Semantic lookup context.
      * @returns {string}
      */
