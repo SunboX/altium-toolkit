@@ -949,4 +949,6 @@ identify the active border. In a single-line stroke string the auto-sized width
 covers the glyph run and the pen and border on each end. Its 3D overlay carries
 the centerline span and a board-relative rotation.
 
-When calling `ProjectLoader.loadAsync`, pass `documentProgress: true` together with `onProgress` to receive intermediate project rows. The outer counts refer to completed documents. Each intermediate row identifies the active file in `detail` and reports its operation in `document.phase`. Operations with a measurable record count supply `document.completed` and `document.total`.
+`ProjectLoader.loadAsync()` with `documentProgress: true` also tells how far it is
+inside of a document. The [API documentation](api.md#progress-within-a-document)
+describes the rows.

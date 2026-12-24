@@ -120,6 +120,8 @@ wires, and nets refer to each other without ambiguity.
 - Exact common `Parser` and `ProjectLoader` contracts with immutable
   CircuitJSON document envelopes, common project envelopes, progress,
   cancellation, archive limits, ZIP preflight inspection, and workers
+- Progress by the usual loading time, also within a single large board or sheet
+  ([`documentProgress`](docs/api.md#progress-within-a-document))
 - Files of which no Altium record can be read, such as Git LFS pointers, web
   pages, and empty files, fail with `ERR_FORMAT_UNRECOGNIZED` instead of
   opening as empty documents; projects open their readable entries and report

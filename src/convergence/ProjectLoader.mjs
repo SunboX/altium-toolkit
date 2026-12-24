@@ -10,6 +10,7 @@ import { ArchiveLimits, ProjectResult } from 'circuitjson-toolkit/project'
 
 import { AltiumWorkerClient } from './AltiumWorkerClient.mjs'
 import { AltiumDocumentBuilder } from './AltiumDocumentBuilder.mjs'
+import { AltiumLoadEstimate } from './AltiumLoadEstimate.mjs'
 import { AltiumProjectArchive } from './AltiumProjectArchive.mjs'
 import { AltiumProjectDocumentResolver } from './AltiumProjectDocumentResolver.mjs'
 import { AltiumProjectEntries } from './AltiumProjectEntries.mjs'
@@ -153,37 +154,30 @@ export class ProjectLoader {
             normalized.decodeAssets
         )
         ProjectLoader.#assertCandidates(classified)
+        const reading = new AltiumProjectReading(
+            classified,
+            normalized.firstDocument
+        )
+        const steps = AltiumLoadEstimate.progress(reading.entries, normalized)
         progress = ProjectLoader.#progress(
             normalized,
             {
                 stage: 'project',
                 completed: 0,
                 total: classified.candidates.length,
-                message: 'Loading Altium project entries.'
+                message: 'Loading Altium project entries.',
+                work: steps.work
             },
             progress
         )
 
-        const reading = new AltiumProjectReading(
-            classified,
-            normalized.firstDocument
-        )
         const parserOptions = ProjectLoader.#parserOptions(normalized)
         for (const [index, entry] of reading.entries.entries()) {
             await ProjectLoader.#yieldToHost(Boolean(normalized.signal))
             ProjectLoader.#assertNotCancelled(normalized.signal)
-            const report =
-                normalized.documentProgress && normalized.onProgress
-                    ? (phase, completed, total) =>
-                          normalized.onProgress({
-                              stage: 'project',
-                              completed: index,
-                              total: classified.candidates.length,
-                              detail: entry.name,
-                              document: { phase, completed, total }
-                          })
-                    : undefined
-            ProjectLoader.#parseEntry(entry, parserOptions, reading, report)
+            steps.read(index, () =>
+                ProjectLoader.#parseEntry(entry, parserOptions, reading)
+            )
             progress = ProjectLoader.#progress(
                 normalized,
                 {
@@ -191,7 +185,8 @@ export class ProjectLoader {
                     completed: index + 1,
                     total: classified.candidates.length,
                     detail: entry.name,
-                    message: 'Loaded Altium project entry.'
+                    message: 'Loaded Altium project entry.',
+                    work: steps.work
                 },
                 progress
             )
@@ -274,10 +269,9 @@ export class ProjectLoader {
      * @param {Record<string, any>} entry Prepared entry.
      * @param {Record<string, any>} parserOptions Normalized parser options.
      * @param {AltiumProjectReading} reading Documents of the project so far.
-     * @param {Function} [report] Active document phase observer.
      * @returns {void}
      */
-    static #parseEntry(entry, parserOptions, reading, report) {
+    static #parseEntry(entry, parserOptions, reading) {
         try {
             const selectedOptions = ProjectLoader.#entryParserOptions(
                 entry,
@@ -299,7 +293,6 @@ export class ProjectLoader {
                               options: selectedOptions
                           },
                           null,
-                          report,
                           reading.observer(entry)
                       )
             )

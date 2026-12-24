@@ -1,13 +1,18 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { DocumentResult, ToolkitAsset } from 'circuitjson-toolkit/parser'
+import {
+    DocumentResult,
+    ToolkitAsset,
+    WorkProgress
+} from 'circuitjson-toolkit/parser'
 
 import { AltiumPcbBodyRecordReader } from './AltiumPcbBodyRecordReader.mjs'
 import { AltiumPcbTrackProjection } from './AltiumPcbTrackProjection.mjs'
 import { CircuitJsonModelAdapter } from '../core/circuit-json/CircuitJsonModelAdapter.mjs'
 import { CircuitJsonSchematicImageProjection } from '../core/circuit-json/CircuitJsonSchematicImageProjection.mjs'
 import { AltiumCircuitJsonProjection } from './AltiumCircuitJsonProjection.mjs'
+import { AltiumLoadEstimate } from './AltiumLoadEstimate.mjs'
 import { AltiumOleInputTailNormalizer } from './AltiumOleInputTailNormalizer.mjs'
 import { AltiumSchematicComponentNameNormalizer } from './AltiumSchematicComponentNameNormalizer.mjs'
 import { AltiumSchematicContactNetNormalizer } from './AltiumSchematicContactNetNormalizer.mjs'
@@ -27,6 +32,10 @@ import { AltiumSourceRecords } from './AltiumSourceRecords.mjs'
 import { AltiumViewModel } from './AltiumViewModel.mjs'
 import { ParserInput } from './ParserInput.mjs'
 
+/** Shares of the time in which a native model becomes CircuitJSON elements. */
+const ADAPT_SHARE = 0.23
+const PROJECT_SHARE = 0.74
+
 /**
  * Converts one native parse into a canonical CircuitJSON document envelope.
  */
@@ -34,32 +43,37 @@ export class AltiumDocumentBuilder {
     /**
      * Runs the native parser and CircuitJSON adapter exactly once.
      * @param {{ input: { fileName: string, data: string | ArrayBuffer | Uint8Array } }} normalized Normalized request.
-     * @param {Function} [report] Active document phase observer.
      * @param {(native: Record<string, any>) => void} [onNative] Gets the native model before its CircuitJSON elements are made.
      * @returns {{ native: Record<string, any>, model: object[], nativeSidecarCount: number }} Decoded source data.
      * @throws {import('circuitjson-toolkit/parser').ToolkitError} `ERR_FORMAT_UNRECOGNIZED` when not one Altium record could be read.
      */
-    static decode(normalized, report, onNative) {
-        report?.('decode')
+    static decode(normalized, onNative) {
         const { fileName } = normalized.input
+        const steps = AltiumLoadEstimate.steps(fileName)
         const buffer = AltiumOleInputTailNormalizer.normalize(
             ParserInput.arrayBuffer(normalized.input.data)
         )
         const isView = AltiumDocumentBuilder.#isView(normalized.options)
-        const parsed = AltiumDocumentBuilder.#parseNative(
-            fileName,
-            buffer,
-            report,
-            { isView }
+        const parsed = WorkProgress.part(
+            steps.read,
+            () =>
+                AltiumDocumentBuilder.#parseNative(fileName, buffer, {
+                    isView
+                }),
+            'decode'
         )
         AltiumSourceRecords.assertRead(fileName, buffer, parsed)
 
         return AltiumSchematicNativeOwnership.sharing(
             parsed.schematic?.ownership?.records,
             () => {
-                const native = AltiumDocumentBuilder.#normalize(parsed, isView)
+                const native = WorkProgress.part(steps.normalize, () =>
+                    AltiumDocumentBuilder.#normalize(parsed, isView)
+                )
                 onNative?.(native)
-                return AltiumDocumentBuilder.#project(native, report)
+                return WorkProgress.part(steps.convert, () =>
+                    AltiumDocumentBuilder.#project(native)
+                )
             }
         )
     }
@@ -86,32 +100,37 @@ export class AltiumDocumentBuilder {
             AltiumSchematicContactNetNormalizer,
             AltiumSchematicOwnedReadModelNormalizer,
             AltiumSchematicReadModelKeyNormalizer
-        ].reduce((document, stage) => stage.normalize(document), parsed)
+        ].reduce((document, stage, index, stages) => {
+            const settled = stage.normalize(document)
+            WorkProgress.at(index + 1, stages.length)
+            return settled
+        }, parsed)
     }
 
     /**
      * Projects a native model to CircuitJSON.
      * @param {Record<string, any>} native Native renderer model.
-     * @param {Function} [report] Active document phase observer.
      * @returns {{ native: Record<string, any>, model: object[], nativeSidecarCount: number }} Decoded source data.
      */
-    static #project(native, report) {
-        report?.('adapt')
-        const adapted = CircuitJsonModelAdapter.fromRendererModel(
-            AltiumPcbTrackProjection.withFirstTrack(native)
+    static #project(native) {
+        const adapted = WorkProgress.part(
+            ADAPT_SHARE,
+            () =>
+                CircuitJsonModelAdapter.fromRendererModel(
+                    AltiumPcbTrackProjection.withFirstTrack(native)
+                ),
+            'adapt'
         )
-        report?.('project')
-        const projected = AltiumCircuitJsonProjection.project(adapted, native)
-        const model = []
-        const stride = Math.max(1, Math.ceil(projected.length / 100))
-        report?.('elements', 0, projected.length)
-        for (const [index, element] of projected.entries()) {
-            if (!String(element?.type || '').startsWith('altium_toolkit_'))
-                model.push(element)
-            const done = index + 1
-            if (report && (done % stride === 0 || done === projected.length))
-                report('elements', done, projected.length)
-        }
+        const projected = WorkProgress.part(
+            PROJECT_SHARE,
+            () => AltiumCircuitJsonProjection.project(adapted, native),
+            'project'
+        )
+        const model = WorkProgress.part(
+            1,
+            () => AltiumDocumentBuilder.#canonicalElements(projected),
+            'elements'
+        )
         return {
             native,
             model,
@@ -120,22 +139,34 @@ export class AltiumDocumentBuilder {
     }
 
     /**
+     * Selects the elements that CircuitJSON knows.
+     * @param {object[]} projected Elements with those that only this library knows.
+     * @returns {object[]}
+     */
+    static #canonicalElements(projected) {
+        const model = []
+        let stop = 0
+        for (const [index, element] of projected.entries()) {
+            if (!String(element?.type || '').startsWith('altium_toolkit_'))
+                model.push(element)
+            const done = index + 1
+            if (done >= stop) stop = WorkProgress.count(done, projected.length)
+        }
+
+        return model
+    }
+
+    /**
      * Reads the native document, a schematic on the sheet that its record
      * describes.
      * @param {string} fileName Source file name.
      * @param {ArrayBuffer} buffer Document bytes.
-     * @param {Function | undefined} report Active document phase observer.
      * @param {{ isView: boolean }} options Whether only viewers get the model.
      * @returns {Record<string, any>} Native renderer model.
      */
-    static #parseNative(fileName, buffer, report, options) {
+    static #parseNative(fileName, buffer, options) {
         return AltiumSchematicSheetSizeNormalizer.normalize(
-            AltiumPcbBodyRecordReader.parseDocument(
-                fileName,
-                buffer,
-                report,
-                options
-            )
+            AltiumPcbBodyRecordReader.parseDocument(fileName, buffer, options)
         )
     }
 
@@ -143,15 +174,27 @@ export class AltiumDocumentBuilder {
      * Parses and validates one normalized request exactly once.
      * @param {{ input: { fileName: string, data: string | ArrayBuffer | Uint8Array, assets: object[] }, sourceReference: object, options: Record<string, any> }} normalized Normalized request.
      * @param {{ native: Record<string, any>, model: object[], nativeSidecarCount: number } | null} [decoded] Previously decoded source data.
-     * @param {Function} [report] Active document phase observer.
      * @param {(native: Record<string, any>) => void} [onNative] Gets the native model before its CircuitJSON elements are made.
      * @returns {Record<string, any>} Canonical immutable document.
      */
-    static build(normalized, decoded = null, report, onNative) {
+    static build(normalized, decoded = null, onNative) {
         const prepared =
-            decoded ||
-            AltiumDocumentBuilder.decode(normalized, report, onNative)
-        report?.('validate')
+            decoded || AltiumDocumentBuilder.decode(normalized, onNative)
+
+        return WorkProgress.part(
+            1,
+            () => AltiumDocumentBuilder.#document(normalized, prepared),
+            'validate'
+        )
+    }
+
+    /**
+     * Puts the canonical document together and checks it.
+     * @param {{ input: { fileName: string, data: string | ArrayBuffer | Uint8Array, assets: object[] }, sourceReference: object, options: Record<string, any> }} normalized Normalized request.
+     * @param {{ native: Record<string, any>, model: object[], nativeSidecarCount: number }} prepared Decoded source data.
+     * @returns {Record<string, any>} Canonical immutable document.
+     */
+    static #document(normalized, prepared) {
         const { model, native } = prepared
         const extension = AltiumDocumentBuilder.#extension(
             native,

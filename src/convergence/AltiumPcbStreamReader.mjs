@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { WorkProgress } from 'circuitjson-toolkit/parser'
+
 import { EmbeddedFileInventoryBuilder } from '../core/altium/EmbeddedFileInventoryBuilder.mjs'
 import { NativeStreamInventoryBuilder } from '../core/altium/NativeStreamInventoryBuilder.mjs'
 import { PcbBinaryPrimitiveParser } from '../core/altium/PcbBinaryPrimitiveParser.mjs'
@@ -18,6 +20,20 @@ import { AltiumRecordReader } from './AltiumRecordReader.mjs'
 
 const DATA = '/Data'
 const HEADER = '/Header'
+const MODELS = 'Models/'
+
+/**
+ * How long the steps of the extraction usually take for each byte that they
+ * read. Only the proportions matter. An embedded 3D model is just unpacked,
+ * while all other streams are read several times.
+ */
+const DURATIONS = {
+    records: 26,
+    primitives: 30,
+    bodies: 25,
+    others: 16,
+    models: 45
+}
 
 /**
  * Storages with binary primitives, in the order in which the historical
@@ -119,11 +135,17 @@ export class AltiumPcbStreamReader {
      * @returns {Record<string, any>}
      */
     #extract({ isView = false }) {
-        const { records, printableStreamCount } = this.#printableRecords()
+        const shares = this.#shares()
+        const { records, printableStreamCount } = WorkProgress.part(
+            shares.records,
+            () => this.#printableRecords()
+        )
         const sidecars = this.#sidecars()
-        const binaryPrimitives = this.#primitives(sidecars)
-        const embeddedModels = PcbEmbeddedModelExtractor.extractFromStreams(
-            this.#streams
+        const binaryPrimitives = WorkProgress.part(shares.primitives, () =>
+            this.#primitives(sidecars)
+        )
+        const embeddedModels = WorkProgress.part(shares.models, () =>
+            PcbEmbeddedModelExtractor.extractFromStreams(this.#streams)
         )
         const embeddedFonts = PcbEmbeddedFontExtractor.extractFromStreams(
             this.#streams
@@ -174,22 +196,54 @@ export class AltiumPcbStreamReader {
     }
 
     /**
+     * Estimates by the sizes of the streams how the time is spread over the
+     * steps of the extraction.
+     * @returns {{ records: number, primitives: number, models: number }} Shares of the time.
+     */
+    #shares() {
+        let modelBytes = 0
+        let otherBytes = 0
+        for (const [name, bytes] of this.#streams) {
+            if (name.startsWith(MODELS)) modelBytes += bytes.length
+            else otherBytes += bytes.length
+        }
+        const duration = (names) =>
+            names.reduce((sum, name) => sum + DURATIONS[name], 0) * otherBytes
+        const models = modelBytes * DURATIONS.models
+        const total =
+            models + duration(['records', 'primitives', 'bodies', 'others']) ||
+            1
+
+        return {
+            records: duration(['records']) / total,
+            primitives: duration(['primitives']) / total,
+            models: (models + duration(['bodies'])) / total
+        }
+    }
+
+    /**
      * Reads the printable records of all data streams.
      * @returns {{ records: object[], printableStreamCount: number }}
      */
     #printableRecords() {
         const records = []
+        const sources = [...this.#streams].filter(
+            ([name]) =>
+                name.endsWith(DATA) &&
+                !SIDECAR_STREAMS.has(name) &&
+                !this.#isSuperseded(name)
+        )
+        const byteLength = sources.reduce(
+            (sum, [, bytes]) => sum + bytes.length,
+            0
+        )
+        let readBytes = 0
         let printableStreamCount = 0
 
-        for (const [name, bytes] of this.#streams) {
-            if (
-                !name.endsWith(DATA) ||
-                SIDECAR_STREAMS.has(name) ||
-                this.#isSuperseded(name)
-            ) {
-                continue
-            }
+        for (const [name, bytes] of sources) {
             const found = AltiumPcbStreamReader.#recordsOf(name, bytes)
+            readBytes += bytes.length
+            WorkProgress.at(readBytes, byteLength)
             if (!found.length) continue
 
             for (const record of found) records.push(record)
@@ -292,7 +346,11 @@ export class AltiumPcbStreamReader {
         unions
     }) {
         const primitives = {}
-        for (const { kind, storages, parse, options } of PRIMITIVES) {
+        for (const [
+            index,
+            { kind, storages, parse, options }
+        ] of PRIMITIVES.entries()) {
+            WorkProgress.at(index, PRIMITIVES.length)
             const stream = (part) =>
                 storages.find((storage) => this.#streams.has(storage + part)) +
                 part

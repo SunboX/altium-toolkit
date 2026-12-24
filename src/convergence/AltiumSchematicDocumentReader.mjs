@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { WorkProgress } from 'circuitjson-toolkit/parser'
+
 import { AltiumLayoutParser } from '../core/altium/AltiumLayoutParser.mjs'
 import { AltiumSchematicArcAngleNormalizer } from '../core/altium/AltiumSchematicArcAngleNormalizer.mjs'
 import { AltiumSchematicFreeGraphicStrokeNormalizer } from '../core/altium/AltiumSchematicFreeGraphicStrokeNormalizer.mjs'
@@ -50,6 +52,17 @@ const PART_RECORD = '1'
 const SHEET_RECORD = '31'
 const DIRECTIVE_RECORD = '43'
 const NO_ERC_RECORD = '22'
+const IMAGE_RECORD = '30'
+// Shares of the time that the steps of reading a sheet take. Images get a
+// part of the time after the records are known.
+const STREAM_SHARE = 0.24
+const RECORD_SHARE = 0.04
+const DRAWING_SHARE = 0.34
+const SIDECAR_SHARE = 0.04
+const COMPONENT_SHARE = 0.03
+const OBJECT_SHARE = 0.17
+// How much longer a byte of an image takes than a byte of a record.
+const IMAGE_DURATION = 3.5
 // Compares names that end in numbers by their value.
 const BY_NUMBER = Object.freeze({ numeric: true })
 
@@ -74,33 +87,38 @@ export class AltiumSchematicDocumentReader {
         arrayBuffer,
         { isView = false, isStated = false } = {}
     ) {
-        const streams = AltiumSchematicStreamReader.read(arrayBuffer, {
-            isView
-        })
+        const streams = WorkProgress.part(STREAM_SHARE, () =>
+            AltiumSchematicStreamReader.read(arrayBuffer, { isView })
+        )
         const storedRecords = (
             streams?.records || AltiumRecordReader.read(arrayBuffer)
         ).map((record, recordIndex) => ({ ...record, recordIndex }))
-        const records = isStated
-            ? AltiumSchematicStatedRecords.of(storedRecords)
-            : storedRecords
-        const partRecords = records.filter(
-            ({ fields }) => getField(fields, 'RECORD') === PART_RECORD
+        const records = WorkProgress.part(RECORD_SHARE, () =>
+            isStated
+                ? AltiumSchematicStatedRecords.of(storedRecords)
+                : storedRecords
         )
-        const sheetRecord = records.find(
-            ({ fields }) => getField(fields, 'RECORD') === SHEET_RECORD
+        const { partRecords, sheetRecord, imageCount } =
+            AltiumSchematicDocumentReader.#kinds(records)
+        const imageShare = AltiumSchematicDocumentReader.#imageShare(
+            storedRecords,
+            imageCount,
+            arrayBuffer
         )
+        const others = 1 - imageShare
         const selection = new AltiumSchematicHistoricalSelection(
             records,
             partRecords
         )
-        const drawing = AltiumSchematicRecordRows.drawing(
-            records,
-            ({ fields }) => selection.draws(fields),
-            selection.activeParts
+        const drawing = WorkProgress.part(DRAWING_SHARE * others, () =>
+            AltiumSchematicRecordRows.drawing(
+                records,
+                ({ fields }) => selection.draws(fields),
+                selection.activeParts
+            )
         )
-        const sidecars = AltiumSchematicDocumentReader.#sidecars(
-            records,
-            isView
+        const sidecars = WorkProgress.part(SIDECAR_SHARE * others, () =>
+            AltiumSchematicDocumentReader.#sidecars(records, isView)
         )
         const storedSheet = AltiumSchematicDocumentReader.#storedSheet(
             sheetRecord?.fields,
@@ -111,17 +129,21 @@ export class AltiumSchematicDocumentReader {
             sheetRecord,
             storedSheet
         )
-        const components = AltiumSchematicDocumentReader.#components(
-            partRecords,
-            records,
-            drawing.rows.texts
+        const components = WorkProgress.part(COMPONENT_SHARE * others, () =>
+            AltiumSchematicDocumentReader.#components(
+                partRecords,
+                records,
+                drawing.rows.texts
+            )
         )
-        const objects = AltiumSchematicDocumentReader.#objects(
-            records,
-            drawing,
-            components,
-            sidecars,
-            isView
+        const objects = WorkProgress.part(OBJECT_SHARE * others, () =>
+            AltiumSchematicDocumentReader.#objects(
+                records,
+                drawing,
+                components,
+                sidecars,
+                isView
+            )
         )
         const sheet = AltiumSchematicDocumentReader.#fittedSheet(
             storedSheet,
@@ -129,10 +151,14 @@ export class AltiumSchematicDocumentReader {
             components,
             objects.crosses
         )
-        const files = AltiumSchematicDocumentReader.#files(
-            records,
-            arrayBuffer,
-            streams
+        const files = WorkProgress.part(
+            (1 - STREAM_SHARE - RECORD_SHARE) * imageShare,
+            () =>
+                AltiumSchematicDocumentReader.#files(
+                    records,
+                    arrayBuffer,
+                    streams
+                )
         )
         const ownership = AltiumSchematicOwnershipRows.of(storedRecords)
         const document = AltiumSchematicDocumentReader.#document(fileName, {
@@ -157,6 +183,52 @@ export class AltiumSchematicDocumentReader {
         )
 
         return AltiumSchematicDocumentReader.#finished(document, arrayBuffer)
+    }
+
+    /**
+     * Picks the records that describe the sheet and its placed parts, and
+     * counts the images.
+     * @param {{ fields: Record<string, string | string[]>, recordIndex: number }[]} records Records in file order.
+     * @returns {{ partRecords: { fields: Record<string, string | string[]>, recordIndex: number }[], sheetRecord: { fields: Record<string, string | string[]> } | undefined, imageCount: number }}
+     */
+    static #kinds(records) {
+        const partRecords = []
+        let sheetRecord
+        let imageCount = 0
+
+        for (const record of records) {
+            const type = getField(record.fields, 'RECORD')
+
+            if (type === PART_RECORD) partRecords.push(record)
+            else if (type === SHEET_RECORD) sheetRecord ??= record
+            else if (type === IMAGE_RECORD) imageCount += 1
+        }
+
+        return { partRecords, sheetRecord, imageCount }
+    }
+
+    /**
+     * Estimates how much of the time after the records are known goes into the
+     * images. A document stores an image once and beside its records, but the
+     * image is unpacked for every place that shows it.
+     * @param {{ raw: string }[]} records Records in file order.
+     * @param {number} imageCount Number of places that show an image.
+     * @param {ArrayBuffer} arrayBuffer Document bytes.
+     * @returns {number} Share between 0 and 1.
+     */
+    static #imageShare(records, imageCount, arrayBuffer) {
+        if (!imageCount) return 0
+
+        const recordBytes = records.reduce(
+            (sum, { raw }) => sum + raw.length,
+            0
+        )
+        const imageBytes =
+            Math.max(0, arrayBuffer.byteLength - recordBytes) *
+            imageCount *
+            IMAGE_DURATION
+
+        return imageBytes / (imageBytes + recordBytes)
     }
 
     /**

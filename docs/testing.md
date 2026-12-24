@@ -70,6 +70,10 @@ The tests cover:
   plus 37-shared extension union with `AltiumExtensionResolver`
 - Canonical parser/project envelopes, option modes, errors, progress,
   cancellation, archive limits, companion assets, and direct/worker parity
+- Progress within made-up boards, sheets, and archives of both, on a clock that
+  gives a row for every report: the work never goes back, no single step is a
+  large part of it, files count by their size, and a listener does not change
+  the result
 - Nonempty `tryLoad()` failure diagnostics while preserving supplied rows
 - Files of which no Altium record can be read, as every document kind: Git
   LFS pointers with either line end, web pages, empty files, and compound

@@ -4,6 +4,7 @@
 export {
     ArchiveEntryPath,
     ArchiveLimits,
+    ProjectProgress,
     ProjectResult,
     ZipArchiveInspector
 } from 'circuitjson-toolkit/project'

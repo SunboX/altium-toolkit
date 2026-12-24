@@ -14,6 +14,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
 
 - Canonical `Parser`, `ProjectLoader`, error, progress, cancellation, and worker
   contracts shared with CircuitJSON, Gerber, and KiCad
+- Progress by the usual loading time, within a document as well as from one to
+  the next
 - Immutable CircuitJSON document envelopes, common project envelopes, and
   reusable document contexts
 - Shared CircuitJSON render, interaction, query, manufacturing, simulation,

@@ -1,15 +1,14 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { WorkProgress } from 'circuitjson-toolkit/parser'
+
 const LINKS = Object.freeze([
     'componentIndex',
     'netIndex',
     'polygonIndex',
     'ownerIndex'
 ])
-
-// Rows between two reports of the progress.
-const REPORT_STRIDE = 1024
 
 /**
  * Leaves out the links of primitives that have no owner. The binary decoder
@@ -24,21 +23,20 @@ export class AltiumPcbOwnerLinks {
     /**
      * Replaces the rows without an owner in all lists.
      * @param {Record<string, object[]>} collections Freshly decoded primitives by kind.
-     * @param {Function} [report] Active document phase observer.
      * @returns {void}
      */
-    static normalize(collections, report) {
+    static normalize(collections) {
         const lists = Object.values(collections)
         const total = lists.reduce((sum, list) => sum + list.length, 0)
         let completed = 0
+        let stop = 0
 
-        report?.('records', 0, total)
         for (const list of lists) {
             for (const [index, row] of list.entries()) {
                 list[index] = AltiumPcbOwnerLinks.#stated(row)
                 completed += 1
-                if (completed % REPORT_STRIDE === 0 || completed === total) {
-                    report?.('records', completed, total)
+                if (completed >= stop) {
+                    stop = WorkProgress.count(completed, total)
                 }
             }
         }

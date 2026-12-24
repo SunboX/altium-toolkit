@@ -244,6 +244,38 @@ diagnostic whose `source` names the entry. When no entry opens,
 `ERR_PROJECT_NO_DOCUMENTS` carries these rows in `details.diagnostics`.
 Non-Altium entries become companion assets according to `decodeAssets`.
 
+### Progress within a document
+
+With `documentProgress: true`, `loadAsync()` also tells how far it is inside of
+a document, so a progress bar keeps moving while a single large board is read:
+
+```js
+await ProjectLoader.loadAsync(entries, {
+    documentProgress: true,
+    onProgress: ({ detail, document, work }) => {
+        if (work) show(detail, document?.phase, work.completed / work.total)
+    }
+})
+```
+
+`detail` names the file and `document.phase` its step:
+
+| Phase      | Step                                                    | Counts   |
+| ---------- | ------------------------------------------------------- | -------- |
+| `decode`   | The file is opened, and the records of a sheet are read |          |
+| `streams`  | The streams of a board are read                         | Streams  |
+| `records`  | The records of a board find their parts                 | Records  |
+| `index`    | The objects of a board are put together                 |          |
+| `adapt`    | The model gets its final form for viewers               |          |
+| `project`  | The CircuitJSON elements are made                       |          |
+| `elements` | The elements get their final form                       | Elements |
+| `validate` | The document is checked and frozen                      |          |
+
+`work` holds the work of all files in the milliseconds that it usually takes. A
+file counts by its size and kind, one of an archive by its unpacked size. The fields
+are the same for all source formats, see
+[Progress of a load](https://github.com/SunboX/circuitjson-toolkit/blob/main/docs/progress.md).
+
 ### First document
 
 A viewer that shows one document of a project does not have to wait for all of

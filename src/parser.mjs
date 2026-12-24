@@ -10,7 +10,8 @@ export {
     ToolkitError,
     ToolkitProgress,
     TOOLKIT_WORKER_PROTOCOL,
-    ToolkitWorkerProtocol
+    ToolkitWorkerProtocol,
+    WorkProgress
 } from 'circuitjson-toolkit/parser'
 
 export { Parser } from './convergence/Parser.mjs'

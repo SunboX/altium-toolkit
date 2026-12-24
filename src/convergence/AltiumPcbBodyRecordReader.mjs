@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { WorkProgress } from 'circuitjson-toolkit/parser'
+
 import { AltiumNativeDocumentReader } from './AltiumNativeDocumentReader.mjs'
 import { AltiumPcbAsciiBoard } from './AltiumPcbAsciiBoard.mjs'
 import { AltiumPcbComponentComments } from './AltiumPcbComponentComments.mjs'
@@ -29,17 +31,23 @@ import { OleCompoundDocument } from '../core/ole/OleCompoundDocument.mjs'
 const BODY_STREAM = 'ComponentBodies6/Data'
 const SHAPE_STREAM = 'ShapeBasedComponentBodies6/Data'
 
+/** Shares of the time that the steps of reading a board take. */
+const STREAM_SHARE = 0.03
+const DECODE_SHARE = 0.56
+const OBJECT_SHARE = 0.1
+const OWNER_SHARE = 0.05
+const INDEX_SHARE = 0.14
+
 /** Reads native MODEL headers alongside the historical PCB extraction. */
 export class AltiumPcbBodyRecordReader {
     /**
      * Parses a document, retaining board-body ownership before PCB indexing.
      * @param {string} fileName Source filename.
      * @param {ArrayBuffer} buffer Document bytes.
-     * @param {Function} [report] Active document phase observer.
      * @param {{ isView?: boolean }} [options] Whether the reports about a document may be missing, because viewers do not get them.
      * @returns {object} Native document.
      */
-    static parseDocument(fileName, buffer, report, { isView = false } = {}) {
+    static parseDocument(fileName, buffer, { isView = false } = {}) {
         const isBoard = /\.pcbdoc$/i.test(fileName)
         const textStreams = isBoard ? AltiumPcbAsciiBoard.streams(buffer) : null
         if (
@@ -55,53 +63,46 @@ export class AltiumPcbBodyRecordReader {
         }
         const streams =
             textStreams ||
-            AltiumPcbBodyRecordReader.#compoundStreams(buffer, report)
-        report?.('decode')
-        const extraction = AltiumPcbShortRecords.extract(streams, { isView })
-        AltiumPcbStackThickness.normalizeLayers(extraction.records)
-        AltiumPcbOutlineExtremes.apply(extraction.records)
-        const regionWarnings = AltiumPcbRegionRecords.applyToBoard(
-            streams,
-            extraction
+            WorkProgress.part(
+                STREAM_SHARE,
+                () => AltiumPcbBodyRecordReader.#compoundStreams(buffer),
+                'streams'
+            )
+        const extraction = WorkProgress.part(
+            DECODE_SHARE,
+            () => AltiumPcbShortRecords.extract(streams, { isView }),
+            'decode'
         )
-        const bodies = AltiumPcbBodyRecordReader.read(streams)
-        if (bodies) extraction.embeddedModels.componentBodies = bodies
-        const texts = AltiumPcbTextRecords.read(streams, extraction)
-        if (texts) extraction.binaryPrimitives.texts = texts
-        const namedByText = AltiumPcbTextDesignators.apply(
-            extraction.records,
-            texts
+        const { regionWarnings, bodies, texts, namedByText } =
+            WorkProgress.part(OBJECT_SHARE, () =>
+                AltiumPcbBodyRecordReader.#completeObjects(streams, extraction)
+            )
+        WorkProgress.part(
+            OWNER_SHARE,
+            () => AltiumPcbOwnerLinks.normalize(extraction.binaryPrimitives),
+            'records'
         )
-        AltiumPcbPadNames.apply(
-            extraction.binaryPrimitives.pads,
-            extraction.rawRecords
-        )
-        AltiumPcbFillCorners.apply(
-            extraction.binaryPrimitives.fills,
-            extraction.rawRecords
-        )
-        AltiumPcbKeepouts.apply(
-            extraction.binaryPrimitives,
-            extraction.rawRecords
-        )
-        AltiumPcbOwnerLinks.normalize(extraction.binaryPrimitives, report)
         // The streams of a text board stand in for the file, which holds no
         // binary records that a report could show.
         if (textStreams) {
             extraction.rawRecords = []
             extraction.nativeStreams = null
         }
-        report?.('index')
         const outline = AltiumPcbStoredOutline.read(extraction.records)
         const held = isView
             ? new AltiumPcbHeldPrimitives(extraction, {
                   hasOutline: Boolean(outline)
               })
             : null
-        const document = PcbModelParser.parse(
-            fileName,
-            outline?.records || extraction.records,
-            held?.extraction || extraction
+        const document = WorkProgress.part(
+            INDEX_SHARE,
+            () =>
+                PcbModelParser.parse(
+                    fileName,
+                    outline?.records || extraction.records,
+                    held?.extraction || extraction
+                ),
+            'index'
         )
         held?.restore(document)
         outline?.restore(document)
@@ -142,19 +143,44 @@ export class AltiumPcbBodyRecordReader {
     }
 
     /**
+     * Completes the objects of an extraction with what the historical
+     * extractor does not read.
+     * @param {Map<string, Uint8Array>} streams Streams by their names.
+     * @param {Record<string, any>} extraction Extraction, whose objects change in place.
+     * @returns {{ regionWarnings: object[], bodies: object[] | null, texts: object[] | null, namedByText: ReturnType<typeof AltiumPcbTextDesignators.apply> }} Warnings, and the objects that are needed again once the board is indexed.
+     */
+    static #completeObjects(streams, extraction) {
+        const { records, rawRecords, binaryPrimitives } = extraction
+        AltiumPcbStackThickness.normalizeLayers(records)
+        AltiumPcbOutlineExtremes.apply(records)
+        const regionWarnings = AltiumPcbRegionRecords.applyToBoard(
+            streams,
+            extraction
+        )
+        const bodies = AltiumPcbBodyRecordReader.read(streams)
+        if (bodies) extraction.embeddedModels.componentBodies = bodies
+        const texts = AltiumPcbTextRecords.read(streams, extraction)
+        if (texts) binaryPrimitives.texts = texts
+        const namedByText = AltiumPcbTextDesignators.apply(records, texts)
+        AltiumPcbPadNames.apply(binaryPrimitives.pads, rawRecords)
+        AltiumPcbFillCorners.apply(binaryPrimitives.fills, rawRecords)
+        AltiumPcbKeepouts.apply(binaryPrimitives, rawRecords)
+
+        return { regionWarnings, bodies, texts, namedByText }
+    }
+
+    /**
      * Reads all streams of a compound document.
      * @param {ArrayBuffer} buffer Document bytes.
-     * @param {Function} [report] Active document phase observer.
      * @returns {Map<string, Uint8Array>} Streams by their names.
      */
-    static #compoundStreams(buffer, report) {
+    static #compoundStreams(buffer) {
         const compound = OleCompoundDocument.fromArrayBuffer(buffer)
         const streams = new Map()
         const names = compound.listStreams()
-        report?.('streams', 0, names.length)
         for (const name of names) {
             streams.set(name, compound.getStream(name))
-            report?.('streams', streams.size, names.length)
+            WorkProgress.count(streams.size, names.length)
         }
 
         return streams

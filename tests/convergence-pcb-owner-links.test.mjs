@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { WorkProgress } from 'circuitjson-toolkit/parser'
+
 import { AltiumPcbOwnerLinks } from '../src/convergence/AltiumPcbOwnerLinks.mjs'
 
 /** Verifies primitives without an owner do not name one. */
@@ -33,20 +35,29 @@ test('links without a target are left out', () => {
     assert.equal(collections.tracks[1], owned)
 })
 
-/** Verifies long lists report how far they are, and short ones their end. */
-test('the progress of the links is reported', () => {
-    const reports = []
-    const report = (...values) => reports.push(values)
+/** Verifies the objects of all lists are counted together up to the last one. */
+test('the progress of the links is counted', () => {
+    const counts = []
+    const follower = {
+        part: (_, work) => work(),
+        at: () => assert.fail('The numbers of the objects are shown.'),
+        count(completed, total) {
+            counts.push([completed, total])
+
+            return Math.min(completed + 1000, total)
+        }
+    }
     const rows = (length) =>
         Array.from({ length }, (_, x) => ({ x, netIndex: null }))
 
-    AltiumPcbOwnerLinks.normalize({ tracks: rows(1500), pads: rows(3) }, report)
-    AltiumPcbOwnerLinks.normalize({}, report)
+    WorkProgress.during(follower, () => {
+        AltiumPcbOwnerLinks.normalize({ tracks: rows(1500), pads: rows(3) })
+        AltiumPcbOwnerLinks.normalize({})
+    })
 
-    assert.deepEqual(reports, [
-        ['records', 0, 1503],
-        ['records', 1024, 1503],
-        ['records', 1503, 1503],
-        ['records', 0, 0]
+    assert.deepEqual(counts, [
+        [1, 1503],
+        [1001, 1503],
+        [1503, 1503]
     ])
 })

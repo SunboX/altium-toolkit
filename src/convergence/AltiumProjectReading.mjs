@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { WorkProgress } from 'circuitjson-toolkit/parser'
+
 import { AltiumProjectDocumentResolver } from './AltiumProjectDocumentResolver.mjs'
 import { AltiumProjectEntries } from './AltiumProjectEntries.mjs'
 
@@ -112,14 +114,17 @@ export class AltiumProjectReading {
 
         return (native) => {
             try {
-                this.#viewer.onNativeModel(
-                    AltiumProjectDocumentResolver.resolveNative(
-                        this.#classified,
-                        this.documents,
-                        entry.name,
-                        native
-                    ),
-                    entry.name
+                // The work of the viewer is no part of the loading.
+                WorkProgress.during(null, () =>
+                    this.#viewer.onNativeModel(
+                        AltiumProjectDocumentResolver.resolveNative(
+                            this.#classified,
+                            this.documents,
+                            entry.name,
+                            native
+                        ),
+                        entry.name
+                    )
                 )
             } catch (cause) {
                 // The file itself is fine, so it must not count as unreadable.

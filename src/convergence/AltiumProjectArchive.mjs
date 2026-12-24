@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { inflateSync } from 'fflate'
-import { ToolkitError } from 'circuitjson-toolkit/parser'
+import { ToolkitError, WorkProgress } from 'circuitjson-toolkit/parser'
 import {
     ArchiveEntryPath,
     ZipArchiveInspector
 } from 'circuitjson-toolkit/project'
 
 import { ParserInput } from './ParserInput.mjs'
+
+/** Share of the time that a file takes to be unpacked. */
+const UNPACK_SHARE = 0.08
 
 const DEFLATED = 8
 const ARCHIVE_NAME = /\.zip$/iu
@@ -77,7 +80,19 @@ export class AltiumProjectArchive {
      * @returns {Record<string, any>} Parser input with its payload.
      */
     static input(entry) {
-        if (!entry.packed) return entry.input
+        return entry.packed
+            ? WorkProgress.part(UNPACK_SHARE, () =>
+                  AltiumProjectArchive.#unpacked(entry)
+              )
+            : entry.input
+    }
+
+    /**
+     * Unpacks a file.
+     * @param {Record<string, any>} entry Project entry that still lies in its archive.
+     * @returns {Record<string, any>} Parser input with its payload.
+     */
+    static #unpacked(entry) {
         const { bytes, member } = entry.packed
         const payload = bytes.subarray(
             member.payloadOffset,
