@@ -27,8 +27,9 @@ export class PcbSvgRenderer {
      * @returns {string} Rendered SVG panel markup.
      */
     static render(documentModel, options = {}) {
+        const board = PcbInvertedTextComposite.withoutStrokeAreas(documentModel)
         const historicalMarkup = PcbArcComposite.render(
-            PcbCopperTextComposite.withoutCopperTexts(documentModel, options),
+            PcbCopperTextComposite.withoutCopperTexts(board, options),
             (turned) =>
                 PcbKeepoutComposite.render(
                     turned,
@@ -42,22 +43,22 @@ export class PcbSvgRenderer {
                 PcbInvertedTextComposite.apply(
                     PcbTurnedFillComposite.apply(
                         historicalMarkup,
-                        documentModel,
+                        board,
                         options?.layerView
                     ),
-                    documentModel,
+                    board,
                     options?.layerView
                 ),
-                documentModel,
+                board,
                 options
             ),
-            documentModel,
+            board,
             options
         )
         const markup = SvgXmlCharacters.clean(
             PcbVisibleLayerViewport.apply(
                 drawingMarkup,
-                documentModel,
+                board,
                 options,
                 (filteredDocument, filteredOptions) =>
                     LegacyPcbSvgRenderer.render(
@@ -67,7 +68,7 @@ export class PcbSvgRenderer {
             )
         )
         const subsurfacePadIndexes = PcbSvgRenderer.#subsurfacePadIndexes(
-            documentModel,
+            board,
             options
         )
         if (subsurfacePadIndexes.size === 0) return markup
@@ -87,8 +88,9 @@ export class PcbSvgRenderer {
      * @returns {{ layerId?: number, layerKey: string, displayName: string, role: string, svg: string }[]}
      */
     static renderLayerSvgs(documentModel) {
+        const board = PcbInvertedTextComposite.withoutStrokeAreas(documentModel)
         return PcbArcComposite.render(
-            documentModel,
+            board,
             (turned) =>
                 PcbKeepoutComposite.render(
                     turned,
@@ -105,12 +107,8 @@ export class PcbSvgRenderer {
             ...layer,
             svg: SvgXmlCharacters.clean(
                 PcbInvertedTextComposite.apply(
-                    PcbTurnedFillComposite.apply(
-                        layer.svg,
-                        documentModel,
-                        layer
-                    ),
-                    documentModel,
+                    PcbTurnedFillComposite.apply(layer.svg, board, layer),
+                    board,
                     layer
                 )
             )

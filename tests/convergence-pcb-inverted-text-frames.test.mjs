@@ -418,6 +418,29 @@ test('fonts that do not come with the board fit what the browser has', (t) => {
     assert.equal(letters['font-family'], "'Other Blocks', Arial, sans-serif")
 })
 
+test('stroke fonts have no areas, whatever their texts say', () => {
+    const board = (isInverted) =>
+        boardWith(
+            { text: 'SILK', fontType: 0, isInverted },
+            { text: 'NOTE', fontType: 0, isInverted, layerId: 57 },
+            { text: 'COPPER', fontType: 0, isInverted, layerId: 1 },
+            { text: 'BACK', fontType: 0, isInverted, layerId: 34 },
+            { text: 'WI' }
+        )
+
+    for (const side of ['top', 'bottom']) {
+        assert.equal(draw(board(true), side), draw(board(false), side))
+    }
+    assert.deepEqual(
+        framesOf(draw(board(true))).map(({ index }) => index),
+        [4]
+    )
+    assert.deepEqual(
+        PcbSvgRenderer.renderLayerSvgs(board(true)),
+        PcbSvgRenderer.renderLayerSvgs(board(false))
+    )
+})
+
 test('boards without inverted outline texts stay as they are', () => {
     for (const texts of [
         [],

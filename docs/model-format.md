@@ -828,8 +828,9 @@ earlier versions only the ones in the stroke font.
 overlay has its usual name showed them only in the view of a single layer before.
 
 `PcbSvgRenderer` draws an inverted text in a TrueType font as Altium Designer does, as a
-filled area with the letters cut out of it. Only what is visible of the letters counts,
-not the room beside them:
+filled area with the letters cut out of it. Altium Designer draws the letters of stroke
+fonts as lines, even when their text is marked as inverted, and so does the renderer. Only
+what is visible of the letters counts, not the room beside them:
 
 - The area reaches `marginBorderWidth` around the letters. The first letter starts at
   the place of the text, which lies on the baseline.

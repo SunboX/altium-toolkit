@@ -11,6 +11,7 @@ const INVERTED = ' pcb-text--inverted" '
 const INDEX = / data-element-key="pcb-text-(\d+)"/u
 const MASK_ID = /<mask id="([^"]*)"/u
 const FONT_SIZE = / font-size="([\d.]+)"/u
+const STROKE_FONT = 0
 /** Letters stand apart by their widths alone, and every space counts. */
 const LETTER_STYLE =
     ' xml:space="preserve" style="font-kerning:none;font-variant-ligatures:none"'
@@ -22,6 +23,30 @@ const LETTER_STYLE =
  * drawing, so its areas did not fit and changed with the next one.
  */
 export class PcbInvertedTextComposite {
+    /**
+     * Takes the areas away from texts in a stroke font. Altium draws their
+     * letters as lines even when they are marked as inverted. All texts keep
+     * their place in the list, and with it their numbers.
+     * @param {Record<string, any>} documentModel PCB document.
+     * @returns {Record<string, any>} The same document when it has no such texts.
+     */
+    static withoutStrokeAreas(documentModel) {
+        const texts = documentModel?.pcb?.texts || []
+        const hasArea = (text) =>
+            Boolean(text?.isInverted) && text.fontType === STROKE_FONT
+        if (!texts.some(hasArea)) return documentModel
+
+        return {
+            ...documentModel,
+            pcb: {
+                ...documentModel.pcb,
+                texts: texts.map((text) =>
+                    hasArea(text) ? { ...text, isInverted: false } : text
+                )
+            }
+        }
+    }
+
     /**
      * Draws the inverted outline texts in rendered markup again.
      * @param {string} markup Rendered board or texts.
