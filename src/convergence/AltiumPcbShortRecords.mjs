@@ -4,11 +4,12 @@
 import { PcbBinaryPrimitiveParser } from '../core/altium/PcbBinaryPrimitiveParser.mjs'
 import { PcbExtendedPrimitiveInformationParser } from '../core/altium/PcbExtendedPrimitiveInformationParser.mjs'
 import { PcbRawRecordRegistry } from '../core/altium/PcbRawRecordRegistry.mjs'
-import { PcbStreamExtractor } from '../core/altium/PcbStreamExtractor.mjs'
 import { PcbUnionParser } from '../core/altium/PcbUnionParser.mjs'
 import { PcbViaStructureParser } from '../core/altium/PcbViaStructureParser.mjs'
 import { AltiumPcbBinaryStreams } from './AltiumPcbBinaryStreams.mjs'
 import { AltiumPcbShortRecord } from './AltiumPcbShortRecord.mjs'
+import { AltiumPcbSourceRecords } from './AltiumPcbSourceRecords.mjs'
+import { AltiumPcbStreamReader } from './AltiumPcbStreamReader.mjs'
 
 const KINDS = [
     ['Vias6', PcbBinaryPrimitiveParser.parseViaStream],
@@ -26,10 +27,11 @@ export class AltiumPcbShortRecords {
     /**
      * Extracts the records of a board, including the short ones.
      * @param {Map<string, Uint8Array>} streams Native PCB streams.
+     * @param {{ isView?: boolean }} [options] Whether only viewers get the board.
      * @returns {object} Extraction of the historical reader with all vias and fills.
      */
-    static extract(streams) {
-        const extraction = PcbStreamExtractor.extractFromStreams(streams)
+    static extract(streams, options = {}) {
+        const extraction = AltiumPcbStreamReader.extract(streams, options)
         const found = {}
         for (const kind of KINDS) {
             const header = streams.get(kind.headerStream)
@@ -43,7 +45,14 @@ export class AltiumPcbShortRecords {
             const completed = AltiumPcbBinaryStreams.join(
                 records.map(AltiumPcbShortRecord.complete)
             )
-            found[kind.collection] = kind.parse(header, completed)
+            const rows = kind.parse(header, completed)
+            found[kind.collection] = rows
+            if (
+                !AltiumPcbSourceRecords.isNeeded(kind.collection, rows, options)
+            ) {
+                continue
+            }
+
             AltiumPcbShortRecords.#keepSource(
                 extraction,
                 PcbRawRecordRegistry.collectPcbDocRecords(

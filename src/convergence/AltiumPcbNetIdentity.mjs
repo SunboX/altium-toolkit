@@ -53,17 +53,17 @@ export class AltiumPcbNetIdentity {
 
     /**
      * Returns the rows of the historical adapter with the nets of the board.
-     * It lists nets, pads, tracks, and vias in the order of the native ones,
-     * and each track right after its source trace.
+     * It lists nets, pads, and vias in the order of the native ones. Traces
+     * get their nets when `AltiumPcbTrackProjection` builds them.
      * @param {object[]} elements Rows emitted by the native adapter.
      * @returns {object[]} Rows in the same order.
      */
     project(elements) {
         const seen = new Set()
         const rows = []
-        const next = { net: 0, pad: 0, track: 0, via: 0 }
+        const next = { net: 0, pad: 0, via: 0 }
 
-        for (const [index, element] of elements.entries()) {
+        for (const element of elements) {
             switch (element?.type) {
                 case 'source_net': {
                     const name = this.#names[next.net++]
@@ -89,16 +89,6 @@ export class AltiumPcbNetIdentity {
                     rows.push(
                         this.#connected(element, this.#pcb.vias, next.via++)
                     )
-                    break
-                case 'source_trace':
-                    rows.push(
-                        elements[index + 1]?.type === 'pcb_trace'
-                            ? this.#routed(element, next.track)
-                            : element
-                    )
-                    break
-                case 'pcb_trace':
-                    rows.push(this.#routed(element, next.track++))
                     break
                 default:
                     rows.push(element)
@@ -127,7 +117,7 @@ export class AltiumPcbNetIdentity {
 
     /**
      * Names the net of one native primitive as the rows of the board do.
-     * @param {Record<string, any>} primitive Arc, fill, or region.
+     * @param {Record<string, any>} primitive Track, arc, fill, or region.
      * @returns {{ name: string, netId: string, traceId: string } | null} Name and ids, or nothing without a net.
      */
     of(primitive) {
@@ -135,25 +125,6 @@ export class AltiumPcbNetIdentity {
         const netId = this.#netIds.get(name)
 
         return netId ? { name, netId, traceId: this.#traceIds.get(name) } : null
-    }
-
-    /**
-     * Corrects the ids of one track and of its source trace.
-     * @param {Record<string, any>} row Adapter row.
-     * @param {number} index Position of the native track.
-     * @returns {object}
-     */
-    #routed(row, index) {
-        const name = this.#netName(Primitives.array(this.#pcb.tracks)[index])
-        if (!this.#netIds.has(name)) return row
-
-        return {
-            ...row,
-            source_trace_id: this.#traceIds.get(name),
-            ...(row.type === 'source_trace'
-                ? { connected_source_net_ids: [this.#netIds.get(name)] }
-                : {})
-        }
     }
 
     /**

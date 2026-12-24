@@ -2,14 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { PrintableTextDecoder } from '../core/altium/PrintableTextDecoder.mjs'
+import { AltiumByteText } from './AltiumByteText.mjs'
 
 const PAD_OBJECT_ID = 2
 // The type byte, the length of the first block, and the length of its text.
 const TEXT_LENGTH_OFFSET = 5
 const TEXT_OFFSET = 6
-// The text length is one byte, so no name reaches beyond this many bytes.
-// Base64 states three bytes in four characters.
-const HEAD_BASE64_LENGTH = Math.ceil((TEXT_OFFSET + 255) / 3) * 4
 
 /**
  * Reads the names of pads, such as `1` or `A1`. A pad record starts with a
@@ -46,20 +44,30 @@ export class AltiumPcbPadNames {
      * @returns {string | null} The name, an empty text for a pad without one, or null if the bytes are no pad record.
      */
     static read(rawBase64) {
-        const head = atob(String(rawBase64 || '').slice(0, HEAD_BASE64_LENGTH))
-        const bytes = Uint8Array.from(head, (character) =>
-            character.charCodeAt(0)
-        )
-        if (bytes.length < TEXT_OFFSET || bytes[0] !== PAD_OBJECT_ID)
-            return null
+        const record = String(rawBase64 || '')
+        const head = AltiumPcbPadNames.#bytes(record, TEXT_OFFSET)
+        if (head.length < TEXT_OFFSET || head[0] !== PAD_OBJECT_ID) return null
 
-        const blockLength = new DataView(bytes.buffer).getUint32(1, true)
-        const textLength = Math.min(bytes[TEXT_LENGTH_OFFSET], blockLength - 1)
+        const blockLength = new DataView(head.buffer).getUint32(1, true)
+        const textLength = Math.min(head[TEXT_LENGTH_OFFSET], blockLength - 1)
         if (textLength < 1) return ''
 
+        const end = TEXT_OFFSET + textLength
         return PrintableTextDecoder.decodeBytes(
-            bytes.subarray(TEXT_OFFSET, TEXT_OFFSET + textLength)
+            AltiumPcbPadNames.#bytes(record, end).subarray(TEXT_OFFSET, end)
         ).trim()
+    }
+
+    /**
+     * Decodes the start of a record.
+     * @param {string} rawBase64 Bytes of the record.
+     * @param {number} count Number of bytes that are needed.
+     * @returns {Uint8Array} At least this many bytes, unless the record is shorter.
+     */
+    static #bytes(rawBase64, count) {
+        // Base64 states three bytes in four characters.
+        const length = Math.ceil(count / 3) * 4
+        return AltiumByteText.bytes(atob(rawBase64.slice(0, length)))
     }
 }
 

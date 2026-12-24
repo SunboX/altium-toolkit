@@ -3,13 +3,12 @@
 
 import { PcbLayerIdCodec } from '../core/altium/PcbLayerIdCodec.mjs'
 import { PcbRawRecordRegistry } from '../core/altium/PcbRawRecordRegistry.mjs'
+import { AltiumByteText } from './AltiumByteText.mjs'
 import { AltiumPcbBinaryStreams } from './AltiumPcbBinaryStreams.mjs'
 
 // The type byte and the length of the block behind it.
 const FRAME_SIZE = 5
 const SAVED_FILL_LAYER_OFFSET = 42
-// A call takes a limited number of arguments.
-const CHUNK_SIZE = 4096
 
 /**
  * Kinds of records that grew with the versions of the format. `stated` is the
@@ -123,13 +122,6 @@ export class AltiumPcbShortRecord {
      * @returns {Record<string, any>}
      */
     static sourceRow(row, record, offset) {
-        let characters = ''
-        for (let index = 0; index < record.length; index += CHUNK_SIZE) {
-            characters += String.fromCharCode(
-                ...record.subarray(index, index + CHUNK_SIZE)
-            )
-        }
-
         return {
             ...row,
             offset,
@@ -138,7 +130,7 @@ export class AltiumPcbShortRecord {
                 row.payloadByteLength === null
                     ? null
                     : record.length - FRAME_SIZE,
-            rawBase64: btoa(characters)
+            rawBase64: btoa(AltiumByteText.read(record))
         }
     }
 }

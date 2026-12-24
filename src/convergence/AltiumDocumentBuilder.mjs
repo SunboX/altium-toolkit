@@ -4,6 +4,7 @@
 import { DocumentResult, ToolkitAsset } from 'circuitjson-toolkit/parser'
 
 import { AltiumPcbBodyRecordReader } from './AltiumPcbBodyRecordReader.mjs'
+import { AltiumPcbTrackProjection } from './AltiumPcbTrackProjection.mjs'
 import { CircuitJsonModelAdapter } from '../core/circuit-json/CircuitJsonModelAdapter.mjs'
 import { CircuitJsonSchematicImageProjection } from '../core/circuit-json/CircuitJsonSchematicImageProjection.mjs'
 import { AltiumCircuitJsonProjection } from './AltiumCircuitJsonProjection.mjs'
@@ -47,7 +48,8 @@ export class AltiumDocumentBuilder {
         const parsed = AltiumDocumentBuilder.#parseNative(
             fileName,
             buffer,
-            report
+            report,
+            { isView: AltiumDocumentBuilder.#isView(normalized.options) }
         )
         AltiumSourceRecords.assertRead(fileName, buffer, parsed)
         const native = AltiumSchematicReadModelKeyNormalizer.normalize(
@@ -76,7 +78,9 @@ export class AltiumDocumentBuilder {
             )
         )
         report?.('adapt')
-        const adapted = CircuitJsonModelAdapter.fromRendererModel(native)
+        const adapted = CircuitJsonModelAdapter.fromRendererModel(
+            AltiumPcbTrackProjection.withFirstTrack(native)
+        )
         report?.('project')
         const projected = AltiumCircuitJsonProjection.project(adapted, native)
         const model = []
@@ -101,10 +105,11 @@ export class AltiumDocumentBuilder {
      * its sheet the way that parser reads them.
      * @param {string} fileName Source file name.
      * @param {ArrayBuffer} buffer Document bytes.
-     * @param {Function} [report] Active document phase observer.
+     * @param {Function | undefined} report Active document phase observer.
+     * @param {{ isView: boolean }} options Whether only viewers get the model.
      * @returns {Record<string, any>} Native renderer model.
      */
-    static #parseNative(fileName, buffer, report) {
+    static #parseNative(fileName, buffer, report, options) {
         return AltiumSchematicSheetSizeNormalizer.normalize(
             AltiumSchematicFractionInput.parse(fileName, buffer, (joined) =>
                 AltiumSchematicSheetSizeInput.parse(
@@ -114,7 +119,8 @@ export class AltiumDocumentBuilder {
                         AltiumPcbBodyRecordReader.parseDocument(
                             fileName,
                             stated,
-                            report
+                            report,
+                            options
                         )
                 )
             )
@@ -184,17 +190,10 @@ export class AltiumDocumentBuilder {
         ) {
             return null
         }
-        const includeNative =
-            options.extensions === 'full' ||
-            options.preserveRaw ||
-            (Array.isArray(options.extensions) &&
-                options.extensions.includes('altium.native-model'))
-        const view =
-            !includeNative &&
-            Array.isArray(options.extensions) &&
-            options.extensions.includes(AltiumViewModel.EXTENSION_ID)
-                ? AltiumViewModel.reduce(native)
-                : null
+        const includeNative = AltiumDocumentBuilder.#isNative(options)
+        const view = AltiumDocumentBuilder.#isView(options)
+            ? AltiumViewModel.reduce(native)
+            : null
         const completeness =
             options.extensions === 'full'
                 ? 'full'
@@ -216,11 +215,39 @@ export class AltiumDocumentBuilder {
             },
             kind: String(native.kind || ''),
             fileType: String(native.fileType || ''),
-            summary: native.summary || {},
+            summary: (view?.native || native).summary || {},
             ...(projectContext ? { projectContext } : {})
         }
         if (view) return { ...metadata, native: view.native }
         return includeNative ? { ...metadata, native } : metadata
+    }
+
+    /**
+     * Tells whether a request asks for the complete native model.
+     * @param {Record<string, any>} [options] Common options.
+     * @returns {boolean}
+     */
+    static #isNative(options) {
+        return Boolean(
+            options?.extensions === 'full' ||
+            options?.preserveRaw ||
+            (Array.isArray(options?.extensions) &&
+                options.extensions.includes('altium.native-model'))
+        )
+    }
+
+    /**
+     * Tells whether a request asks for the native model of viewers. The
+     * complete one stands for it when a request asks for both.
+     * @param {Record<string, any>} [options] Common options.
+     * @returns {boolean}
+     */
+    static #isView(options) {
+        return (
+            !AltiumDocumentBuilder.#isNative(options) &&
+            Array.isArray(options?.extensions) &&
+            options.extensions.includes(AltiumViewModel.EXTENSION_ID)
+        )
     }
 
     /**

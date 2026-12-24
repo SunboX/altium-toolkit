@@ -7,8 +7,10 @@ import { AltiumPcbComponentComments } from './AltiumPcbComponentComments.mjs'
 import { AltiumPcbCopperLayers } from './AltiumPcbCopperLayers.mjs'
 import { AltiumPcbDrawingLayers } from './AltiumPcbDrawingLayers.mjs'
 import { AltiumPcbFillCorners } from './AltiumPcbFillCorners.mjs'
+import { AltiumPcbHeldPrimitives } from './AltiumPcbHeldPrimitives.mjs'
 import { AltiumPcbKeepouts } from './AltiumPcbKeepouts.mjs'
 import { AltiumPcbOutlineExtremes } from './AltiumPcbOutlineExtremes.mjs'
+import { AltiumPcbOwnerLinks } from './AltiumPcbOwnerLinks.mjs'
 import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
 import { AltiumPcbRegionRecords } from './AltiumPcbRegionRecords.mjs'
 import { AltiumPcbShortRecords } from './AltiumPcbShortRecords.mjs'
@@ -34,9 +36,10 @@ export class AltiumPcbBodyRecordReader {
      * @param {string} fileName Source filename.
      * @param {ArrayBuffer} buffer Document bytes.
      * @param {Function} [report] Active document phase observer.
+     * @param {{ isView?: boolean }} [options] Whether the reports about a board may be missing, because viewers do not get them.
      * @returns {object} Native document.
      */
-    static parseDocument(fileName, buffer, report) {
+    static parseDocument(fileName, buffer, report, { isView = false } = {}) {
         const isBoard = /\.pcbdoc$/i.test(fileName)
         const textStreams = isBoard ? AltiumPcbAsciiBoard.streams(buffer) : null
         if (
@@ -51,7 +54,7 @@ export class AltiumPcbBodyRecordReader {
             textStreams ||
             AltiumPcbBodyRecordReader.#compoundStreams(buffer, report)
         report?.('decode')
-        const extraction = AltiumPcbShortRecords.extract(streams)
+        const extraction = AltiumPcbShortRecords.extract(streams, { isView })
         AltiumPcbStackThickness.normalizeLayers(extraction.records)
         AltiumPcbOutlineExtremes.apply(extraction.records)
         const regionWarnings = AltiumPcbRegionRecords.applyToBoard(
@@ -78,10 +81,7 @@ export class AltiumPcbBodyRecordReader {
             extraction.binaryPrimitives,
             extraction.rawRecords
         )
-        AltiumPcbBodyRecordReader.#normalizePrimitiveOwners(
-            extraction.binaryPrimitives,
-            report
-        )
+        AltiumPcbOwnerLinks.normalize(extraction.binaryPrimitives, report)
         // The streams of a text board stand in for the file, which holds no
         // binary records that a report could show.
         if (textStreams) {
@@ -90,11 +90,17 @@ export class AltiumPcbBodyRecordReader {
         }
         report?.('index')
         const outline = AltiumPcbStoredOutline.read(extraction.records)
+        const held = isView
+            ? new AltiumPcbHeldPrimitives(extraction, {
+                  hasOutline: Boolean(outline)
+              })
+            : null
         const document = PcbModelParser.parse(
             fileName,
             outline?.records || extraction.records,
-            extraction
+            held?.extraction || extraction
         )
+        held?.restore(document)
         outline?.restore(document)
         document.diagnostics.push(...regionWarnings)
         AltiumPcbFillCorners.followMirroredBoxes(document.pcb.fills)
@@ -149,39 +155,6 @@ export class AltiumPcbBodyRecordReader {
         }
 
         return streams
-    }
-
-    /**
-     * Omits absent optional links before numeric ownership and routing indexes
-     * are built. The binary decoder represents Altium's no-owner value as null.
-     * @param {Record<string, object[]>} collections Freshly decoded primitives.
-     * @param {Function} [report] Active document phase observer.
-     */
-    static #normalizePrimitiveOwners(collections, report) {
-        const groups = Object.values(collections)
-        const total = report
-            ? groups.reduce((sum, group) => sum + group.length, 0)
-            : 0
-        let completed = 0
-        report?.('records', 0, total)
-        for (const primitives of groups) {
-            for (const primitive of primitives) {
-                for (const key of [
-                    'componentIndex',
-                    'netIndex',
-                    'polygonIndex',
-                    'ownerIndex'
-                ]) {
-                    if (primitive[key] === null) delete primitive[key]
-                }
-                if (
-                    report &&
-                    (++completed % 1024 === 0 || completed === total)
-                ) {
-                    report('records', completed, total)
-                }
-            }
-        }
     }
 
     /**

@@ -1,31 +1,40 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Reports about a document, its raw records, and tables that only repeat the
-// owners of its records. No drawing, 3D view, bill of materials, or exporter
-// reads them.
+// Reports about a document with their numbers in the summary, its raw records,
+// and tables that only repeat the owners of its records. No drawing, 3D view,
+// bill of materials, or exporter reads them.
 const LEFT_OUT = Object.freeze({
     pcb: Object.freeze([
-        'rawRecords',
-        'componentPrimitives',
-        'routeAnalysis',
-        'maskPaste',
-        'reviewMetadata',
-        'footprintExtractionManifest',
-        'bomProfile',
-        'embeddedModelIntegrity',
-        'ownership'
+        'summary.routeReviewGroupCount',
+        'summary.boardAssemblyViewCount',
+        'summary.extractableFootprintCount',
+        'summary.routedNetCount',
+        'summary.routedLengthMil',
+        'summary.rawRecordCount',
+        'pcb.rawRecords',
+        'pcb.nativeStreams',
+        'pcb.componentPrimitives',
+        'pcb.routeAnalysis',
+        'pcb.maskPaste',
+        'pcb.pads.effectiveMaskPaste',
+        'pcb.vias.effectiveMaskPaste',
+        'pcb.reviewMetadata',
+        'pcb.footprintExtractionManifest',
+        'pcb.bomProfile',
+        'pcb.embeddedModelIntegrity',
+        'pcb.ownership'
     ]),
     schematic: Object.freeze([
-        'qa',
-        'implementations',
-        'directiveSemantics',
-        'imageDiagnostics',
-        'ownership.hierarchy',
-        'ownership.recordsByRecordIndex',
-        'ownership.recordsByIndexInSheet',
-        'ownership.childrenByParentKey',
-        'ownership.parentsByChildKey'
+        'schematic.qa',
+        'schematic.implementations',
+        'schematic.directiveSemantics',
+        'schematic.imageDiagnostics',
+        'schematic.ownership.hierarchy',
+        'schematic.ownership.recordsByRecordIndex',
+        'schematic.ownership.recordsByIndexInSheet',
+        'schematic.ownership.childrenByParentKey',
+        'schematic.ownership.parentsByChildKey'
     ])
 })
 
@@ -43,33 +52,40 @@ export class AltiumViewModel {
      * @returns {{ native: Record<string, any>, omitted: string[] }} Smaller model and the parts it lacks.
      */
     static reduce(native) {
-        const omitted = []
-        const reduced = { ...native }
-        for (const [section, paths] of Object.entries(LEFT_OUT)) {
-            if (!native?.[section]) continue
-            omitted.push(...paths.map((path) => `${section}.${path}`))
-            reduced[section] = AltiumViewModel.#without(native[section], paths)
-        }
-        return { native: reduced, omitted }
+        const omitted = Object.entries(LEFT_OUT)
+            .filter(([section]) => native?.[section])
+            .flatMap(([, paths]) => paths)
+
+        return { native: AltiumViewModel.#without(native, omitted), omitted }
     }
 
     /**
-     * Copies one section without some of its fields.
-     * @param {Record<string, any>} section Section of the native model.
-     * @param {readonly string[]} paths Names of fields, or a field and a name in it.
+     * Copies a model or one of its sections without some of its fields.
+     * @param {Record<string, any>} fields Model or section.
+     * @param {readonly string[]} paths Names of fields, or of the sections that hold them and their names.
      * @returns {Record<string, any>} Copy without them.
      */
-    static #without(section, paths) {
+    static #without(fields, paths) {
         return Object.fromEntries(
-            Object.entries(section)
+            Object.entries(fields)
                 .filter(([name]) => !paths.includes(name))
                 .map(([name, value]) => {
                     const nested = paths
                         .filter((path) => path.startsWith(`${name}.`))
                         .map((path) => path.slice(name.length + 1))
-                    return nested.length && value && typeof value === 'object'
-                        ? [name, AltiumViewModel.#without(value, nested)]
-                        : [name, value]
+                    // Rows of lists never got such fields.
+                    const isSection =
+                        nested.length &&
+                        value &&
+                        typeof value === 'object' &&
+                        !Array.isArray(value)
+
+                    return [
+                        name,
+                        isSection
+                            ? AltiumViewModel.#without(value, nested)
+                            : value
+                    ]
                 })
         )
     }

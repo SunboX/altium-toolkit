@@ -13,8 +13,8 @@ import { AltiumPcbPartCopper } from './AltiumPcbPartCopper.mjs'
 import { AltiumPcbPartDrawing } from './AltiumPcbPartDrawing.mjs'
 import { AltiumPcbPartIds } from './AltiumPcbPartIds.mjs'
 import { AltiumPcbPartKeepouts } from './AltiumPcbPartKeepouts.mjs'
-import { AltiumPcbRoutingProjection } from './AltiumPcbRoutingProjection.mjs'
 import { AltiumPcbTextProjection } from './AltiumPcbTextProjection.mjs'
+import { AltiumPcbTrackProjection } from './AltiumPcbTrackProjection.mjs'
 import { AltiumPcbViaProjection } from './AltiumPcbViaProjection.mjs'
 
 /**
@@ -25,7 +25,7 @@ import { AltiumPcbViaProjection } from './AltiumPcbViaProjection.mjs'
 export class AltiumPcbProjection {
     /**
      * Corrects the rows of one board and adds the missing ones.
-     * @param {object[]} adapted Rows emitted by the native adapter.
+     * @param {object[]} adapted Rows emitted by the native adapter, which needs no more than the first track.
      * @param {Record<string, any>} native Native document with a board.
      * @returns {object[]} Canonical rows.
      */
@@ -36,31 +36,29 @@ export class AltiumPcbProjection {
             Primitives.sourceFormat(native)
         )
         const parts = AltiumPcbPartIds.byKey(idScope, pcb)
-        // Sources of tracks are told apart by their net, so nets come first.
         const nets = new AltiumPcbNetIdentity(pcb, idScope)
-        const connected = nets.project(adapted)
         const rows = AltiumPcbPadProjection.project(
-            AltiumPcbRoutingProjection.project(
-                AltiumPcbViaProjection.project(
-                    AltiumPcbProjection.#describeBoard(connected, pcb),
-                    pcb
-                ),
-                native,
-                parts
+            AltiumPcbViaProjection.project(
+                AltiumPcbProjection.#describeBoard(nets.project(adapted), pcb),
+                pcb
             ),
             native
         )
         const board = rows.find((row) => row.type === 'pcb_board')
-
-        return [
-            ...rows,
+        const traces = new AltiumPcbTrackProjection(
+            pcb,
+            idScope,
+            nets,
+            parts
+        ).rows(pcb.tracks)
+        const additions = [
             ...AltiumPcbPartDrawing.rows(
                 pcb,
                 idScope,
                 parts,
                 new AltiumPcbDrawingLayers(pcb)
             ),
-            ...AltiumPcbPartCopper.rows(pcb, idScope, parts, nets, rows),
+            ...AltiumPcbPartCopper.rows(pcb, idScope, parts, nets, traces),
             ...AltiumPcbPartKeepouts.rows(pcb, idScope, parts),
             ...AltiumPcbTextProjection.rows(pcb, idScope, parts),
             ...AltiumPcbModelProjection.rows(
@@ -69,7 +67,15 @@ export class AltiumPcbProjection {
                 parts,
                 Primitives.number(board?.thickness, 0)
             )
-        ].map((row) => AltiumPcbDeepLayers.named(row))
+        ]
+
+        return [
+            ...AltiumPcbTrackProjection.insert(
+                rows.map(AltiumPcbDeepLayers.named),
+                traces
+            ),
+            ...additions.map(AltiumPcbDeepLayers.named)
+        ]
     }
 
     /**

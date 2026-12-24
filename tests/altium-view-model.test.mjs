@@ -6,18 +6,29 @@ import test from 'node:test'
 
 import {
     AltiumExtensionResolver,
+    PcbScene3dBuilder,
     PcbSvgRenderer,
     SchematicSvgRenderer
 } from '../src/extensions.mjs'
 import { Parser } from '../src/parser.mjs'
 import { ProjectLoader } from '../src/project.mjs'
 import { FakePcbBoard } from './helpers/FakePcbBoard.mjs'
+import { FakeRegions } from './helpers/FakeRegions.mjs'
 
 const VIEW = ['altium.view-model']
 const NATIVE = ['altium.native-model']
 
+const BOARD_NUMBERS = [
+    'routeReviewGroupCount',
+    'boardAssemblyViewCount',
+    'extractableFootprintCount',
+    'routedNetCount',
+    'routedLengthMil',
+    'rawRecordCount'
+]
 const BOARD_REPORTS = [
     'rawRecords',
+    'nativeStreams',
     'componentPrimitives',
     'routeAnalysis',
     'maskPaste',
@@ -27,6 +38,13 @@ const BOARD_REPORTS = [
     'embeddedModelIntegrity',
     'ownership'
 ]
+const RAW_RECORDS = /^Preserved \d+ raw PCB primitive records\.$/u
+const OUTLINE = FakePcbBoard.contour([
+    [0, 0],
+    [1000, 0],
+    [1000, 800],
+    [0, 800]
+])
 const SHEET_REPORTS = [
     'qa',
     'implementations',
@@ -52,12 +70,7 @@ function createBoard() {
             board: {
                 RECORD: 'Board',
                 LAYER1NAME: 'Top Layer',
-                ...FakePcbBoard.contour([
-                    [0, 0],
-                    [1000, 0],
-                    [1000, 800],
-                    [0, 800]
-                ])
+                ...OUTLINE
             },
             components: [FakePcbBoard.component('U1')],
             texts: [FakePcbBoard.text(0, 'U1', { designator: true })],
@@ -92,6 +105,94 @@ function createSheet() {
 }
 
 /**
+ * Creates made-up boards with objects of all kinds: one that states its
+ * outline, one that only draws it, one whose parts are named by texts, one
+ * without a single primitive, and one in the text format.
+ * @returns {Record<string, { fileName: string, data: ArrayBuffer }>} Parser inputs by name.
+ */
+function createBoards() {
+    const { arc, component, fields, fill, keepout, pad, text, track, via } =
+        FakePcbBoard
+    const net = (NAME) =>
+        fields({ SELECTION: 'FALSE', LAYER: 'TOP', LOCKED: 'FALSE', NAME })
+    const objects = {
+        texts: [
+            text(0, 'U1', { designator: true }),
+            text(1, 'U2', { designator: true })
+        ],
+        pads: [
+            pad('1', { x: 100 }),
+            pad('2', { x: 200, hole: 20 }),
+            pad('1', { owner: 1, x: 400, rotation: 45 }),
+            pad('T', { owner: FakePcbBoard.NOTHING, x: 600 })
+        ],
+        tracks: [
+            track([100, 100, 200, 100]),
+            track([200, 100, 400, 100], { layer: 32 }),
+            track([90, 90, 210, 90], { layer: 33, owner: 0 }),
+            keepout(track([500, 0, 500, 90]))
+        ],
+        arcs: [arc([300, 300, 50], [0, 90]), arc([600, 300, 9], [0, 360])],
+        vias: [via(300, 1, 32)],
+        fills: [fill([10, 10, 60, 90], { rotation: 30, owner: 1 })]
+    }
+    const streams = [
+        ['Nets6/Data', Buffer.concat([net('ALPHA'), net('BETA')])],
+        ...FakeRegions.storage('Regions6', [
+            FakeRegions.record(FakeRegions.ring(6), { net: 1 }),
+            FakeRegions.record(FakeRegions.ring(4, 90), { owner: 1 })
+        ]),
+        ...FakeRegions.storage('ShapeBasedRegions6', [
+            FakeRegions.record(FakeRegions.ring(5), {
+                shapeBased: true,
+                net: 0
+            })
+        ])
+    ]
+    const components = [component('U1'), component('U2', { X: '400mil' })]
+    const file = (records) => ({
+        fileName: 'made.PcbDoc',
+        data: FakePcbBoard.file(records)
+    })
+    const textBoard =
+        '|RECORD=Board|KIND0=0|VX0=0mil|VY0=0mil|KIND1=0|VX1=900mil|VY1=0mil' +
+        '|KIND2=0|VX2=900mil|VY2=500mil|KIND3=0|VX3=0mil|VY3=500mil\r\n' +
+        '|RECORD=Net|ID=0|NAME=ALPHA\r\n' +
+        '|RECORD=Track|LAYER=TOP|NET=0|X1=0mil|Y1=0mil|X2=90mil|Y2=0mil|WIDTH=9mil\r\n' +
+        '|RECORD=Via|NET=0|X=90mil|Y=0mil|DIAMETER=20mil|HOLESIZE=9mil'
+
+    return {
+        stated: file({ board: OUTLINE, components, ...objects, streams }),
+        drawn: file({
+            board: { RECORD: 'Board' },
+            components,
+            ...objects,
+            tracks: [
+                ...objects.tracks,
+                ...FakePcbBoard.frame(57, [
+                    [0, 0],
+                    [900, 0],
+                    [900, 700],
+                    [0, 700]
+                ])
+            ],
+            streams
+        }),
+        named: file({
+            board: OUTLINE,
+            components: [component(null), component(null, { X: '400mil' })],
+            ...objects,
+            streams
+        }),
+        bare: file({ board: OUTLINE, components }),
+        text: {
+            fileName: 'made.PcbDoc',
+            data: Uint8Array.from(Buffer.from(textBoard)).buffer
+        }
+    }
+}
+
+/**
  * Leaves some fields out of a record.
  * @param {Record<string, any>} record Complete record.
  * @param {string[]} names Names of the fields.
@@ -103,33 +204,99 @@ function without(record, names) {
     )
 }
 
+/**
+ * Leaves out what viewers do not get of a complete native board.
+ * @param {Record<string, any>} native Complete native board.
+ * @returns {Record<string, any>} Board as viewers get it.
+ */
+function viewOf(native) {
+    const { diagnostics, pcb, summary } = native
+    const withoutMasks = (rows) =>
+        rows.map((row) => without(row, ['effectiveMaskPaste']))
+
+    return {
+        ...native,
+        summary: without(summary, BOARD_NUMBERS),
+        diagnostics: withoutRawRecords(diagnostics),
+        pcb: {
+            ...without(pcb, BOARD_REPORTS),
+            pads: withoutMasks(pcb.pads),
+            vias: withoutMasks(pcb.vias)
+        }
+    }
+}
+
+/**
+ * Leaves out the message about the source records.
+ * @param {{ message: string }[]} diagnostics Messages about a document.
+ * @returns {{ message: string }[]}
+ */
+function withoutRawRecords(diagnostics) {
+    return diagnostics.filter(({ message }) => !RAW_RECORDS.test(message))
+}
+
 test('the view model of a board is the native model without reports', () => {
+    for (const [name, input] of Object.entries({
+        plain: createBoard(),
+        ...createBoards()
+    })) {
+        const native = Parser.parse(input, { extensions: NATIVE })
+        const view = Parser.parse(input, { extensions: VIEW })
+        const complete = AltiumExtensionResolver.nativeModel(native)
+        const reduced = AltiumExtensionResolver.nativeModel(view)
+
+        assert.deepEqual(reduced, viewOf(complete), name)
+        assert.deepEqual(view.model, native.model, name)
+        assert.deepEqual(view.assets, native.assets, name)
+        assert.deepEqual(
+            view.diagnostics,
+            withoutRawRecords(native.diagnostics),
+            name
+        )
+        assert.equal(reduced.pnp, reduced.pcb.pickPlace, name)
+        for (const side of ['top', 'bottom']) {
+            assert.equal(
+                PcbSvgRenderer.render(reduced, { side }),
+                PcbSvgRenderer.render(complete, { side }),
+                name
+            )
+        }
+        assert.deepEqual(
+            PcbScene3dBuilder.build(reduced),
+            PcbScene3dBuilder.build(complete),
+            name
+        )
+    }
+})
+
+test('the view model of a board names what it lacks', () => {
     const native = Parser.parse(createBoard(), { extensions: NATIVE })
     const view = Parser.parse(createBoard(), { extensions: VIEW })
+    const { altium } = view.extensions
     const complete = AltiumExtensionResolver.nativeModel(native)
-    const reduced = AltiumExtensionResolver.nativeModel(view)
 
     for (const name of BOARD_REPORTS) {
         assert.ok(Object.hasOwn(complete.pcb, name), name)
     }
-    assert.deepEqual(reduced, {
-        ...complete,
-        pcb: without(complete.pcb, BOARD_REPORTS)
-    })
-    assert.deepEqual(view.extensions.altium.$meta, {
+    for (const name of BOARD_NUMBERS) {
+        assert.ok(Object.hasOwn(complete.summary, name), name)
+    }
+    assert.deepEqual(altium.$meta, {
         ...native.extensions.altium.$meta,
         included: ['altium.summary', 'altium.view-model'],
-        omitted: BOARD_REPORTS.map((name) => `pcb.${name}`)
+        omitted: altium.$meta.omitted
     })
-    assert.deepEqual(view.model, native.model)
-    assert.deepEqual(view.assets, native.assets)
-    assert.deepEqual(view.diagnostics, native.diagnostics)
-    for (const side of ['top', 'bottom']) {
-        assert.equal(
-            PcbSvgRenderer.render(reduced, { side }),
-            PcbSvgRenderer.render(complete, { side })
-        )
-    }
+    assert.deepEqual(
+        altium.$meta.omitted.toSorted(),
+        [
+            ...BOARD_REPORTS.map((name) => `pcb.${name}`),
+            ...BOARD_NUMBERS.map((name) => `summary.${name}`),
+            'pcb.pads.effectiveMaskPaste',
+            'pcb.vias.effectiveMaskPaste'
+        ].toSorted()
+    )
+    assert.equal(altium.summary, altium.native.summary)
+    assert.equal(altium.summary.trackCount, 1)
 })
 
 test('the view model of a sheet is the native model without reports', () => {

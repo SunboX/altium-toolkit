@@ -117,15 +117,20 @@ metadata. The complete recovered native read model remains available through
 
 Viewers can select `altium.view-model` instead. It is the native model with
 everything that is drawn, listed, or exported, but without reports and repeated
-tables: on boards `rawRecords`, `componentPrimitives`, `routeAnalysis`,
-`maskPaste`, `reviewMetadata`, `footprintExtractionManifest`, `bomProfile`,
-`embeddedModelIntegrity`, and `ownership`, on sheets `qa`, `implementations`,
-`directiveSemantics`, `imageDiagnostics`, and the lookup tables of `ownership`,
-whose `records` stay. Messages with large boards get up to 40 percent smaller
-that way. `$meta.omitted` names the missing parts, and
-`AltiumExtensionResolver.nativeModel(document)` returns this model like the
-complete one. If both ids are selected, the result holds the complete model.
-`extensions: 'none'` or `extensions: []` returns exactly `extensions: {}`.
+tables: on boards `rawRecords`, `nativeStreams`, `componentPrimitives`,
+`routeAnalysis`, `maskPaste`, `reviewMetadata`, `footprintExtractionManifest`,
+`bomProfile`, `embeddedModelIntegrity`, `ownership`, the `effectiveMaskPaste` of
+pads and vias, and the numbers of these reports in the `summary`; on sheets
+`qa`, `implementations`, `directiveSemantics`, `imageDiagnostics`, and the
+lookup tables of `ownership`, whose `records` stay. Messages with large boards
+get up to 40 percent smaller that way. The reports of a board are not even
+built, and only those source records are read that the model needs, which more
+than halves the time to read a large board. The result also lacks the message
+that counts the source records, because it holds none. `$meta.omitted` names the
+missing parts, and `AltiumExtensionResolver.nativeModel(document)` returns this
+model like the complete one. If both ids are selected, the result holds the
+complete model. `extensions: 'none'` or `extensions: []` returns exactly
+`extensions: {}`.
 
 The convergence builder transfers its newly decoded ordinary CircuitJSON and
 native extension graphs into the shared owned-document validator. Eligible
