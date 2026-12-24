@@ -2,21 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import {
-    ToolkitAsset,
     ToolkitDiagnostic,
     ToolkitError,
     ToolkitProgress
 } from 'circuitjson-toolkit/parser'
-import {
-    ArchiveEntryPath,
-    ArchiveLimits,
-    ProjectResult
-} from 'circuitjson-toolkit/project'
+import { ArchiveLimits, ProjectResult } from 'circuitjson-toolkit/project'
 
 import { AltiumWorkerClient } from './AltiumWorkerClient.mjs'
 import { AltiumDocumentBuilder } from './AltiumDocumentBuilder.mjs'
 import { AltiumProjectArchive } from './AltiumProjectArchive.mjs'
 import { AltiumProjectDocumentResolver } from './AltiumProjectDocumentResolver.mjs'
+import { AltiumProjectEntries } from './AltiumProjectEntries.mjs'
+import { AltiumProjectReading } from './AltiumProjectReading.mjs'
 import { AltiumViewModel } from './AltiumViewModel.mjs'
 import { Parser } from './Parser.mjs'
 import { ParserInput } from './ParserInput.mjs'
@@ -43,7 +40,6 @@ const PARSER_EXTENSION_IDS = new Set([
     'altium.project-context'
 ])
 const PROJECT_EXTENSION_IDS = new Set(['altium.entry-order'])
-const PROJECT_SUFFIXES = new Set(['prjpcb', 'prjscr'])
 
 /**
  * Loads bounded Altium entry collections into canonical project envelopes.
@@ -65,34 +61,21 @@ export class ProjectLoader {
                     'unsupported'
                 )
             }
-            const classified = ProjectLoader.#classify(
+            const classified = AltiumProjectEntries.classify(
                 entries,
                 normalized.archiveLimits,
                 normalized.decodeAssets
             )
             ProjectLoader.#assertCandidates(classified)
-            const documents = []
-            const diagnostics = ProjectLoader.#archiveFailures(classified)
-            const parserOptions = ProjectLoader.#parserOptions(normalized)
-            for (const entry of classified.candidates) {
-                ProjectLoader.#parseEntry(
-                    entry,
-                    parserOptions,
-                    documents,
-                    diagnostics
-                )
-            }
-            return ProjectLoader.#result(
+            const reading = new AltiumProjectReading(
                 classified,
-                AltiumProjectDocumentResolver.resolve(
-                    classified,
-                    documents,
-                    normalized.extensions,
-                    normalized
-                ),
-                diagnostics,
-                normalized
+                normalized.firstDocument
             )
+            const parserOptions = ProjectLoader.#parserOptions(normalized)
+            for (const entry of reading.entries) {
+                ProjectLoader.#parseEntry(entry, parserOptions, reading)
+            }
+            return ProjectLoader.#result(classified, reading, normalized)
         } catch (error) {
             throw ProjectLoader.#loadError(error)
         }
@@ -147,7 +130,8 @@ export class ProjectLoader {
         if (useWorker) {
             const attempt = await AltiumWorkerClient.loadProjectAttempt(
                 entries,
-                normalized
+                // Functions of a viewer cannot be sent to a worker.
+                { ...normalized, firstDocument: undefined }
             )
             if (attempt.ok) return attempt.value
             if (normalized.worker !== 'auto' || !attempt.unavailable) {
@@ -163,7 +147,7 @@ export class ProjectLoader {
         )
         await ProjectLoader.#yieldToHost(Boolean(normalized.signal))
         ProjectLoader.#assertNotCancelled(normalized.signal)
-        const classified = ProjectLoader.#classify(
+        const classified = AltiumProjectEntries.classify(
             entries,
             normalized.archiveLimits,
             normalized.decodeAssets
@@ -180,13 +164,14 @@ export class ProjectLoader {
             progress
         )
 
-        const documents = []
-        const diagnostics = ProjectLoader.#archiveFailures(classified)
+        const reading = new AltiumProjectReading(
+            classified,
+            normalized.firstDocument
+        )
         const parserOptions = ProjectLoader.#parserOptions(normalized)
-        for (let index = 0; index < classified.candidates.length; index += 1) {
+        for (const [index, entry] of reading.entries.entries()) {
             await ProjectLoader.#yieldToHost(Boolean(normalized.signal))
             ProjectLoader.#assertNotCancelled(normalized.signal)
-            const entry = classified.candidates[index]
             const report =
                 normalized.documentProgress && normalized.onProgress
                     ? (phase, completed, total) =>
@@ -198,13 +183,7 @@ export class ProjectLoader {
                               document: { phase, completed, total }
                           })
                     : undefined
-            ProjectLoader.#parseEntry(
-                entry,
-                parserOptions,
-                documents,
-                diagnostics,
-                report
-            )
+            ProjectLoader.#parseEntry(entry, parserOptions, reading, report)
             progress = ProjectLoader.#progress(
                 normalized,
                 {
@@ -219,17 +198,7 @@ export class ProjectLoader {
             ProjectLoader.#assertNotCancelled(normalized.signal)
         }
 
-        const result = ProjectLoader.#result(
-            classified,
-            AltiumProjectDocumentResolver.resolve(
-                classified,
-                documents,
-                normalized.extensions,
-                normalized
-            ),
-            diagnostics,
-            normalized
-        )
+        const result = ProjectLoader.#result(classified, reading, normalized)
         ProjectLoader.#progress(
             normalized,
             {
@@ -251,7 +220,7 @@ export class ProjectLoader {
      */
     static supports(entries) {
         try {
-            const classified = ProjectLoader.#classify(
+            const classified = AltiumProjectEntries.classify(
                 entries,
                 ArchiveLimits.defaults,
                 'none'
@@ -269,7 +238,7 @@ export class ProjectLoader {
      */
     static #normalizeOptions(options) {
         try {
-            const fields = ProjectLoader.#plainFields(
+            const fields = AltiumProjectEntries.plainFields(
                 options,
                 'Altium project options must be a plain object.'
             )
@@ -290,130 +259,13 @@ export class ProjectLoader {
             return {
                 ...normalized,
                 documentProgress: fields.documentProgress === true,
+                firstDocument: AltiumProjectReading.viewer(
+                    fields.firstDocument
+                ),
                 archiveLimits: ArchiveLimits.normalize(fields.archiveLimits)
             }
         } catch (error) {
-            throw ProjectLoader.#inputError(error)
-        }
-    }
-
-    /**
-     * Validates, measures, and classifies all project entries and the files of
-     * their archives.
-     * @param {unknown} entries Entry candidates.
-     * @param {Record<string, number>} limits Archive limits.
-     * @param {'none' | 'metadata' | 'full'} assetMode Asset preparation mode.
-     * @returns {{ entries: object[], candidates: object[], sourceNames: string[], entryNames: string[], totalBytes: number, expandedBytes: number, failures: object[], projectEntry: object | null }} Classified entries.
-     */
-    static #classify(entries, limits, assetMode) {
-        const entryDescriptors = ProjectLoader.#entryArray(entries)
-        const entryCount = entryDescriptors.length.value
-        if (!entryCount) {
-            throw ProjectLoader.#inputError(
-                new TypeError('Altium project entries must be nonempty.')
-            )
-        }
-        ProjectLoader.#assertLimit('maxEntries', limits.maxEntries, entryCount)
-
-        const prepared = []
-        let totalBytes = 0
-        for (let index = 0; index < entryCount; index += 1) {
-            const entry = entryDescriptors[String(index)].value
-            const fields = ProjectLoader.#entryFields(entry)
-            const name = ArchiveEntryPath.normalize(fields.name)
-            const byteLength = ProjectLoader.#byteLength(fields.data)
-            let entryBytes = byteLength
-            ProjectLoader.#assertLimit(
-                'maxEntryBytes',
-                limits.maxEntryBytes,
-                entryBytes,
-                name
-            )
-            totalBytes += byteLength
-            ProjectLoader.#assertLimit(
-                'maxTotalBytes',
-                limits.maxTotalBytes,
-                totalBytes
-            )
-            const archiveDepth = ProjectLoader.#metadataInteger(
-                fields.archiveDepth,
-                'archiveDepth',
-                0
-            )
-            ProjectLoader.#assertLimit(
-                'maxArchiveDepth',
-                limits.maxArchiveDepth,
-                archiveDepth,
-                name
-            )
-            ProjectLoader.#assertCompressionRatio(
-                byteLength,
-                fields.compressedByteLength,
-                limits.maxCompressionRatio,
-                name
-            )
-            const input = { fileName: name, data: fields.data }
-            if (fields.assets !== undefined) {
-                try {
-                    input.assets = ToolkitAsset.prepareAll(fields.assets, {
-                        mode: assetMode,
-                        acceptPayload: (assetBytes) => {
-                            entryBytes += assetBytes
-                            ProjectLoader.#assertLimit(
-                                'maxEntryBytes',
-                                limits.maxEntryBytes,
-                                entryBytes,
-                                name
-                            )
-                            totalBytes += assetBytes
-                            ProjectLoader.#assertLimit(
-                                'maxTotalBytes',
-                                limits.maxTotalBytes,
-                                totalBytes,
-                                name
-                            )
-                        }
-                    })
-                } catch (error) {
-                    if (error instanceof ToolkitError) throw error
-                    throw ProjectLoader.#inputError(error)
-                }
-            }
-            prepared.push({ name, byteLength, archiveDepth, input })
-        }
-
-        const sourceNames = ArchiveEntryPath.unique(
-            prepared.map((entry) => entry.name)
-        )
-        const expansion = AltiumProjectArchive.expand(
-            prepared,
-            limits,
-            totalBytes
-        )
-        const files = expansion.entries.map((entry) => {
-            const fileType = ParserInput.suffix(entry.name)
-            return {
-                ...entry,
-                fileType,
-                supported: ParserInput.supportsFileType(fileType),
-                isProject: PROJECT_SUFFIXES.has(fileType)
-            }
-        })
-        const candidates = files
-            .filter((entry) => entry.supported)
-            .sort((left, right) =>
-                left.name < right.name ? -1 : left.name > right.name ? 1 : 0
-            )
-        const projectEntry = candidates.find((entry) => entry.isProject)
-        return {
-            entries: files,
-            candidates,
-            sourceNames,
-            entryNames: files.map((entry) => entry.name),
-            totalBytes,
-            expandedBytes: expansion.expandedBytes,
-            failures: expansion.failures,
-            projectEntry: projectEntry || null
+            throw AltiumProjectEntries.inputError(error)
         }
     }
 
@@ -421,19 +273,19 @@ export class ProjectLoader {
      * Parses one candidate and records deterministic partial failures.
      * @param {Record<string, any>} entry Prepared entry.
      * @param {Record<string, any>} parserOptions Normalized parser options.
-     * @param {object[]} documents Successful documents.
-     * @param {object[]} diagnostics Project diagnostics.
+     * @param {AltiumProjectReading} reading Documents of the project so far.
      * @param {Function} [report] Active document phase observer.
      * @returns {void}
      */
-    static #parseEntry(entry, parserOptions, documents, diagnostics, report) {
+    static #parseEntry(entry, parserOptions, reading, report) {
         try {
             const selectedOptions = ProjectLoader.#entryParserOptions(
                 entry,
                 parserOptions
             )
             const input = AltiumProjectArchive.input(entry)
-            documents.push(
+            reading.add(
+                entry,
                 selectedOptions.reports.length
                     ? Parser.parse(input, selectedOptions)
                     : AltiumDocumentBuilder.build(
@@ -447,7 +299,8 @@ export class ProjectLoader {
                               options: selectedOptions
                           },
                           null,
-                          report
+                          report,
+                          reading.observer(entry)
                       )
             )
         } catch (error) {
@@ -455,8 +308,9 @@ export class ProjectLoader {
             if (normalized.code === 'ERR_CAPABILITY_UNAVAILABLE') {
                 throw normalized
             }
-            diagnostics.push(ProjectLoader.#failure(normalized, entry.name))
+            reading.fail(entry, ProjectLoader.#failure(normalized, entry.name))
         }
+        reading.assertViewer()
     }
 
     /**
@@ -547,12 +401,21 @@ export class ProjectLoader {
     /**
      * Builds the canonical project envelope.
      * @param {Record<string, any>} classified Classified entries.
-     * @param {object[]} documents Successful documents.
-     * @param {object[]} diagnostics Project diagnostics.
+     * @param {AltiumProjectReading} reading Documents of the project.
      * @param {Record<string, any>} options Normalized options.
      * @returns {Record<string, any>} Canonical project.
      */
-    static #result(classified, documents, diagnostics, options) {
+    static #result(classified, reading, options) {
+        const documents = AltiumProjectDocumentResolver.resolve(
+            classified,
+            reading.documents,
+            options.extensions,
+            options
+        )
+        const diagnostics = [
+            ...ProjectLoader.#archiveFailures(classified),
+            ...reading.failures
+        ]
         if (!documents.length) {
             throw ProjectLoader.#error(
                 'No requested Altium project document could be loaded.',
@@ -654,221 +517,6 @@ export class ProjectLoader {
             })
     }
 
-    /**
-     * Validates one project entry through data properties only.
-     * @param {unknown} entry Entry candidate.
-     * @returns {Record<string, any>} Entry fields.
-     */
-    static #entryFields(entry) {
-        const fields = ProjectLoader.#plainFields(
-            entry,
-            'Each Altium project entry must be a plain object.'
-        )
-        if (!Object.hasOwn(fields, 'name') || !Object.hasOwn(fields, 'data')) {
-            throw ProjectLoader.#inputError(
-                new TypeError('Each project entry requires name and data.')
-            )
-        }
-        if (fields.assets !== undefined && !Array.isArray(fields.assets)) {
-            throw ProjectLoader.#inputError(
-                new TypeError('Project entry assets must be an array.')
-            )
-        }
-        return fields
-    }
-
-    /**
-     * Reads an exact dense project-entry array without caller iteration.
-     * @param {unknown} entries Project entry collection.
-     * @returns {Record<string, PropertyDescriptor>} Own array descriptors.
-     */
-    static #entryArray(entries) {
-        if (!Array.isArray(entries)) {
-            throw ProjectLoader.#inputError(
-                new TypeError('Altium project entries must be nonempty.')
-            )
-        }
-        let prototype
-        let descriptors
-        try {
-            prototype = Object.getPrototypeOf(entries)
-            descriptors = Object.getOwnPropertyDescriptors(entries)
-        } catch {
-            throw ProjectLoader.#inputError(
-                new TypeError(
-                    'Altium project entries must be a dense plain array.'
-                )
-            )
-        }
-        const length = descriptors.length?.value
-        if (
-            prototype !== Array.prototype ||
-            !Number.isSafeInteger(length) ||
-            length < 0 ||
-            Reflect.ownKeys(descriptors).length !== length + 1
-        ) {
-            throw ProjectLoader.#inputError(
-                new TypeError(
-                    'Altium project entries must be a dense plain array.'
-                )
-            )
-        }
-        for (let index = 0; index < length; index += 1) {
-            const descriptor = descriptors[String(index)]
-            if (
-                !descriptor ||
-                !Object.hasOwn(descriptor, 'value') ||
-                descriptor.enumerable !== true
-            ) {
-                throw ProjectLoader.#inputError(
-                    new TypeError(
-                        'Altium project entries must contain enumerable data properties.'
-                    )
-                )
-            }
-        }
-        return descriptors
-    }
-
-    /**
-     * Reads an accessor-free plain record.
-     * @param {unknown} value Record candidate.
-     * @param {string} message Failure message.
-     * @returns {Record<string, any>} Own field values.
-     */
-    static #plainFields(value, message) {
-        if (!value || typeof value !== 'object' || Array.isArray(value)) {
-            throw new TypeError(message)
-        }
-        const prototype = Object.getPrototypeOf(value)
-        if (prototype !== Object.prototype && prototype !== null) {
-            throw new TypeError(message)
-        }
-        const descriptors = Object.getOwnPropertyDescriptors(value)
-        const fields = Object.create(null)
-        for (const [name, descriptor] of Object.entries(descriptors)) {
-            if (!Object.hasOwn(descriptor, 'value')) {
-                throw new TypeError(
-                    'Accessor-backed project fields are invalid.'
-                )
-            }
-            fields[name] = descriptor.value
-        }
-        return fields
-    }
-
-    /**
-     * Measures a common parser payload without copying binary data.
-     * @param {unknown} data Payload candidate.
-     * @returns {number} Byte length.
-     */
-    static #byteLength(data) {
-        if (typeof data === 'string') {
-            return ProjectLoader.#stringByteLength(data)
-        }
-        if (data instanceof ArrayBuffer || data instanceof Uint8Array) {
-            return data.byteLength
-        }
-        throw ProjectLoader.#inputError(
-            new TypeError('Project entry data uses an unsupported type.')
-        )
-    }
-
-    /**
-     * Measures UTF-8 text without allocating an encoded copy.
-     * @param {string} value Text value.
-     * @returns {number} UTF-8 byte length.
-     */
-    static #stringByteLength(value) {
-        let byteLength = 0
-        for (let index = 0; index < value.length; index += 1) {
-            const codeUnit = value.charCodeAt(index)
-            if (codeUnit <= 0x7f) byteLength += 1
-            else if (codeUnit <= 0x7ff) byteLength += 2
-            else if (
-                codeUnit >= 0xd800 &&
-                codeUnit <= 0xdbff &&
-                index + 1 < value.length &&
-                value.charCodeAt(index + 1) >= 0xdc00 &&
-                value.charCodeAt(index + 1) <= 0xdfff
-            ) {
-                byteLength += 4
-                index += 1
-            } else byteLength += 3
-        }
-        return byteLength
-    }
-
-    /**
-     * Normalizes optional nonnegative integer metadata.
-     * @param {unknown} value Metadata value.
-     * @param {string} key Field name.
-     * @param {number} fallback Missing fallback.
-     * @returns {number} Normalized value.
-     */
-    static #metadataInteger(value, key, fallback) {
-        if (value === undefined) return fallback
-        if (!Number.isSafeInteger(value) || value < 0) {
-            throw ProjectLoader.#inputError(
-                new TypeError(`${key} must be a nonnegative safe integer.`)
-            )
-        }
-        return value
-    }
-
-    /**
-     * Enforces compressed-size metadata.
-     * @param {number} byteLength Uncompressed bytes.
-     * @param {unknown} compressedValue Compressed bytes.
-     * @param {number} maximum Maximum ratio.
-     * @param {string} entryName Entry name.
-     * @returns {void}
-     */
-    static #assertCompressionRatio(
-        byteLength,
-        compressedValue,
-        maximum,
-        entryName
-    ) {
-        if (compressedValue === undefined) return
-        const compressed = ProjectLoader.#metadataInteger(
-            compressedValue,
-            'compressedByteLength',
-            0
-        )
-        const ratio =
-            compressed === 0
-                ? byteLength === 0
-                    ? 1
-                    : Number.POSITIVE_INFINITY
-                : byteLength / compressed
-        ProjectLoader.#assertLimit(
-            'maxCompressionRatio',
-            maximum,
-            ratio,
-            entryName
-        )
-    }
-
-    /**
-     * Enforces one archive limit.
-     * @param {string} limit Limit name.
-     * @param {number} maximum Maximum value.
-     * @param {number} actual Actual value.
-     * @param {string} [entryName] Entry name.
-     * @returns {void}
-     */
-    static #assertLimit(limit, maximum, actual, entryName = '') {
-        if (actual <= maximum) return
-        throw new ToolkitError(`Archive limit exceeded: ${limit}.`, {
-            code: 'ERR_ARCHIVE_LIMIT_EXCEEDED',
-            category: 'validation',
-            format: 'archive',
-            source: entryName,
-            details: { limit, maximum, actual, entryName }
-        })
-    }
-
     /** @param {Record<string, any>} classified Classification. @returns {void} */
     static #assertCandidates(classified) {
         if (classified.candidates.length) return
@@ -952,15 +600,6 @@ export class ProjectLoader {
         } catch {
             throw new TypeError('Project signal must be an AbortSignal.')
         }
-    }
-
-    /** @param {unknown} error Failure. @returns {ToolkitError} Input error. */
-    static #inputError(error) {
-        return ToolkitError.from(error, {
-            code: 'ERR_PROJECT_INPUT',
-            category: 'validation',
-            format: 'altium'
-        })
     }
 
     /** @param {unknown} error Failure. @returns {ToolkitError} Typed error. */

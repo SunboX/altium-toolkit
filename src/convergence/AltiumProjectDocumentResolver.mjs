@@ -5,6 +5,7 @@ import { DocumentResult } from 'circuitjson-toolkit/parser'
 
 import { SchematicProjectParameterResolver } from '../core/altium/SchematicProjectParameterResolver.mjs'
 import { AltiumViewModel } from './AltiumViewModel.mjs'
+import { ParserInput } from './ParserInput.mjs'
 
 const SCHEMATIC_TITLE_BLOCK_FIELDS = [
     'title',
@@ -60,6 +61,34 @@ export class AltiumProjectDocumentResolver {
     }
 
     /**
+     * Resolves the native model of a document that is still being read. It then
+     * shows the same strings as in the result.
+     * @param {{ projectEntry?: { name: string } | null }} classified Classified project entries.
+     * @param {object[]} documents Documents read so far, among them the project file.
+     * @param {string} fileName Source name of the document.
+     * @param {Record<string, any>} native Native renderer model.
+     * @returns {Record<string, any>} Original or resolved native model.
+     */
+    static resolveNative(classified, documents, fileName, native) {
+        const context = AltiumProjectDocumentResolver.#context(
+            classified,
+            documents
+        )
+        const parameters =
+            context &&
+            AltiumProjectDocumentResolver.#parameters(context, {
+                fileName,
+                fileType: ParserInput.suffix(fileName)
+            })
+        return parameters
+            ? AltiumProjectDocumentResolver.#resolvedNativeDocument(
+                  native,
+                  parameters
+              )
+            : native
+    }
+
+    /**
      * Reads compact project facts from its canonical extension.
      * @param {{ projectEntry?: { name: string, input: { data: string | ArrayBuffer | Uint8Array } } | null }} classified Classified project entries.
      * @param {object[]} documents Parsed canonical documents.
@@ -93,37 +122,15 @@ export class AltiumProjectDocumentResolver {
      * @returns {object} Original or rebuilt canonical document.
      */
     static #document(document, context, target) {
-        if (String(document?.source?.fileType || '') !== 'schdoc') {
+        const parameters = AltiumProjectDocumentResolver.#parameters(
+            context,
+            document?.source
+        )
+        if (!parameters) {
             return AltiumProjectDocumentResolver.#withProjectContextExposure(
                 document,
                 target
             )
-        }
-        if (
-            context.documents.length &&
-            !AltiumProjectDocumentResolver.#mentions(
-                context.documents,
-                document.source.fileName
-            )
-        ) {
-            return AltiumProjectDocumentResolver.#withProjectContextExposure(
-                document,
-                target
-            )
-        }
-        const parameters = {
-            ...context.parameters,
-            ...AltiumProjectDocumentResolver.#currentValues(),
-            ProjectName: AltiumProjectDocumentResolver.#baseName(
-                context.fileName
-            ),
-            DataSourceFileName: AltiumProjectDocumentResolver.#baseName(
-                context.fileName
-            ),
-            DocumentName: AltiumProjectDocumentResolver.#baseName(
-                document.source.fileName
-            ),
-            DocumentFullPathAndName: document.source.fileName
         }
         let resolutionCount = 0
         const model = document.model.map((element) => {
@@ -177,6 +184,38 @@ export class AltiumProjectDocumentResolver {
                       }
                     : document.statistics
         })
+    }
+
+    /**
+     * Returns the values that a sheet takes from its project.
+     * @param {{ fileName: string, parameters: Record<string, any>, documents: string[] }} context Project context.
+     * @param {{ fileName?: string, fileType?: string } | undefined} source Source of the document.
+     * @returns {Record<string, any> | null} `null` for other documents and for sheets that the project does not list.
+     */
+    static #parameters(context, source) {
+        if (String(source?.fileType || '') !== 'schdoc') return null
+        if (
+            context.documents.length &&
+            !AltiumProjectDocumentResolver.#mentions(
+                context.documents,
+                source.fileName
+            )
+        ) {
+            return null
+        }
+        const projectName = AltiumProjectDocumentResolver.#baseName(
+            context.fileName
+        )
+        return {
+            ...context.parameters,
+            ...AltiumProjectDocumentResolver.#currentValues(),
+            ProjectName: projectName,
+            DataSourceFileName: projectName,
+            DocumentName: AltiumProjectDocumentResolver.#baseName(
+                source.fileName
+            ),
+            DocumentFullPathAndName: source.fileName
+        }
     }
 
     /**

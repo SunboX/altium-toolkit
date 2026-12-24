@@ -35,10 +35,11 @@ export class AltiumDocumentBuilder {
      * Runs the native parser and CircuitJSON adapter exactly once.
      * @param {{ input: { fileName: string, data: string | ArrayBuffer | Uint8Array } }} normalized Normalized request.
      * @param {Function} [report] Active document phase observer.
+     * @param {(native: Record<string, any>) => void} [onNative] Gets the native model before its CircuitJSON elements are made.
      * @returns {{ native: Record<string, any>, model: object[], nativeSidecarCount: number }} Decoded source data.
      * @throws {import('circuitjson-toolkit/parser').ToolkitError} `ERR_FORMAT_UNRECOGNIZED` when not one Altium record could be read.
      */
-    static decode(normalized, report) {
+    static decode(normalized, report, onNative) {
         report?.('decode')
         const { fileName } = normalized.input
         const buffer = AltiumOleInputTailNormalizer.normalize(
@@ -55,11 +56,11 @@ export class AltiumDocumentBuilder {
 
         return AltiumSchematicNativeOwnership.sharing(
             parsed.schematic?.ownership?.records,
-            () =>
-                AltiumDocumentBuilder.#project(
-                    AltiumDocumentBuilder.#normalize(parsed, isView),
-                    report
-                )
+            () => {
+                const native = AltiumDocumentBuilder.#normalize(parsed, isView)
+                onNative?.(native)
+                return AltiumDocumentBuilder.#project(native, report)
+            }
         )
     }
 
@@ -143,11 +144,13 @@ export class AltiumDocumentBuilder {
      * @param {{ input: { fileName: string, data: string | ArrayBuffer | Uint8Array, assets: object[] }, sourceReference: object, options: Record<string, any> }} normalized Normalized request.
      * @param {{ native: Record<string, any>, model: object[], nativeSidecarCount: number } | null} [decoded] Previously decoded source data.
      * @param {Function} [report] Active document phase observer.
+     * @param {(native: Record<string, any>) => void} [onNative] Gets the native model before its CircuitJSON elements are made.
      * @returns {Record<string, any>} Canonical immutable document.
      */
-    static build(normalized, decoded = null, report) {
+    static build(normalized, decoded = null, report, onNative) {
         const prepared =
-            decoded || AltiumDocumentBuilder.decode(normalized, report)
+            decoded ||
+            AltiumDocumentBuilder.decode(normalized, report, onNative)
         report?.('validate')
         const { model, native } = prepared
         const extension = AltiumDocumentBuilder.#extension(
