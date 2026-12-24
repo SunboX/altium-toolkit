@@ -569,7 +569,8 @@ The exporter surface is local-first and host-controlled:
   of 10 mil, footprints in mil, both with `y` counting up. Drawings of symbols take a
   `color` for their line. Rectangles, ellipses, and polygons with `filled: true` take
   a `fillColor` (`#rrggbb` or a number of Altium Designer), or a `fillStyle`: `body`
-  is the color of symbol bodies, `line` the one of their own line. Names that repeat get
+  is the color of symbol bodies, `line` the one of their own line. Drawings and texts
+  without a `color` look like the outline of the symbol. Names that repeat get
   a number, and names that a storage cannot have are listed in `SectionKeys`.
   Pads take `holeLength` and `holeRotation` for a slot, counted from the pad, and
   `cornerRadius` for rounded corners. A drilled pad is placed by its hole;

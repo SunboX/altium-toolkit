@@ -214,7 +214,7 @@ test('areas of symbols keep their fill', () => {
         )
         return [Number(AreaColor), IsSolid]
     }
-    const [body, line, green] = [0xb0ffff, 0xff0000, 0x3ca028]
+    const [body, line, green] = [0xb0ffff, 0x000080, 0x3ca028]
 
     for (const type of ['ellipse', 'polygon']) {
         const filled = { type, filled: true }
@@ -230,6 +230,38 @@ test('areas of symbols keep their fill', () => {
         )
         assert.equal(fillOf({ type })[1], undefined)
     }
+})
+
+test('drawings without a color look like the outline of the symbol', () => {
+    const drawings = [
+        { type: 'rectangle', x: -20, y: -10, width: 40, height: 20 },
+        { type: 'line', x1: 0, y1: 0, x2: 5, y2: 5 },
+        { type: 'arc', x: 0, y: 0, radius: 5, startAngle: 0, endAngle: 90 },
+        { type: 'ellipse', x: 3, y: 4, radius: 2 },
+        {
+            type: 'polygon',
+            points: [
+                { x: 0, y: 0 },
+                { x: 5, y: 0 },
+                { x: 5, y: 5 }
+            ]
+        },
+        { type: 'text', x: 1, y: 2, text: 'NOTE' }
+    ]
+    const colorsOf = (color) => {
+        const { records } = symbolOf(
+            part({
+                pins: [{ number: '1', x: 0, y: 0 }],
+                primitives: drawings.map((drawing) => ({ ...drawing, color }))
+            })
+        )
+        return ['14', '13', '12', '8', '7', '4'].map((kind) =>
+            Number(records.find(({ RECORD }) => RECORD === kind).Color)
+        )
+    }
+
+    assert.deepEqual(colorsOf(undefined), Array(6).fill(0x000080))
+    assert.deepEqual(colorsOf('#28a03c'), Array(6).fill(0x3ca028))
 })
 
 test('symbols name their designator, comment, and footprint', () => {

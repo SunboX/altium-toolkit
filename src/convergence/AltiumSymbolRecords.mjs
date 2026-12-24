@@ -6,11 +6,13 @@ import { AltiumLibraryNames } from './AltiumLibraryNames.mjs'
 import { AltiumSymbolPins } from './AltiumSymbolPins.mjs'
 import { AltiumSymbolSteps } from './AltiumSymbolSteps.mjs'
 
-/** Colors that Altium Designer gives new symbols, as blue, green and red. */
+/**
+ * Colors that Altium Designer gives new symbols, as blue, green and red. Lines,
+ * shapes, and texts without a color of their own look like the outline.
+ */
 const COLORS = Object.freeze({
     outline: 0x000080,
     body: 0xb0ffff,
-    drawing: 0xff0000,
     text: 0x800000
 })
 
@@ -253,7 +255,7 @@ export class AltiumSymbolRecords {
             RECORD: 13,
             ...AltiumSymbolRecords.#place('Location', line.x1, line.y1),
             ...AltiumSymbolRecords.#place('Corner', line.x2, line.y2),
-            ...AltiumSymbolRecords.#stroke(line.width, COLORS.drawing, line)
+            ...AltiumSymbolRecords.#stroke(line.width, COLORS.outline, line)
         }
     }
 
@@ -269,12 +271,12 @@ export class AltiumSymbolRecords {
         if (points.length < 2) return null
         return {
             RECORD: isArea ? 7 : 6,
-            ...AltiumSymbolRecords.#stroke(shape.width, COLORS.drawing, shape),
+            ...AltiumSymbolRecords.#stroke(shape.width, COLORS.outline, shape),
             ...(isArea
                 ? AltiumSymbolRecords.#fill(
                       { fillStyle: 'line', ...shape },
                       shape.filled === true,
-                      COLORS.drawing
+                      COLORS.outline
                   )
                 : {}),
             LocationCount: points.length,
@@ -305,7 +307,7 @@ export class AltiumSymbolRecords {
             RECORD: 12,
             ...AltiumSymbolRecords.#place('Location', arc.x, arc.y),
             ...AltiumSymbolRecords.#coordinate('Radius', arc.radius),
-            ...AltiumSymbolRecords.#stroke(arc.width, COLORS.drawing, arc),
+            ...AltiumSymbolRecords.#stroke(arc.width, COLORS.outline, arc),
             StartAngle: AltiumSymbolRecords.#angle(arc.startAngle ?? 0),
             EndAngle: AltiumSymbolRecords.#angle(arc.endAngle ?? 360)
         }
@@ -329,13 +331,13 @@ export class AltiumSymbolRecords {
             ),
             ...AltiumSymbolRecords.#stroke(
                 ellipse.lineWidth ?? ellipse.width,
-                COLORS.drawing,
+                COLORS.outline,
                 ellipse
             ),
             ...AltiumSymbolRecords.#fill(
                 ellipse,
                 ellipse.filled === true,
-                COLORS.drawing
+                COLORS.outline
             )
         }
     }
@@ -351,7 +353,7 @@ export class AltiumSymbolRecords {
         return {
             RECORD: 4,
             ...AltiumSymbolRecords.#textPlace(text),
-            Color: AltiumSymbolRecords.#color(text.color, COLORS.drawing),
+            Color: AltiumSymbolRecords.#color(text.color, COLORS.outline),
             FontID: 1,
             Text: shown
         }
