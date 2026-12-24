@@ -46,7 +46,11 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
 - Tracks, arcs, fills, and regions on copper layers that are marked as keepouts:
   drawn as keepouts, not as copper, neither in the 3D scene nor to select
 - Filled areas of inverted TrueType texts that fit their letters from the first drawing
-  on, also in fonts that come with the board
+  on, also in fonts that come with the board. Texts in stroke fonts are lines without an
+  area, as in Altium Designer
+- A model for viewers without the reports that they do not show, which are not even built,
+  and the model of one chosen document before the rest of its project is read
+- Board drawings that join neighboring tracks and arcs into fewer elements on request
 - Texts of exported footprints as wide as Altium Designer draws its default stroke
   font, so that centered and right-aligned ones stand at their place
 - Pads of exported footprints with copper beside their hole, and copper areas that

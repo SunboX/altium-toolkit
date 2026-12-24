@@ -64,7 +64,9 @@ owner recovery and keeps board-space component yaw unchanged. See the
 Default `extensions: 'canonical'` keeps compact Altium summary metadata.
 Request the complete native read model with `extensions: 'full'`,
 `preserveRaw: true`, or `extensions: ['altium.native-model']`. Viewers that need
-no reports can request the smaller `altium.view-model`. Project batches
+no reports can request the smaller `altium.view-model`, and draw the document
+that they show first before the rest of its project is read
+([`firstDocument`](docs/api.md#first-document)). Project batches
 resolve referenced schematic project strings consistently in canonical
 CircuitJSON and an explicitly retained native model; select
 `altium.project-context` only when the compact native parameter/document facts

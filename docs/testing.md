@@ -245,8 +245,18 @@ The tests cover:
   texts, names with leftovers behind their end, records of several lengths, and unchanged
   drawings of boards without them
 - Letters of fonts: all kinds of tables, shared widths, blanks, missing letters, damaged
-  files, outlines with all kinds of steps and parts, the font that a browser chooses, and
-  its artificial bold and slanted letters
+  files, outlines with all kinds of steps and parts, the font that a browser chooses, its
+  artificial bold and slanted letters, and the same sizes in a page and in a worker
+- The model for viewers against the complete one: boards and sheets with everything but the
+  reports, the names of the missing parts, the source records that it reads, rows of tracks,
+  and owners of records
+- Numbers with decimals and the size of the sheet from the records of a sheet: both field
+  spellings, records in scattered sectors, and hidden designators
+- The document that a viewer wants first: the order of reading, drawings equal to those of
+  the finished documents, archives, parameters of the project, files that cannot be read, and
+  errors of the viewer
+- Joined tracks and arcs: only neighbors of one net, layer, part, and look, at most 16 in one
+  element, full circles by themselves, and the same order of all objects as without joining
 - Ways of arcs: short, half, and long ones and full circles on copper, overlay, and
   mechanical layers, seen from the top, from below, and on single layers; half
   circles of parts, nets of arcs, keepouts, contours of regions, polygons, and
