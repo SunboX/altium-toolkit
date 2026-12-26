@@ -5,6 +5,7 @@ import { AltiumKeepoutTargets } from './AltiumKeepoutTargets.mjs'
 import { AltiumPcbAsciiPrimitive as Primitive } from './AltiumPcbAsciiPrimitive.mjs'
 import { AltiumPcbBinaryStreams } from './AltiumPcbBinaryStreams.mjs'
 import { AltiumPcbAsciiPadCache } from './AltiumPcbAsciiPadCache.mjs'
+import { AltiumPcbLayerNumbers } from './AltiumPcbLayerNumbers.mjs'
 
 const ARC = 1
 const VIA = 3
@@ -109,11 +110,11 @@ export class AltiumPcbAsciiShapes {
         ])
         view.setUint8(
             29,
-            Primitive.layer(record.text('STARTLAYER')) || TOP_LAYER
+            AltiumPcbLayerNumbers.of(record.text('STARTLAYER')) || TOP_LAYER
         )
         view.setUint8(
             30,
-            Primitive.layer(record.text('ENDLAYER')) || BOTTOM_LAYER
+            AltiumPcbLayerNumbers.of(record.text('ENDLAYER')) || BOTTOM_LAYER
         )
         view.setUint8(31, cache.connectStyle)
         view.setInt32(32, cache.conductorWidth, true)

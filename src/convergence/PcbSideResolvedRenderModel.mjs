@@ -5,10 +5,11 @@
 import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
 import { PcbObjectMarks } from '../ui/PcbObjectMarks.mjs'
 import { PcbSideResolvedRenderModel as HistoricalPcbSideResolvedRenderModel } from '../ui/PcbSideResolvedRenderModel.mjs'
+import { AltiumPcbLayerNumbers } from './AltiumPcbLayerNumbers.mjs'
 
 /**
- * Adds side-correct fabrication detail filtering around the preserved native
- * Altium side projection.
+ * Adds side-correct fabrication detail filtering and the identity of layers
+ * around the preserved native Altium side projection.
  */
 export class PcbSideResolvedRenderModel {
     /**
@@ -41,6 +42,14 @@ export class PcbSideResolvedRenderModel {
                 ...pcb,
                 // Pads of the other side are drawn without their part.
                 componentSides: PcbObjectMarks.componentSides(board.pcb),
+                primitiveLayers: PcbSideResolvedRenderModel.#withOwnNames(
+                    pcb.primitiveLayers,
+                    board.pcb.primitiveLayers
+                ),
+                polygons: PcbSideResolvedRenderModel.#withLayerNumbers(
+                    pcb.polygons,
+                    board.pcb.polygons
+                ),
                 fills: onSide(pcb.fills),
                 tracks: onSide(pcb.tracks),
                 arcs: onSide(pcb.arcs),
@@ -90,6 +99,44 @@ export class PcbSideResolvedRenderModel {
             typeof options === 'object' &&
             options.includeOppositeCopper === true
         )
+    }
+
+    /**
+     * Keeps the names that the board gives its layers. The drawing finds the
+     * layers of the shown side by the word "top" in their names, so the
+     * projection of the bottom renames them. Whoever shows the name of a layer,
+     * or hides the layer by its name, needs the one of the board.
+     * @param {readonly object[]} layers Projected layers.
+     * @param {readonly object[] | undefined} source Layers of the board in the same order.
+     * @returns {object[]}
+     */
+    static #withOwnNames(layers, source) {
+        return layers.map((layer, index) => {
+            const { displayName, name } = source[index]
+
+            return layer.name === name
+                ? layer
+                : { ...layer, displayName: displayName ?? name }
+        })
+    }
+
+    /**
+     * Numbers the layers of poured areas. Their records state it as a word,
+     * which the projection of the bottom exchanges. All other objects keep the
+     * number of their layer.
+     * @param {readonly object[]} polygons Projected poured areas.
+     * @param {readonly object[] | undefined} source Poured areas of the board in the same order.
+     * @returns {object[]}
+     */
+    static #withLayerNumbers(polygons, source) {
+        return polygons.map((polygon, index) => {
+            const layerId =
+                polygon.layerId ??
+                polygon.layerCode ??
+                AltiumPcbLayerNumbers.of(source[index].layer)
+
+            return layerId ? { ...polygon, layerId } : polygon
+        })
     }
 
     /**

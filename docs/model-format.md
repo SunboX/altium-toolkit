@@ -413,6 +413,11 @@ Before 1.4.85 only the name counted. On boards with own layer names a hit on one
 side could return a pad of a part on the other one. Components always followed
 the side that they are placed on.
 
+`layerKeys` of these items hold the name of their layer, as the list of layers
+states it, so that a page can pass over the items of hidden layers. Before 1.4.101
+vias stated no layer, and poured areas stated the word of the file, such as `TOP`
+or `MID1`.
+
 An arc runs from its first to its last angle against the clock, however far that
 is. Coordinates of the native model count Y down, so `startAngle` and `endAngle`
 of the `arcs` get smaller along the way: from 0 to -270 degrees is three quarters

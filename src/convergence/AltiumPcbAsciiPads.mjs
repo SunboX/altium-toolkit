@@ -6,6 +6,7 @@ import { AltiumByteText } from './AltiumByteText.mjs'
 import { AltiumPcbAsciiPadCache } from './AltiumPcbAsciiPadCache.mjs'
 import { AltiumPcbAsciiPrimitive as Primitive } from './AltiumPcbAsciiPrimitive.mjs'
 import { AltiumPcbBinaryStreams } from './AltiumPcbBinaryStreams.mjs'
+import { AltiumPcbLayerNumbers } from './AltiumPcbLayerNumbers.mjs'
 
 const PAD = 2
 const MULTI_LAYER = 74
@@ -279,7 +280,9 @@ export class AltiumPcbAsciiPads {
         return record
             .parts((name) => CUSTOM_SHAPE_LAYER.test(name))
             .map((part) =>
-                Primitive.layer(part.slice(part.indexOf('=') + 1).trim())
+                AltiumPcbLayerNumbers.of(
+                    part.slice(part.indexOf('=') + 1).trim()
+                )
             )
             .filter(Boolean)
     }

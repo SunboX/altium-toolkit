@@ -62,6 +62,9 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
 - 3D models of the host found by their file names, with or without folders
 - The side on which items of a board can be selected, from the number of their
   layer and not from the name that the board gives it
+- The layer of every selectable item and of every copper shape in the drawings of
+  both sides, under the name that the board gives it, so that a page can hide a
+  single layer
 - Keepouts of parts as rows that name their part, layers, and targets, and as
   marked objects in the footprint libraries that the toolkit writes
 - Arcs along their stored way, also those of half a circle and more, in drawings

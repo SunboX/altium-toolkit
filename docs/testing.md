@@ -303,6 +303,10 @@ The tests cover:
   parts on both sides and drawings on every kind of layer: side of the part, purpose
   of the layer, objects of the board without a part, joined tracks, keepouts, and no
   marked element within another
+- Names of the layers in the drawings of both sides and in the selection, on a
+  made-up board with a track on every kind of layer, poured areas on copper and on a
+  plane, a drilled pad, a via, and texts on mechanical layers. The board names its
+  layers as usual, on its own, and with the word of the other side
 - Drawings without the semantic sidecar, which are equal in all else, and drawings
   of sheets with and without the repair of historical models
 - Numbers, texts, and attributes of board drawings equal to those of the schematic

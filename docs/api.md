@@ -767,6 +767,10 @@ import {
   side-specific PCB render model for top-oriented renderers. Use
   `side: 'back'` to project bottom components, documentation layers, copper
   primitives, vias, and pad stack geometry into the top-facing render surface.
+  Since 1.4.101 a layer that this projection renames keeps the name of the board
+  as `displayName`, and poured areas state the number of their layer as `layerId`.
+  `PcbSvgRenderer` writes both on the shapes, as `data-layer-display-name` and
+  `data-layer-id`, so a page can hide a single layer by its name from either side.
 - `BomTableRenderer.render(rows)` returns grouped BOM table markup.
 - `PcbLayerGroups` is also exported from the renderer entrypoint for
   layer-filter and layer-visibility code that should not depend on parser
