@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { PcbObjectMarks } from '../ui/PcbObjectMarks.mjs'
 import { PcbTextPrimitiveRenderer } from '../ui/PcbTextPrimitiveRenderer.mjs'
 import { PcbConvergenceLayerModel } from './PcbConvergenceLayerModel.mjs'
 import { PcbInvertedTextComposite } from './PcbInvertedTextComposite.mjs'
@@ -80,7 +81,8 @@ export class PcbDrawingTextComposite {
                     Number(component.componentIndex),
                     component
                 ])
-            )
+            ),
+            componentSides: PcbObjectMarks.componentSides(pcb)
         }
     }
 

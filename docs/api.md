@@ -747,6 +747,14 @@ import {
   about half of the elements, so that browsers show them sooner and need less memory.
   Everything stays above and below the same objects. Tracks and arcs have no
   `data-element-key` then, since an element can stand for several of them.
+- Two attributes mark the objects that a page fades or hides together, since 1.4.100.
+  `data-component-side` is `top` or `bottom` on everything that belongs to a part. It
+  states the side of the part, not the side of the view, so pads and copper of the other
+  side carry it too. `data-layer-role` states what a layer is for, in the words of the
+  layers in the JSON sidecar, on everything that does not lie on copper: `overlay`,
+  `mask`, `paste`, `mechanical`, and so on. Pads and vias go without a role. Only the
+  outermost element of an object carries them, so rules for them never fade an element
+  twice. Keepouts carry neither.
 - `PcbSvgRenderer.renderLayerSvgs(documentModel)` returns deterministic
   per-layer PCB SVG entries with layer descriptors and layer-filtered SVG
   markup.

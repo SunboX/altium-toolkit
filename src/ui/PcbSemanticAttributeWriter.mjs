@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { PcbObjectMarks } from './PcbObjectMarks.mjs'
 import { PcbSvgUtils } from './PcbSvgUtils.mjs'
 
 /**
@@ -20,7 +21,7 @@ export class PcbSemanticAttributeWriter {
      * Writes the attributes of one object.
      * @param {string} primitiveKind Public primitive kind.
      * @param {number | null} index Stable primitive index, null for an element that stands for several objects.
-     * @param {{ layer?: object | null, netName?: string, netIndex?: unknown, netClasses: string[], component?: object | null, padNumber?: string }} owner Layer, net, and part of the object.
+     * @param {{ layer?: object | null, netName?: string, netIndex?: unknown, netClasses: string[], component?: object | null, componentSide?: 'top' | 'bottom', padNumber?: string }} owner Layer, net, and part of the object, and the side of the part.
      * @returns {string}
      */
     write(primitiveKind, index, owner) {
@@ -52,9 +53,14 @@ export class PcbSemanticAttributeWriter {
                     'data-component-unique-id': component.uniqueId
                 })
             ) +
-            (owner.padNumber
-                ? PcbSvgUtils.attributes({ 'data-pad-number': owner.padNumber })
-                : '')
+            PcbSvgUtils.attributes({
+                'data-component-side': owner.componentSide,
+                'data-layer-role': PcbObjectMarks.layerRole(
+                    primitiveKind,
+                    owner.layer
+                ),
+                'data-pad-number': owner.padNumber || undefined
+            })
         )
     }
 

@@ -97,3 +97,36 @@ test('PcbSemanticAttributeWriter leaves out what an object does not have', () =>
         )
     }
 })
+
+/**
+ * Verifies what a page needs to fade everything of a part or of a layer: also
+ * parts that the drawing does not name, and no roles that would take copper or
+ * pads for a drawing.
+ */
+test('PcbSemanticAttributeWriter states side and purpose of an object', () => {
+    const writer = new PcbSemanticAttributeWriter()
+    const marks = (kind, role, owner = {}) =>
+        writer
+            .write(kind, 0, {
+                layer: { ...LAYER, role },
+                netClasses: [],
+                ...owner
+            })
+            .split('data-layer-id="1"')[1]
+
+    assert.equal(
+        marks('track', 'overlay', { componentSide: 'bottom' }),
+        ' data-component-side="bottom" data-layer-role="overlay"'
+    )
+    assert.equal(
+        marks('pad', 'paste', {
+            component: COMPONENT,
+            componentSide: 'top',
+            padNumber: '1'
+        }),
+        COMPONENT_TEXT + ' data-component-side="top" data-pad-number="1"'
+    )
+    assert.equal(marks('track', 'copper'), '')
+    assert.equal(marks('via', 'multi-layer'), '')
+    assert.equal(marks('region', 'mask'), ' data-layer-role="mask"')
+})

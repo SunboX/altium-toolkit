@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { PcbBarcodeTextRenderer } from './PcbBarcodeTextRenderer.mjs'
+import { PcbObjectMarks } from './PcbObjectMarks.mjs'
 import { PcbSvgUtils } from './PcbSvgUtils.mjs'
 
 /**
@@ -266,6 +267,11 @@ export class PcbTextPrimitiveRenderer {
             'data-net-classes': netClasses.length > 1 ? netClasses : undefined,
             'data-component': component?.designator,
             'data-component-index': component?.componentIndex,
+            'data-component-side': PcbObjectMarks.componentSide(
+                text,
+                semanticContext?.componentSides
+            ),
+            'data-layer-role': PcbObjectMarks.layerRole('text', layer),
             'data-text-role':
                 text?.role ||
                 text?.textRole ||
@@ -292,7 +298,8 @@ export class PcbTextPrimitiveRenderer {
                 semanticContext?.layersById?.get(layerId) || {
                     layerId,
                     layerKey: 'L' + layerId,
-                    displayName: text?.layerName || 'Layer ' + layerId
+                    displayName: text?.layerName || 'Layer ' + layerId,
+                    role: PcbObjectMarks.roleOfLayerId(layerId)
                 }
             )
         }
@@ -326,14 +333,11 @@ export class PcbTextPrimitiveRenderer {
      * @returns {object | null}
      */
     static #componentForText(text, semanticContext) {
-        const componentIndex = Number(text?.componentIndex)
-        if (Number.isInteger(componentIndex)) {
-            return (
-                semanticContext?.componentsByIndex?.get(componentIndex) || null
-            )
-        }
-
-        return null
+        return (
+            semanticContext?.componentsByIndex?.get(
+                PcbObjectMarks.componentIndex(text)
+            ) || null
+        )
     }
 
     /**

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
+import { PcbObjectMarks } from '../ui/PcbObjectMarks.mjs'
 import { PcbSideResolvedRenderModel as HistoricalPcbSideResolvedRenderModel } from '../ui/PcbSideResolvedRenderModel.mjs'
 
 /**
@@ -38,6 +39,8 @@ export class PcbSideResolvedRenderModel {
             ...resolved,
             pcb: {
                 ...pcb,
+                // Pads of the other side are drawn without their part.
+                componentSides: PcbObjectMarks.componentSides(board.pcb),
                 fills: onSide(pcb.fills),
                 tracks: onSide(pcb.tracks),
                 arcs: onSide(pcb.arcs),

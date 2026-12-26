@@ -11,8 +11,8 @@ import { PcbEmbeddedFontFaceRenderer } from './PcbEmbeddedFontFaceRenderer.mjs'
 import { PcbFootprintPrimitiveSelector } from './PcbFootprintPrimitiveSelector.mjs'
 import { PcbCopperPrimitiveSplitter } from './PcbCopperPrimitiveSplitter.mjs'
 import { PcbLayerIdCodec } from '../core/altium/PcbLayerIdCodec.mjs'
-import { PcbLayerGroups } from '../core/altium/PcbLayerGroups.mjs'
 import { PcbNativeTextKnockoutDetector } from './PcbNativeTextKnockoutDetector.mjs'
+import { PcbObjectMarks } from './PcbObjectMarks.mjs'
 import { PcbPadMaskApertureRenderer } from './PcbPadMaskApertureRenderer.mjs'
 import { PcbRegionPrimitiveRenderer } from './PcbRegionPrimitiveRenderer.mjs'
 import { PcbScene3dBoardOutlineRefiner } from './PcbScene3dBoardOutlineRefiner.mjs'
@@ -1101,7 +1101,7 @@ export class PcbSvgRenderer {
      * @param {object} pcb Normalized PCB model.
      * @param {{ layerId?: number, layerCode?: number, index?: number, name?: string, displayName?: string }[]} displayLayers Visible layer records.
      * @param {{ viewKind?: string, layerView?: object, joinTracks?: boolean }} viewOptions View options.
-     * @returns {{ viewKind: string, layerView?: object, joinTracks: boolean, attributeWriter: PcbSemanticAttributeWriter, layersById: Map<number, object>, layersByName: Map<string, object>, layerDescriptors: object[], netByIndex: Map<number, object>, netClassNamesByNetName: Map<string, string[]>, componentsByIndex: Map<number, object>, primitiveIndexes: Record<string, Map<object, number>> }}
+     * @returns {{ viewKind: string, layerView?: object, joinTracks: boolean, attributeWriter: PcbSemanticAttributeWriter, layersById: Map<number, object>, layersByName: Map<string, object>, layerDescriptors: object[], netByIndex: Map<number, object>, netClassNamesByNetName: Map<string, string[]>, componentsByIndex: Map<number, object>, componentSides: Map<number, 'top' | 'bottom'>, primitiveIndexes: Record<string, Map<object, number>> }}
      */
     static #buildSemanticContext(pcb, displayLayers, viewOptions = {}) {
         const layerRecords = [
@@ -1188,6 +1188,7 @@ export class PcbSvgRenderer {
             componentsByIndex: PcbSvgRenderer.#componentIndexMap(
                 pcb?.components || []
             ),
+            componentSides: PcbObjectMarks.componentSides(pcb),
             primitiveIndexes: {
                 polygons: PcbSvgRenderer.#objectIndexMap(pcb?.polygons || []),
                 fills: PcbSvgRenderer.#objectIndexMap(pcb?.fills || []),
@@ -1610,6 +1611,10 @@ export class PcbSvgRenderer {
                 primitive,
                 semanticContext
             ),
+            componentSide: PcbObjectMarks.componentSide(
+                primitive,
+                semanticContext.componentSides
+            ),
             padNumber:
                 primitiveKind === 'pad'
                     ? PcbSvgRenderer.#padNumber(primitive)
@@ -1826,7 +1831,7 @@ export class PcbSvgRenderer {
      * @returns {string}
      */
     static #inferLayerRole(displayName, layerId) {
-        const groupedRole = PcbSvgRenderer.#inferLayerRoleFromId(layerId)
+        const groupedRole = PcbObjectMarks.roleOfLayerId(layerId)
         if (groupedRole) {
             return groupedRole
         }
@@ -1847,32 +1852,6 @@ export class PcbSvgRenderer {
             return 'copper'
         }
         return 'other'
-    }
-
-    /**
-     * Infers one layer role from a legacy Altium layer id.
-     * @param {unknown} layerId Legacy layer id.
-     * @returns {string}
-     */
-    static #inferLayerRoleFromId(layerId) {
-        const legacyLayerId = Number(layerId)
-        if (!Number.isInteger(legacyLayerId)) {
-            return ''
-        }
-        if (
-            PcbLayerGroups.isCopper(legacyLayerId) ||
-            PcbLayerGroups.isInternalPlane(legacyLayerId)
-        ) {
-            return 'copper'
-        }
-        if (PcbLayerGroups.isOverlay(legacyLayerId)) return 'overlay'
-        if (PcbLayerGroups.isPaste(legacyLayerId)) return 'paste'
-        if (PcbLayerGroups.isSolderMask(legacyLayerId)) return 'mask'
-        if (PcbLayerGroups.isDrill(legacyLayerId)) return 'drill'
-        if (PcbLayerGroups.isKeepout(legacyLayerId)) return 'keepout'
-        if (PcbLayerGroups.isMechanical(legacyLayerId)) return 'mechanical'
-        if (PcbLayerGroups.isMultiLayer(legacyLayerId)) return 'multi-layer'
-        return ''
     }
 
     /**
@@ -2075,12 +2054,11 @@ export class PcbSvgRenderer {
             return primitive
         }
 
-        const componentIndex = Number(primitive?.componentIndex)
-        if (Number.isInteger(componentIndex)) {
-            return semanticContext.componentsByIndex.get(componentIndex) || null
-        }
-
-        return null
+        return (
+            semanticContext.componentsByIndex.get(
+                PcbObjectMarks.componentIndex(primitive)
+            ) || null
+        )
     }
 
     /**

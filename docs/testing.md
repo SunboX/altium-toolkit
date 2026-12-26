@@ -299,6 +299,10 @@ The tests cover:
   with control characters and rests of text fields in names, texts, and fonts
 - Names of nets that hold dollar signs, ampersands, and angle brackets, on every
   kind of copper object, both sides, single layers, and between keepouts
+- Marks of the objects that a page fades or hides together, on a made-up board with
+  parts on both sides and drawings on every kind of layer: side of the part, purpose
+  of the layer, objects of the board without a part, joined tracks, keepouts, and no
+  marked element within another
 - Drawings without the semantic sidecar, which are equal in all else, and drawings
   of sheets with and without the repair of historical models
 - Numbers, texts, and attributes of board drawings equal to those of the schematic
