@@ -9,12 +9,9 @@ import { SvgXmlCharacters } from './SvgXmlCharacters.mjs'
 
 const INVERTED = ' pcb-text--inverted" '
 const INDEX = / data-element-key="pcb-text-(\d+)"/u
+const CUT_OUT = /( id="|url\(#)pcb-text-knockout-\d+/gu
 const MASK_ID = /<mask id="([^"]*)"/u
 const FONT_SIZE = / font-size="([\d.]+)"/u
-const STROKE_FONT = 0
-/** Letters stand apart by their widths alone, and every space counts. */
-const LETTER_STYLE =
-    ' xml:space="preserve" style="font-kerning:none;font-variant-ligatures:none"'
 
 /**
  * Fits the filled areas of inverted outline texts to their letters. The
@@ -24,31 +21,10 @@ const LETTER_STYLE =
  */
 export class PcbInvertedTextComposite {
     /**
-     * Takes the areas away from texts in a stroke font. Altium draws their
-     * letters as lines even when they are marked as inverted. All texts keep
-     * their place in the list, and with it their numbers.
-     * @param {Record<string, any>} documentModel PCB document.
-     * @returns {Record<string, any>} The same document when it has no such texts.
-     */
-    static withoutStrokeAreas(documentModel) {
-        const texts = documentModel?.pcb?.texts || []
-        const hasArea = (text) =>
-            Boolean(text?.isInverted) && text.fontType === STROKE_FONT
-        if (!texts.some(hasArea)) return documentModel
-
-        return {
-            ...documentModel,
-            pcb: {
-                ...documentModel.pcb,
-                texts: texts.map((text) =>
-                    hasArea(text) ? { ...text, isInverted: false } : text
-                )
-            }
-        }
-    }
-
-    /**
-     * Draws the inverted outline texts in rendered markup again.
+     * Draws the inverted outline texts in rendered markup again. The
+     * historical renderer counts the cut-outs of every group of texts from 0.
+     * They get the numbers of their texts here, since two texts of a drawing
+     * with the same name for their cut-outs show the same letters.
      * @param {string} markup Rendered board or texts.
      * @param {Record<string, any>} documentModel PCB document of the markup.
      * @param {Record<string, any>} [layerView] The only drawn layer, if any.
@@ -56,9 +32,7 @@ export class PcbInvertedTextComposite {
      */
     static apply(markup, documentModel, layerView) {
         const pcb = documentModel?.pcb
-        if (!pcb?.texts?.some(PcbInvertedTextComposite.#isInvertedOutline)) {
-            return markup
-        }
+        if (!pcb?.texts?.some((text) => text?.isInverted)) return markup
 
         const texts = PcbLayerViewPrimitives.select(pcb.texts, layerView)
         const parts = []
@@ -67,8 +41,13 @@ export class PcbInvertedTextComposite {
         while (found >= 0) {
             const start = markup.lastIndexOf('<g ', found)
             const end = markup.indexOf('</g>', found)
-            const group = markup.slice(start, end)
-            const text = texts[INDEX.exec(group)?.[1]]
+            const rendered = markup.slice(start, end)
+            const [, number] = INDEX.exec(rendered)
+            const group = rendered.replace(
+                CUT_OUT,
+                `$1pcb-text-knockout-${number}`
+            )
+            const text = texts[number]
             parts.push(
                 markup.slice(cursor, start),
                 PcbInvertedTextComposite.#isInvertedOutline(text)
@@ -125,12 +104,11 @@ export class PcbInvertedTextComposite {
         const id = MASK_ID.exec(group)[1]
         const number = PcbSvgUtils.formatNumber
         const area = ` x="${number(place.x)}" y="${number(place.y)}" width="${number(place.width)}" height="${number(place.height)}"`
-        const radius = ` rx="${number(Math.min(margin, place.width / 2, place.height / 2))}"`
 
         return (
             group.slice(0, group.indexOf('>') + 1) +
             `<mask id="${id}" maskUnits="userSpaceOnUse" mask-type="luminance"${area}>` +
-            `<rect class="pcb-text__knockout-mask-fill"${area}${radius} fill="#fff" />` +
+            `<rect class="pcb-text__knockout-mask-fill"${area} fill="#fff" />` +
             PcbInvertedTextComposite.#letters(
                 lines,
                 place,
@@ -138,7 +116,7 @@ export class PcbInvertedTextComposite {
                 letters.font
             ) +
             '</mask>' +
-            `<rect class="pcb-text__knockout-fill"${area}${radius} mask="url(#${id})" />`
+            `<rect class="pcb-text__knockout-fill"${area} mask="url(#${id})" />`
         )
     }
 
@@ -159,7 +137,7 @@ export class PcbInvertedTextComposite {
             ` font-size="${number(size)}" font-family="${PcbSvgUtils.escapeHtml(font.family)}"` +
             ` font-weight="${font.weight}"` +
             (font.style === 'normal' ? '' : ` font-style="${font.style}"`) +
-            ` text-anchor="start" dominant-baseline="alphabetic" fill="#000"${LETTER_STYLE}>` +
+            ` text-anchor="start" dominant-baseline="alphabetic" fill="#000"${PcbTextLetters.spacing}>` +
             (lines.length === 1
                 ? content[0]
                 : content

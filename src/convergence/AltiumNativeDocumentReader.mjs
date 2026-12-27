@@ -17,6 +17,7 @@ import { AltiumPcbKeepouts } from './AltiumPcbKeepouts.mjs'
 import { AltiumPcbLibShortRecords } from './AltiumPcbLibShortRecords.mjs'
 import { AltiumPcbPadNames } from './AltiumPcbPadNames.mjs'
 import { AltiumPcbRegionRecords } from './AltiumPcbRegionRecords.mjs'
+import { AltiumPcbTextFonts } from './AltiumPcbTextFonts.mjs'
 import { AltiumRecordReader } from './AltiumRecordReader.mjs'
 import { AltiumSchematicDocumentReader } from './AltiumSchematicDocumentReader.mjs'
 import { ParserInput } from './ParserInput.mjs'
@@ -51,6 +52,7 @@ const READERS = new Map([
                 )
                 AltiumPcbKeepouts.apply(footprint, footprint.rawRecords)
                 AltiumPcbRegionRecords.applyToFootprint(footprint)
+                AltiumPcbTextFonts.apply(footprint.texts)
             }
 
             return PcbLibModelParser.parse(fileName, extraction)

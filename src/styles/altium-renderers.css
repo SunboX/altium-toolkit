@@ -386,11 +386,20 @@
 }
 
 .pcb-text {
-    font-size: 29px;
     fill: var(--pcb-footprint-track-color);
-    font-weight: 700;
-    font-family: Arial, sans-serif;
     pointer-events: none;
+}
+
+/*
+ * A rule wins over every attribute of an element. So these rules are for texts
+ * whose drawing does not state the font or its weight, as in stroke fonts.
+ */
+.pcb-text:not([font-family]) {
+    font-family: Arial, sans-serif;
+}
+
+.pcb-text:not([font-weight]) {
+    font-weight: 700;
 }
 
 .pcb-text__knockout-fill {

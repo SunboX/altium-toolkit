@@ -15,7 +15,6 @@ const COLUMNS = { left: 'start', center: 'middle', right: 'end' }
 const ROWS = { top: 'hanging', center: 'central', bottom: 'alphabetic' }
 const FIRST_LINE = '<tspan x="0" dy="0">'
 const LINE = /<tspan x="0" dy="([\d.]+)">/gu
-const KNOCKOUT_ID = /( id="|url\(#)pcb-text-knockout-/gu
 
 /**
  * Draws the texts on the outer copper layers as part of the copper. The
@@ -70,15 +69,9 @@ export class PcbCopperTextComposite {
         const transform =
             TRANSFORM.exec(TEXT_GROUP.exec(markup)?.[0] || '')?.[0] || ''
         const context = PcbDrawingTextComposite.semanticContext(documentModel)
-        // The masks of inverted texts are numbered in every group.
         const drawn = PcbInvertedTextComposite.apply(
             texts
-                .map((text, index) =>
-                    PcbCopperTextComposite.#draw(text, context).replace(
-                        KNOCKOUT_ID,
-                        `$1pcb-copper-text-knockout-${index}-`
-                    )
-                )
+                .map((text) => PcbCopperTextComposite.#draw(text, context))
                 .join(''),
             documentModel
         )

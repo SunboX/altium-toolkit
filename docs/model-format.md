@@ -233,7 +233,9 @@ family/style, source stream, self-contained base64 payload, TrueType/OpenType
 format hint, MIME type, byte counts, and basic sfnt metrics such as
 units-per-em, ascent, descent, cell height, cap height, average advance width,
 and weight class. Decoded TrueType PCB text primitives may reference these
-metrics through `embeddedFontIndex` and `fontMetrics`. `textOffsetMil` states how
+metrics through `embeddedFontIndex` and `fontMetrics`. `fontName` and `fontFamily`
+hold the name of a font up to its end. In the file, the rest of a longer name can stand
+behind it, which hid the font of such a text up to 1.4.104. `textOffsetMil` states how
 far the letters of a text keep away from the edges of its area. Raw record entries expose
 the registry id, source stream, primitive family/type, byte offsets, byte
 counts, parse status, encoding style, and a base64 payload for unsupported or
@@ -832,25 +834,34 @@ earlier versions only the ones in the stroke font.
 `pcb-copper-texts`, in the color of the copper and below pads and vias. Boards whose
 overlay has its usual name showed them only in the view of a single layer before.
 
+`PcbSvgRenderer` states the font, size, weight, and slant of a text in a TrueType font as
+attributes. They come from the file and from the font inside it. In CSS, every rule wins
+over an attribute, so a style sheet must not set these properties for `.pcb-text` without
+a condition. Texts in a stroke font state no weight, since their letters are lines.
+`:not([font-weight])` finds them and the barcodes, which the supplied style sheet draws
+bold. All letters follow each other by their widths alone, since Altium Designer does not
+move single pairs of letters together.
+
 `PcbSvgRenderer` draws an inverted text in a TrueType font as Altium Designer does, as a
 filled area with the letters cut out of it. Altium Designer draws the letters of stroke
 fonts as lines, even when their text is marked as inverted, and so does the renderer. Only
 what is visible of the letters counts, not the room beside them:
 
-- The area reaches `marginBorderWidth` around the letters. The first letter starts at
-  the place of the text, which lies on the baseline.
+- The area reaches `marginBorderWidth` around the letters and has square corners. The
+  first letter starts at the place of the text, which lies on the baseline.
 - An area with a size of its own (`useInvertedRectangle`, or `isFrame` for a text frame)
   has its lower left corner at the place of the text. It holds the letters at one of nine
   points, which `textboxRectJustification` counts by columns from the upper left (1) to
   the lower right (9). They keep `textOffsetMil` away from an edge that they are aligned
   to, in a text frame `textBorderMil`. An area that is too small grows to the right and
   up.
-- The letters follow each other by their widths alone, since Altium Designer does not
-  move single pairs of letters together. Their widths and edges are read from the font
-  that comes with the board. A browser loads this font only after the first drawing, so
-  areas that it measured did not fit and changed with the next drawing. Letters of other
-  fonts are measured by the browser, in a page as well as in a worker, and estimated where
-  there is none.
+- The widths and edges of the letters are read from the font that comes with the board. A
+  browser loads this font only after the first drawing, so areas that it measured did not
+  fit and changed with the next drawing. Letters of other fonts are measured by the
+  browser, in a page as well as in a worker, and estimated where there is none.
+- The `<mask>` that cuts out the letters is named `pcb-text-knockout-` and the number of
+  the text, on every layer. Two texts of one drawing could share a name up to 1.4.104, and
+  then one of them showed the letters of the other.
 
 `PcbSvgRenderer.renderLayerSvgs(documentModel)` returns one layer descriptor and
 SVG string per recovered display layer. Layer SVGs use the same PCB semantic

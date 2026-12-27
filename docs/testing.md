@@ -252,8 +252,12 @@ The tests cover:
 - Areas of inverted texts in a font that comes with the board: the first drawing and later
   ones, both sides, copper, drawings, and single layers, all nine points of an area with a
   size, distances from its edges, areas that are too small, turned, mirrored, and longer
-  texts, names with leftovers behind their end, records of several lengths, and unchanged
-  drawings of boards without them
+  texts, names with leftovers behind their end, records of several lengths, square corners,
+  cut-outs of their own on every layer, and unchanged drawings of boards without them
+- Plain texts in the fonts of a board: size, weight, slant, and the room between the letters
+  in the drawing, on copper, in single layers, and in the 3D scene, font names with leftovers
+  behind their end in boards and footprint libraries, stroke texts, barcodes, old records,
+  and what the style sheet leaves to the drawing
 - Letters of fonts: all kinds of tables, shared widths, blanks, missing letters, damaged
   files, outlines with all kinds of steps and parts, the font that a browser chooses, its
   artificial bold and slanted letters, and the same sizes in a page and in a worker

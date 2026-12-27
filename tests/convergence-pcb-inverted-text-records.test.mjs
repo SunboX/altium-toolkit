@@ -3,20 +3,15 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { zlibSync } from 'fflate'
 
 import {
     preparePcbSideResolvedRenderModel,
     PcbSvgRenderer
 } from '../src/extensions.mjs'
 import { FakeCanvas } from './helpers/FakeCanvas.mjs'
-import { FakePcbBoard } from './helpers/FakePcbBoard.mjs'
-import { FakeTrueTypeFont } from './helpers/FakeTrueTypeFont.mjs'
+import { FakeFontBoard } from './helpers/FakeFontBoard.mjs'
 
-const FAMILY = 'Fake Blocks'
-const HEAD_LENGTH = 5
-// The letters of the fake font fill 1000 of 1150 parts of their height.
-const HEIGHT = 115
+const { FAMILY } = FakeFontBoard
 const UPPER_LEFT = 1
 
 /**
@@ -32,76 +27,20 @@ function inverted(
     size,
     { family = FAMILY, distance = 0, isFrame = false } = {}
 ) {
-    const record = FakePcbBoard.text(FakePcbBoard.NOTHING, label, { size })
-    const fields = record.subarray(HEAD_LENGTH)
-    const lengths = (place, ...mils) =>
-        mils.forEach((mil, index) =>
-            fields.writeInt32LE(mil * 10000, place + index * 4)
-        )
-    lengths(13, 300, 400, HEIGHT)
-    fields[43] = 1
-    fields.write(family, 46, 'utf16le')
+    const record = FakeFontBoard.text(label, { size, family })
+    const fields = FakeFontBoard.fieldsOf(record)
     fields[110] = 1
-    lengths(111, 10)
+    FakeFontBoard.writeLengths(fields, 111, 10)
     fields[123] = Number(!isFrame)
-    lengths(124, 400, 200)
+    FakeFontBoard.writeLengths(fields, 124, 400, 200)
     fields[132] = UPPER_LEFT
-    if (size >= 137) lengths(133, distance)
+    if (size >= 137) FakeFontBoard.writeLengths(fields, 133, distance)
     if (size >= 240) {
         fields[230] = Number(isFrame)
         fields[231] = 1
     }
 
     return record
-}
-
-/**
- * Encodes the font that comes with the board.
- * @returns {Buffer}
- */
-function embeddedFont() {
-    const name = (text) => {
-        const bytes = Buffer.alloc(4 + text.length * 2)
-        bytes.writeUInt32LE(text.length * 2)
-        bytes.write(text, 4, 'utf16le')
-        return bytes
-    }
-    const font = FakeTrueTypeFont.create({
-        I: { advance: 250, box: [50, 0, 200, 700] },
-        W: { advance: 1500, box: [60, 0, 1440, 700] }
-    })
-
-    return Buffer.concat([
-        name(FAMILY),
-        name(FAMILY),
-        name(''),
-        Buffer.from([0x0d, 0]),
-        zlibSync(font)
-    ])
-}
-
-/**
- * Parses a board with texts and their font.
- * @param {...Buffer} texts Records of the texts.
- * @returns {Record<string, any>} Native document.
- */
-function parse(...texts) {
-    return FakePcbBoard.parse({
-        board: {
-            RECORD: 'Board',
-            LAYER1NAME: 'Top Layer',
-            LAYER32NAME: 'Bottom Layer',
-            LAYER33NAME: 'Top Overlay',
-            ...FakePcbBoard.contour([
-                [0, 0],
-                [1000, 0],
-                [1000, 600],
-                [0, 600]
-            ])
-        },
-        texts,
-        streams: [['EmbeddedFonts6/Data', embeddedFont()]]
-    }).native
 }
 
 /**
@@ -129,7 +68,7 @@ function draw(native) {
 }
 
 test('areas of a board file fit the font inside from the first drawing on', (t) => {
-    const native = parse(
+    const native = FakeFontBoard.parse(
         inverted('WI', 252),
         inverted('WI', 252, { family: FAMILY + '\0ial Narrow' })
     )
@@ -146,7 +85,7 @@ test('areas of a board file fit the font inside from the first drawing on', (t) 
 })
 
 test('records state how far letters keep away from the edges', () => {
-    const native = parse(
+    const native = FakeFontBoard.parse(
         // The oldest records end before the distance.
         inverted('WI', 133),
         inverted('WI', 230, { distance: 8 }),

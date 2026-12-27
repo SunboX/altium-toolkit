@@ -18,6 +18,7 @@ import { AltiumPcbRegionRecords } from './AltiumPcbRegionRecords.mjs'
 import { AltiumPcbShortRecords } from './AltiumPcbShortRecords.mjs'
 import { AltiumPcbStoredOutline } from './AltiumPcbStoredOutline.mjs'
 import { AltiumPcbTextDesignators } from './AltiumPcbTextDesignators.mjs'
+import { AltiumPcbTextFonts } from './AltiumPcbTextFonts.mjs'
 import { AltiumPcbTextRecords } from './AltiumPcbTextRecords.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
 import { AltiumRecordReader } from './AltiumRecordReader.mjs'
@@ -161,6 +162,7 @@ export class AltiumPcbBodyRecordReader {
         if (bodies) extraction.embeddedModels.componentBodies = bodies
         const texts = AltiumPcbTextRecords.read(streams, extraction)
         if (texts) binaryPrimitives.texts = texts
+        AltiumPcbTextFonts.apply(binaryPrimitives.texts)
         const namedByText = AltiumPcbTextDesignators.apply(records, texts)
         AltiumPcbPadNames.apply(binaryPrimitives.pads, rawRecords)
         AltiumPcbFillCorners.apply(binaryPrimitives.fills, rawRecords)

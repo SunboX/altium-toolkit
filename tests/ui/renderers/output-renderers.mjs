@@ -1468,21 +1468,6 @@ test('renderer stylesheet excludes ECAD Forge app-shell selectors', async () => 
 })
 
 /**
- * Verifies PCB viewer authored text uses the reduced in-view font size.
- */
-test('pcb viewer stylesheet reduces board text by one point', async () => {
-    const cssPath = new URL(
-        '../../../src/styles/altium-renderers.css',
-        import.meta.url
-    )
-    const css = await readFile(cssPath, 'utf8')
-    const pcbComponentTextBlock = css.match(/\.pcb-text\s*\{[^}]*\}/)?.[0]
-
-    assert.ok(pcbComponentTextBlock)
-    assert.match(pcbComponentTextBlock, /font-size:\s*29px;/)
-})
-
-/**
  * Verifies PCB viewer stylesheet differentiates surface and subsurface copper.
  */
 test('pcb viewer stylesheet defines surface and subsurface copper styling', async () => {

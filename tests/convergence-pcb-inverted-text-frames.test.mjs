@@ -298,6 +298,14 @@ test('an area that is too small grows from its lower left corner', () => {
     assert.deepEqual(lines, ['-6 0'])
 })
 
+test('areas are filled up to their corners', () => {
+    const markup = draw(boardWith({ text: 'WIg' }, SIZED))
+    const areas = markup.match(/<rect class="pcb-text__knockout-[^>]*>/gu)
+
+    assert.equal(areas.length, 4)
+    for (const area of areas) assert.equal(attributes(area).rx, undefined)
+})
+
 test('turned and mirrored texts keep their place', () => {
     const board = boardWith(
         { text: 'WI', rotation: 30 },
@@ -367,6 +375,36 @@ test('texts on copper and in drawings fit as well', () => {
         3: [-10, -80, 35, 90]
     })
     assert.equal(masks.length, 3)
+})
+
+test('every text shows its own letters, whatever layer it lies on', () => {
+    const labels = ['I', 'W', 'WI', 'IW', 'II', 'WW']
+    const layers = [33, 57, 1, 33, 57, 1]
+    const markup = draw(
+        boardWith(
+            ...labels.map((text, index) => ({ text, layerId: layers[index] })),
+            // Its area is that of a text without lines for letters.
+            { text: 'g', fontType: undefined }
+        )
+    )
+    const cutOuts = new Map(
+        [
+            ...markup.matchAll(
+                /<mask id="([^"]*)".*?<text [^>]*>(.*?)<\/text><\/mask>/gu
+            )
+        ].map(([, id, letters]) => [id, letters])
+    )
+    const shown = Object.fromEntries(
+        [
+            ...markup.matchAll(
+                /<g class="pcb-text [^>]* data-element-key="pcb-text-(\d+)".*? mask="url\(#([^)]*)\)"/gu
+            )
+        ].map(([, index, id]) => [index, cutOuts.get(id)])
+    )
+
+    // A browser takes the first of two cut-outs with the same name.
+    assert.equal(markup.match(/<mask /gu).length, cutOuts.size)
+    assert.deepEqual(Object.values(shown), [...labels, 'g'])
 })
 
 test('drawings of single layers fit their own texts', () => {

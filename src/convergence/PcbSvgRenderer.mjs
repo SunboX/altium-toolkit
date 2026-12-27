@@ -7,6 +7,7 @@ import { PcbCopperTextComposite } from './PcbCopperTextComposite.mjs'
 import { PcbDrawingTextComposite } from './PcbDrawingTextComposite.mjs'
 import { PcbInvertedTextComposite } from './PcbInvertedTextComposite.mjs'
 import { PcbKeepoutComposite } from './PcbKeepoutComposite.mjs'
+import { PcbTextFontComposite } from './PcbTextFontComposite.mjs'
 import { PcbTurnedFillComposite } from './PcbTurnedFillComposite.mjs'
 import { PcbVisibleLayerViewport } from './PcbVisibleLayerViewport.mjs'
 import { SvgXmlCharacters } from './SvgXmlCharacters.mjs'
@@ -27,7 +28,7 @@ export class PcbSvgRenderer {
      * @returns {string} Rendered SVG panel markup.
      */
     static render(documentModel, options = {}) {
-        const board = PcbInvertedTextComposite.withoutStrokeAreas(documentModel)
+        const board = PcbTextFontComposite.withoutOutlineStyle(documentModel)
         const historicalMarkup = PcbArcComposite.render(
             PcbCopperTextComposite.withoutCopperTexts(board, options),
             (turned) =>
@@ -38,22 +39,25 @@ export class PcbSvgRenderer {
                 ),
             (markup, finish) => finish(markup)
         )
-        const drawingMarkup = PcbCopperTextComposite.apply(
-            PcbDrawingTextComposite.apply(
-                PcbInvertedTextComposite.apply(
-                    PcbTurnedFillComposite.apply(
-                        historicalMarkup,
+        const drawingMarkup = PcbTextFontComposite.apply(
+            PcbCopperTextComposite.apply(
+                PcbDrawingTextComposite.apply(
+                    PcbInvertedTextComposite.apply(
+                        PcbTurnedFillComposite.apply(
+                            historicalMarkup,
+                            board,
+                            options?.layerView
+                        ),
                         board,
                         options?.layerView
                     ),
                     board,
-                    options?.layerView
+                    options
                 ),
                 board,
                 options
             ),
-            board,
-            options
+            board
         )
         const markup = SvgXmlCharacters.clean(
             PcbVisibleLayerViewport.apply(
@@ -82,13 +86,13 @@ export class PcbSvgRenderer {
     /**
      * Renders one deterministic SVG entry per physical or primitive layer.
      * Layer exports intentionally preserve the historical layer-only output,
-     * apart from keepouts, long arcs, the fills that lie at an angle, and the
-     * areas of inverted texts.
+     * apart from keepouts, long arcs, the fills that lie at an angle, the
+     * areas of inverted texts, and the letters of outline fonts.
      * @param {Record<string, any>} documentModel Native renderer document.
      * @returns {{ layerId?: number, layerKey: string, displayName: string, role: string, svg: string }[]}
      */
     static renderLayerSvgs(documentModel) {
-        const board = PcbInvertedTextComposite.withoutStrokeAreas(documentModel)
+        const board = PcbTextFontComposite.withoutOutlineStyle(documentModel)
         return PcbArcComposite.render(
             board,
             (turned) =>
@@ -106,10 +110,13 @@ export class PcbSvgRenderer {
         ).map((layer) => ({
             ...layer,
             svg: SvgXmlCharacters.clean(
-                PcbInvertedTextComposite.apply(
-                    PcbTurnedFillComposite.apply(layer.svg, board, layer),
-                    board,
-                    layer
+                PcbTextFontComposite.apply(
+                    PcbInvertedTextComposite.apply(
+                        PcbTurnedFillComposite.apply(layer.svg, board, layer),
+                        board,
+                        layer
+                    ),
+                    board
                 )
             )
         }))

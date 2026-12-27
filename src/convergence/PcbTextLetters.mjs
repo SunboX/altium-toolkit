@@ -10,6 +10,9 @@ const ARIAL = /^arial\b/iu
 const BOLD = 600
 /** Size of the font in which a browser measures its own letters. */
 const SAMPLE_SIZE = 1000
+/** Letters stand apart by their widths alone, and every space counts. */
+const SPACING =
+    ' xml:space="preserve" style="font-kerning:none;font-variant-ligatures:none"'
 /** Heights of letters that nothing states, in parts of the font size. */
 const ESTIMATED = { top: 0.82, bottom: -0.18 }
 /** What browsers do to the letters of a font that has no bold or italic. */
@@ -55,6 +58,15 @@ export class PcbTextLetters {
         if (this.#face) {
             this.#file = PcbTextLetters.#open(this.#face.font)
         }
+    }
+
+    /**
+     * Attributes that let a browser draw the letters of a text element as far
+     * apart as they are measured here.
+     * @returns {string}
+     */
+    static get spacing() {
+        return SPACING
     }
 
     /**
