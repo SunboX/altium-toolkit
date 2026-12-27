@@ -1060,7 +1060,9 @@ import {
 
 - `PcbScene3dBuilder.build(documentModel, options)` returns procedural board,
   placement, copper, silkscreen, and external-model scene-description data.
-  Texts on the outer copper layers are in `detail.copperTexts`.
+  Texts on the outer copper layers are in `detail.copperTexts`. Pads state
+  `rotation` and `holeRotation` in the axes of the board on both sides, while the
+  native document counts the angle of a slot or a square hole from its pad.
   It includes refined board-region outlines when a recovered outline is a
   rasterized stair-step fallback, and each silkscreen side exposes
   `drillCutouts` plus fill holes for drilled pads and vias. External model

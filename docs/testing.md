@@ -281,6 +281,9 @@ The tests cover:
   that still get a recovered one, and the points along arcs in the board row
 - 3D scenes with VRML, STEP, and embedded models: only VRML files of the host get
   a scale
+- Angles of pads, slots, and square holes in 3D scenes: turned pads on both sides and on all
+  layers, holes without an angle of their own, the holes in the silkscreen above them, and
+  an unchanged native document
 - Boards in the text format: every kind of drawn object with its links, units,
   layer names, pad shapes and mask openings, contours with arcs and holes,
   strings by character codes and over several lines, parameters of parts,
