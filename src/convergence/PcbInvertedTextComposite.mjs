@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { PcbSvgUtils } from '../ui/PcbSvgUtils.mjs'
-import { PcbInvertedTextLayout } from './PcbInvertedTextLayout.mjs'
+import { PcbInvertedTextArea } from './PcbInvertedTextArea.mjs'
 import { PcbLayerViewPrimitives } from './PcbLayerViewPrimitives.mjs'
 import { PcbTextLetters } from './PcbTextLetters.mjs'
-import { SvgXmlCharacters } from './SvgXmlCharacters.mjs'
 
 const INVERTED = ' pcb-text--inverted" '
 const INDEX = / data-element-key="pcb-text-(\d+)"/u
@@ -50,7 +49,7 @@ export class PcbInvertedTextComposite {
             const text = texts[number]
             parts.push(
                 markup.slice(cursor, start),
-                PcbInvertedTextComposite.#isInvertedOutline(text)
+                PcbInvertedTextArea.isFilled(text)
                     ? PcbInvertedTextComposite.#draw(
                           group,
                           text,
@@ -67,21 +66,6 @@ export class PcbInvertedTextComposite {
     }
 
     /**
-     * Tells whether a text is a filled area with letters cut out of it.
-     * Altium does so with outline fonts only.
-     * @param {Record<string, any> | undefined} text Native text.
-     * @returns {boolean}
-     */
-    static #isInvertedOutline(text) {
-        return Boolean(
-            text?.isInverted &&
-            (text.isTrueType === true ||
-                Number(text.fontType) === 1 ||
-                /truetype/iu.test(text.fontTypeName))
-        )
-    }
-
-    /**
      * Draws one text with the place and the identity of the rendered one.
      * @param {string} group Rendered text without its closing tag.
      * @param {Record<string, any>} text Native text.
@@ -91,16 +75,10 @@ export class PcbInvertedTextComposite {
     static #draw(group, text, embeddedFonts) {
         const letters = new PcbTextLetters(text, embeddedFonts)
         const size = PcbInvertedTextComposite.#fontSize(group, text, letters)
-        const margin = PcbInvertedTextComposite.#margin(text, size)
-        const lines = SvgXmlCharacters.clean(
-            text.value ?? text.text ?? ''
-        ).split(/\r?\n/u)
-        const place = PcbInvertedTextLayout.place(
+        const { lines, place } = PcbInvertedTextArea.resolve(
             text,
-            lines.map((line) =>
-                PcbInvertedTextComposite.#scale(letters.measure(line), size)
-            ),
-            margin
+            letters,
+            size
         )
         const id = MASK_ID.exec(group)[1]
         const number = PcbSvgUtils.formatNumber
@@ -111,7 +89,7 @@ export class PcbInvertedTextComposite {
             `<mask id="${id}" maskUnits="userSpaceOnUse" mask-type="luminance"${area}>` +
             `<rect class="pcb-text__knockout-mask-fill"${area} fill="#fff" />` +
             PcbInvertedTextComposite.#letters(
-                lines,
+                lines.map((line) => line.text),
                 place,
                 size,
                 letters.font
@@ -168,33 +146,6 @@ export class PcbInvertedTextComposite {
         return Number(text.height) > 0
             ? Number(text.height) * letters.scale
             : rendered
-    }
-
-    /**
-     * Resolves the room around the letters.
-     * @param {Record<string, any>} text Native text.
-     * @param {number} size Font size.
-     * @returns {number} Room in mils.
-     */
-    static #margin(text, size) {
-        const margin = Number(text.marginBorderWidth ?? NaN)
-
-        return margin >= 0 ? margin : Math.max(size * 0.14, 2)
-    }
-
-    /**
-     * Converts edges from parts of the font size.
-     * @param {import('./PcbTextLetters.mjs').Edges} edges Edges of a line.
-     * @param {number} size Font size.
-     * @returns {import('./PcbTextLetters.mjs').Edges} Edges in mils.
-     */
-    static #scale({ left, right, top, bottom }, size) {
-        return {
-            left: left * size,
-            right: right * size,
-            top: top * size,
-            bottom: bottom * size
-        }
     }
 }
 

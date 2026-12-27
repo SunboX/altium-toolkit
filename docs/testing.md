@@ -254,6 +254,9 @@ The tests cover:
   size, distances from its edges, areas that are too small, turned, mirrored, and longer
   texts, names with leftovers behind their end, records of several lengths, square corners,
   cut-outs of their own on every layer, and unchanged drawings of boards without them
+- The same areas in 3D scenes, on both sides and on copper: their size and place, the
+  visible edges, width, and baseline of every line, text frames, blanks, fonts that do not
+  come with the board, in a page as well as in a worker, and texts without an area
 - Plain texts in the fonts of a board: size, weight, slant, and the room between the letters
   in the drawing, on copper, in single layers, and in the 3D scene, font names with leftovers
   behind their end in boards and footprint libraries, stroke texts, barcodes, old records,

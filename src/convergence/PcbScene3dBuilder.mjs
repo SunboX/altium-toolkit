@@ -27,6 +27,7 @@ export class PcbScene3dBuilder {
      * Arcs whose angles do not tell their way state it as `sweepAngle`.
      * Pads and their holes turn in board axes on both sides.
      * Texts on the outer copper layers stand in `detail.copperTexts`.
+     * Inverted texts in outline fonts state their filled area.
      * @param {object} documentModel Parsed Altium document model.
      * @param {object} [options] Native scene-builder options.
      * @returns {object}
@@ -45,7 +46,9 @@ export class PcbScene3dBuilder {
         const silk = scene.detail?.silkscreen
         PcbScene3dBuilder.#stateArcs(scene)
         for (const side of [silk?.top, silk?.bottom]) {
-            side?.texts?.forEach(AltiumScene3dTexts.state)
+            for (const text of side?.texts ?? []) {
+                AltiumScene3dTexts.state(text, documentModel.pcb.embeddedFonts)
+            }
         }
         if (scene.detail) {
             scene.detail.pads = AltiumScene3dHoleAngles.state(scene.detail.pads)

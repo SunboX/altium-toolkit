@@ -863,6 +863,17 @@ what is visible of the letters counts, not the room beside them:
   the text, on every layer. Two texts of one drawing could share a name up to 1.4.104, and
   then one of them showed the letters of the other.
 
+The 3D scene states the same area for these texts, on the silkscreen and on copper, in
+the field `invertedArea`. `x` and `y` are its upper left corner, counted in mils from the
+place of the text to the right and down, before the text is mirrored and turned. `width`,
+`height`, and `fontSize` are in mils as well. `lines` has the `text` of every line with
+something to see, without blanks at its ends. `x` is the left edge of what is visible of
+the letters, `width` its width, and `y` the baseline. So a viewer neither has to know the
+rules above nor to measure letters. An inverted text frame on copper keeps its place in
+`x` and `y` and has no alignment. pcb-scene3d-viewer uses the area from 2.2.13 on. Earlier
+versions start the letters at the place of the text and lay the area around them, which is
+wrong for every area with a size of its own.
+
 `PcbSvgRenderer.renderLayerSvgs(documentModel)` returns one layer descriptor and
 SVG string per recovered display layer. Layer SVGs use the same PCB semantic
 metadata sidecar as the composite SVG, with `view.kind` set to `layer`, a
