@@ -385,21 +385,19 @@
     fill: var(--pcb-component-bottom-fill);
 }
 
+/*
+ * The weight is for texts in stroke fonts and for barcodes. Texts in outline
+ * fonts state their own as a style, which wins over this rule.
+ */
 .pcb-text {
     fill: var(--pcb-footprint-track-color);
+    font-weight: 700;
     pointer-events: none;
 }
 
-/*
- * A rule wins over every attribute of an element. So these rules are for texts
- * whose drawing does not state the font or its weight, as in stroke fonts.
- */
+/* A rule wins over the attribute with the font, so it is for texts without. */
 .pcb-text:not([font-family]) {
     font-family: Arial, sans-serif;
-}
-
-.pcb-text:not([font-weight]) {
-    font-weight: 700;
 }
 
 .pcb-text__knockout-fill {

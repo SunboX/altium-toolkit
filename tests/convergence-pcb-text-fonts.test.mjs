@@ -82,15 +82,17 @@ test('outline texts have the size and the style that the file states', () => {
         text['font-family'],
         text['font-size'],
         text['font-weight'],
+        // The weight that wins over every rule of a style sheet.
+        /^font-weight:(\d+);/u.exec(text.style)[1],
         text['font-style']
     ])
 
     assert.deepEqual(styles, [
-        [FAMILY, '100', '400', undefined],
-        [FAMILY, '100', '400', undefined],
-        [FAMILY, '100', '700', undefined],
-        [FAMILY, '100', '400', 'italic'],
-        ['Other', '102.92', '400', undefined]
+        [FAMILY, '100', '400', '400', undefined],
+        [FAMILY, '100', '400', '400', undefined],
+        [FAMILY, '100', '700', '700', undefined],
+        [FAMILY, '100', '400', '400', 'italic'],
+        ['Other', '102.92', '400', '400', undefined]
     ])
 })
 
@@ -209,9 +211,9 @@ test('letters of outline texts stand apart by their widths alone', () => {
     for (const text of texts) {
         // Browsers join spaces and move pairs of letters together.
         assert.equal(text['xml:space'], 'preserve')
-        assert.equal(
+        assert.match(
             text.style,
-            'font-kerning:none;font-variant-ligatures:none'
+            /;font-kerning:none;font-variant-ligatures:none$/u
         )
         assert.match(text.content, /^W {2}I$|^<tspan [^>]*>W<\/tspan><tspan /u)
     }
@@ -275,16 +277,16 @@ test('the style sheet leaves the look of outline texts to the drawing', async ()
     const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)]
         .map(([, names, body]) => [
             names.replace(/\/\*.*?\*\//gsu, '').trim(),
-            body.replace(/\s+/gu, ' ').trim()
+            [...body.matchAll(/font[\w-]*: [^;]+/gu)].map(([font]) => font)
         ])
         .filter(([names]) => /^\.pcb-text(?![\w-])/u.test(names))
 
-    // A rule wins over every attribute that a drawing states.
+    // A rule wins over every attribute of a text, but not over its style.
     assert.deepEqual(
-        rules.filter(([, body]) => /font/u.test(body)),
+        rules.filter(([, fonts]) => fonts.length),
         [
-            ['.pcb-text:not([font-family])', 'font-family: Arial, sans-serif;'],
-            ['.pcb-text:not([font-weight])', 'font-weight: 700;']
+            ['.pcb-text', ['font-weight: 700']],
+            ['.pcb-text:not([font-family])', ['font-family: Arial, sans-serif']]
         ]
     )
 })

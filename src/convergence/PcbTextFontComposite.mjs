@@ -6,7 +6,7 @@ import { SvgElementEditor } from './SvgElementEditor.mjs'
 
 const STROKE_FONT = 0
 const PLAIN_TEXT = ' class="pcb-text '
-const WEIGHT = ' font-weight="'
+const WEIGHT = / font-weight="([^"]+)"/u
 
 /**
  * Draws the letters of texts by the kind of their font. A stroke font has
@@ -17,9 +17,9 @@ export class PcbTextFontComposite {
     /**
      * Takes away what the records of texts in a stroke font state about
      * outline fonts: the weight of the letters and the filled area around
-     * them. Altium draws neither. Without a weight, the style sheet of the
-     * drawing says how bold such texts are. All texts keep their place in the
-     * list, and with it their numbers.
+     * them. Altium draws neither. The style sheet of the drawing says how bold
+     * such texts are. All texts keep their place in the list, and with it
+     * their numbers.
      * @param {Record<string, any>} documentModel PCB document.
      * @returns {Record<string, any>} The same document when it has no such texts.
      */
@@ -44,9 +44,11 @@ export class PcbTextFontComposite {
     }
 
     /**
-     * Sets the letters of plain outline texts apart as Altium does. Browsers
-     * move single pairs of letters together and join spaces, so such texts
-     * became too short. Only texts in an outline font state a weight.
+     * Gives plain outline texts the letters that Altium draws. Every rule of a
+     * style sheet wins over the attribute with the weight, so the weight also
+     * stands in the style of the text. Browsers move single pairs of letters
+     * together and join spaces, so such texts became too short. Only texts in
+     * an outline font state a weight.
      * @param {string} markup Rendered board.
      * @param {Record<string, any>} documentModel PCB document of the markup.
      * @returns {string}
@@ -56,11 +58,16 @@ export class PcbTextFontComposite {
             return markup
         }
 
-        return SvgElementEditor.replace(markup, PLAIN_TEXT, (tag) =>
-            tag.includes(WEIGHT)
-                ? tag.slice(0, -1) + PcbTextLetters.spacing + '>'
-                : tag
-        )
+        return SvgElementEditor.replace(markup, PLAIN_TEXT, (tag) => {
+            const weight = WEIGHT.exec(tag)?.[1]
+            if (!weight) return tag
+
+            return (
+                tag.slice(0, -1) +
+                PcbTextLetters.attributes(`font-weight:${weight};`) +
+                '>'
+            )
+        })
     }
 }
 

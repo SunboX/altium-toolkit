@@ -836,11 +836,11 @@ overlay has its usual name showed them only in the view of a single layer before
 
 `PcbSvgRenderer` states the font, size, weight, and slant of a text in a TrueType font as
 attributes. They come from the file and from the font inside it. In CSS, every rule wins
-over an attribute, so a style sheet must not set these properties for `.pcb-text` without
-a condition. Texts in a stroke font state no weight, since their letters are lines.
-`:not([font-weight])` finds them and the barcodes, which the supplied style sheet draws
-bold. All letters follow each other by their widths alone, since Altium Designer does not
-move single pairs of letters together.
+over an attribute, so a style sheet must not set the font and the size of `.pcb-text`
+without a condition. The weight also stands in the style of the text, which wins over such
+rules. Texts in a stroke font and barcodes state none, since their letters are lines. The
+supplied style sheet draws them bold. All letters follow each other by their widths alone,
+since Altium Designer does not move single pairs of letters together.
 
 `PcbSvgRenderer` draws an inverted text in a TrueType font as Altium Designer does, as a
 filled area with the letters cut out of it. Altium Designer draws the letters of stroke
