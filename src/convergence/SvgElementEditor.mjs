@@ -29,7 +29,9 @@ export class SvgElementEditor {
             cursor = end
             found = markup.indexOf(attribute, cursor)
         }
-        return parts.length ? parts.join('') + markup.slice(cursor) : markup
+        if (!parts.length) return markup
+        parts.push(markup.slice(cursor))
+        return parts.join('')
     }
 }
 

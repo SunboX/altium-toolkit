@@ -62,7 +62,8 @@ export class PcbInvertedTextComposite {
             found = markup.indexOf(INVERTED, cursor)
         }
 
-        return parts.join('') + markup.slice(cursor)
+        parts.push(markup.slice(cursor))
+        return parts.join('')
     }
 
     /**

@@ -5,7 +5,7 @@ import { PcbTextLetters } from './PcbTextLetters.mjs'
 import { SvgElementEditor } from './SvgElementEditor.mjs'
 
 const STROKE_FONT = 0
-const PLAIN_TEXT = '<text class="pcb-text '
+const PLAIN_TEXT = ' class="pcb-text '
 const WEIGHT = ' font-weight="'
 
 /**
@@ -56,8 +56,8 @@ export class PcbTextFontComposite {
             return markup
         }
 
-        return SvgElementEditor.replace(markup, WEIGHT, (tag) =>
-            tag.startsWith(PLAIN_TEXT)
+        return SvgElementEditor.replace(markup, PLAIN_TEXT, (tag) =>
+            tag.includes(WEIGHT)
                 ? tag.slice(0, -1) + PcbTextLetters.spacing + '>'
                 : tag
         )
