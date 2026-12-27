@@ -1,8 +1,15 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { ParserUtils } from '../core/altium/ParserUtils.mjs'
 import { AltiumSchematicConnectivityReport } from './AltiumSchematicConnectivityReport.mjs'
 import { AltiumSchematicPinRecords } from './AltiumSchematicPinRecords.mjs'
+
+// The position flags of each label independently select the font and colour.
+// The low bits describe position and rotation, not the font.
+const CUSTOM_FONT = 0x10
+const SHOW_NAME = 1
+const SHOW_NUMBER = 2
 
 /**
  * Gives every pin the labels its record shows. The preserved historical
@@ -31,16 +38,11 @@ export class AltiumSchematicPinLabelNormalizer {
             return documentModel
         }
 
-        const labelModeOf = AltiumSchematicPinLabelNormalizer.#labelModeReader(
-            pinRecords ?? AltiumSchematicPinRecords.of(schematic)
-        )
         const labelled = AltiumSchematicPinLabelNormalizer.withPins(
             schematic,
-            (pin) => {
-                const labelMode = labelModeOf(pin) ?? pin.labelMode
-
-                return labelMode === pin.labelMode ? pin : { ...pin, labelMode }
-            }
+            AltiumSchematicPinLabelNormalizer.#labelReader(
+                pinRecords ?? AltiumSchematicPinRecords.of(schematic)
+            )
         )
 
         return labelled === schematic
@@ -94,15 +96,15 @@ export class AltiumSchematicPinLabelNormalizer {
     }
 
     /**
-     * Builds the function that reads the label mode of a pin row from the
+     * Builds the function that reads the labels and their fonts from the
      * record of the pin. Several records of a part can differ in nothing but
      * the labels they show. Those that the native editor shows lie on each
      * other, so the labels of all of them are seen. A row that the editor
      * does not show has the labels of its visible records.
      * @param {AltiumSchematicPinRecords} pinRecords Pin records.
-     * @returns {(pin: Record<string, any>) => string | undefined} Label mode by pin row, undefined for a pin without a record.
+     * @returns {(pin: Record<string, any>) => Record<string, any>} Pin with its visible labels and font references.
      */
-    static #labelModeReader(pinRecords) {
+    static #labelReader(pinRecords) {
         const recordsByKey = new Map()
 
         for (const record of pinRecords.list) {
@@ -114,25 +116,68 @@ export class AltiumSchematicPinLabelNormalizer {
             const key = AltiumSchematicPinRecords.keysOf(pin).find((one) =>
                 recordsByKey.has(one)
             )
-            const own = recordsByKey.get(key) ?? []
+            const own = recordsByKey.get(key)
+            if (!own) return pin
 
-            if (
-                own.every(
-                    (record) =>
-                        !record.isHidden && record.labels === own[0].labels
-                )
-            ) {
-                return AltiumSchematicPinRecords.labelMode(own[0]?.labels)
+            let seen = own
+            if (own.length > 1 || own[0].isHidden) {
+                const shown = own.filter((record) => pinRecords.isShown(record))
+                seen = shown.length
+                    ? shown
+                    : own.filter((record) => !record.isHidden)
             }
 
-            const shown = own.filter((record) => pinRecords.isShown(record))
-            const seen = shown.length
-                ? shown
-                : own.filter((record) => !record.isHidden)
-
-            return AltiumSchematicPinRecords.labelMode(
-                seen.reduce((labels, record) => labels | record.labels, 0)
+            // Coincident pins can supply the two labels in separate records.
+            const name = seen.find((record) => record.labels & SHOW_NAME)
+            const number = seen.find((record) => record.labels & SHOW_NUMBER)
+            const labelMode = AltiumSchematicPinRecords.labelMode(
+                (name ? SHOW_NAME : 0) | (number ? SHOW_NUMBER : 0)
             )
+            const nameStyle = AltiumSchematicPinLabelNormalizer.#font(
+                name?.fields,
+                'Name'
+            )
+            const numberStyle = AltiumSchematicPinLabelNormalizer.#font(
+                number?.fields,
+                'Designator'
+            )
+
+            if (pin.labelMode === labelMode && !nameStyle && !numberStyle) {
+                return pin
+            }
+
+            const settings = { labelMode, ...nameStyle, ...numberStyle }
+            return Object.keys(settings).every(
+                (key) => pin[key] === settings[key]
+            )
+                ? pin
+                : { ...pin, ...settings }
+        }
+    }
+
+    /**
+     * Reads the enabled font and text colour for just one of the pin labels.
+     * @param {Record<string, string | string[]> | undefined} fields Pin record.
+     * @param {'Name' | 'Designator'} label Stored label prefix.
+     * @returns {Record<string, number | string> | undefined} Optional pin fields.
+     */
+    static #font(fields, label) {
+        if (!fields) return undefined
+
+        const flags = ParserUtils.parseNumericField(
+            fields,
+            'Pin' + label + '_PositionConglomerate'
+        )
+        if (!(flags & CUSTOM_FONT)) return undefined
+
+        const prefix = label.toLowerCase()
+        const id = Number(ParserUtils.getField(fields, label + '_CustomFontID'))
+        const color = ParserUtils.toColor(fields[label + '_CustomColor'], '')
+        return {
+            ...(Number.isSafeInteger(id) && id > 0
+                ? { [prefix + 'FontId']: id }
+                : {}),
+            ...(color ? { [prefix + 'Color']: color } : {})
         }
     }
 }

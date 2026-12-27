@@ -201,6 +201,9 @@ export class SchematicRenderOpsSidecarBuilder {
                     width: rectangle.width,
                     height: rectangle.height,
                     radius: rectangle.radius,
+                    ...(rectangle.radiusY !== undefined
+                        ? { radiusY: rectangle.radiusY }
+                        : {}),
                     stroke: rectangle.color,
                     fill: rectangle.fill,
                     widthStroke: rectangle.lineWidth
