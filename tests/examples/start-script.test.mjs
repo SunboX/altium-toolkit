@@ -12,6 +12,11 @@ import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
+// Only ends the wait for a server that hangs. How long a start takes depends on
+// the load of the computer: beside other test runs, even a server of three
+// lines took 12 seconds.
+const START_LIMIT_MS = 60_000
+
 /**
  * Verifies the configured start script target serves the local Arduino example page.
  */
@@ -66,7 +71,7 @@ async function readReadyUrl(child) {
                         stderr
                 )
             )
-        }, 5000)
+        }, START_LIMIT_MS)
 
         /**
          * Resolves the URL once the server announces readiness.
