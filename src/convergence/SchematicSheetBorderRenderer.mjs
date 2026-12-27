@@ -33,16 +33,17 @@ export class SchematicSheetBorderRenderer {
      * it.
      * @param {string} markup Historical schematic SVG markup.
      * @param {Record<string, any> | undefined} schematic Schematic the markup draws.
+     * @param {'source' | 'empty'} [drawingSheet='source'] Whether the renderer drew border zones.
      * @returns {string} Markup with content and zones up to the edge of the sheet.
      */
-    static apply(markup, schematic) {
+    static apply(markup, schematic, drawingSheet = 'source') {
         const sheet = schematic?.sheet
         if (!sheet || !AltiumSchematicSheetFormat.ofSchematic(schematic)) {
             return markup
         }
 
         const opened = markup.replace(CONTENT_AREA, '$1 x="0" y="0"$2')
-        if (!sheet.borderOn) return opened
+        if (!sheet.borderOn || drawingSheet === 'empty') return opened
 
         const drawn = {
             ...sheet,

@@ -94,9 +94,12 @@ const nativeModel = AltiumExtensionResolver.nativeModel(document)
 `SchematicSvgRenderer` from `altium-toolkit/extensions` is the native
 convergence renderer. It honors recovered component-designator visibility,
 gives a sheet the size and the border of its standard format or its custom
-size, draws signal harnesses and sheet entries itself, and otherwise delegates
-to the provenance-pinned historical renderer without requiring a host to clone
-or rewrite the native model.
+size, draws signal harnesses and sheet entries itself, and leaves the native model unchanged.
+
+By default, the renderer draws the border, zones and title block requested
+by the sheet. For a view without those generated elements, use
+`SchematicSvgRenderer.render(nativeModel, { drawingSheet: 'empty' })`.
+Source graphics, including a drawn template, stay visible in both modes.
 
 The common parser now projects native schematic rectangles, rounded
 rectangles, circles and ellipses, arcs, Beziers, polygons, text frames, tables

@@ -34,6 +34,7 @@ export class SchematicSvgRenderer {
      * Renders one native Altium schematic document as SVG markup.
      * @param {Record<string, any>} documentModel Native renderer document.
      * @param {Record<string, any>} [options] Historical renderer options, `includeSemanticMetadata: false` for a drawing without the semantic sidecar, and `repairLegacyModel: false` for a model of the current parser, which has settled its rows already.
+     * @param {'source' | 'empty'} [options.drawingSheet='source'] Draw the border, zones and title block requested by the sheet, or leave out those generated elements.
      * @returns {string} Rendered SVG panel markup.
      */
     static render(documentModel, options = {}) {
@@ -94,7 +95,8 @@ export class SchematicSvgRenderer {
                       historicalMarkup
                   )
                 : historicalMarkup,
-            renderDocument?.schematic
+            renderDocument?.schematic,
+            options.drawingSheet
         )
         const contentHeight = SchematicSvgRenderer.#contentHeight(
             renderDocument?.schematic?.sheet

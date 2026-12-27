@@ -3,19 +3,18 @@
 
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { performance } from 'node:perf_hooks'
 import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { AltiumHistoricalSourceVerifier } from './AltiumHistoricalSourceVerifier.mjs'
 
-import { AltiumParser } from '../src/core/altium/AltiumParser.mjs'
 import { AltiumDocumentBuilder } from '../src/convergence/AltiumDocumentBuilder.mjs'
 import { AltiumWorkerClient } from '../src/convergence/AltiumWorkerClient.mjs'
 import { Parser } from '../src/convergence/Parser.mjs'
 import { ProjectLoader } from '../src/convergence/ProjectLoader.mjs'
 import { SchematicSvgRenderer } from '../src/convergence/SchematicSvgRenderer.mjs'
-import { SchematicSvgRenderer as LegacySchematicSvgRenderer } from '../src/ui/SchematicSvgRenderer.mjs'
 
 const ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)))
 const APPROVED = Object.freeze({
@@ -45,7 +44,8 @@ const LIMITS = Object.freeze({
  * @returns {Promise<Record<string, any>>} Benchmark report.
  */
 export async function runAltiumBenchmarks(options = {}) {
-    await verifyHistoricalNativeSource()
+    const { AltiumParser, SchematicSvgRenderer: LegacySchematicSvgRenderer } =
+        await loadHistoricalNativeSource()
     const quick = options.quick === true
     const documentFixture = createProjectInput(quick ? 48 : 128, 'benchmark')
     const projectEntries = Array.from({ length: quick ? 4 : 12 }, (_, index) =>
@@ -446,10 +446,11 @@ class BenchmarkWorker {
 }
 
 /**
- * Verifies the historical baseline dependency graph against its pinned manifest.
- * @returns {Promise<void>}
+ * Checks the pinned release and its dependency graph before importing either
+ * historical entry point. The candidate uses the working tree independently.
+ * @returns {Promise<{ AltiumParser: typeof import('../src/core/altium/AltiumParser.mjs').AltiumParser, SchematicSvgRenderer: typeof import('../src/ui/SchematicSvgRenderer.mjs').SchematicSvgRenderer }>} Historical classes.
  */
-async function verifyHistoricalNativeSource() {
+export async function loadHistoricalNativeSource() {
     const path = resolve(ROOT, 'spec/native-source-manifest-v1.1.41.json')
     const bytes = await readFile(path)
     if (sha256(bytes) !== APPROVED.manifestFileSha256) {
@@ -463,10 +464,36 @@ async function verifyHistoricalNativeSource() {
     ) {
         throw new Error('Historical native-source provenance changed.')
     }
-    await AltiumHistoricalSourceVerifier.verify(ROOT, manifest, [
-        'src/core/altium/AltiumParser.mjs',
-        'src/ui/SchematicSvgRenderer.mjs'
+
+    // The pinned package exports src/index.mjs. Resolve it without executing
+    // it so a hoisted installation gets the same checks as a local one.
+    const entry = createRequire(import.meta.url).resolve(
+        'altium-toolkit-baseline'
+    )
+    const root = resolve(entry, '../..')
+    const metadata = JSON.parse(
+        await readFile(resolve(root, 'package.json'), 'utf8')
+    )
+    if (
+        metadata.name !== manifest.package ||
+        metadata.version !== manifest.packageVersion
+    ) {
+        throw new Error('Historical Altium package identity changed.')
+    }
+    const parser = 'src/core/altium/AltiumParser.mjs'
+    const renderer = 'src/ui/SchematicSvgRenderer.mjs'
+    await AltiumHistoricalSourceVerifier.verify(root, manifest, [
+        parser,
+        renderer
     ])
+
+    const { AltiumParser } = await import(
+        pathToFileURL(resolve(root, parser)).href
+    )
+    const { SchematicSvgRenderer } = await import(
+        pathToFileURL(resolve(root, renderer)).href
+    )
+    return { AltiumParser, SchematicSvgRenderer }
 }
 
 /**

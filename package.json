@@ -71,6 +71,7 @@
         "fflate": "^0.8.2"
     },
     "devDependencies": {
+        "altium-toolkit-baseline": "npm:altium-toolkit@1.1.41",
         "prettier": "^3.4.2",
         "three": "^0.183.2"
     },

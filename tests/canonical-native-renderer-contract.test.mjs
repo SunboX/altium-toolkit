@@ -4,11 +4,15 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import test from 'node:test'
+import { pathToFileURL } from 'node:url'
 
-import { AltiumParser } from '../src/core/altium/AltiumParser.mjs'
-import { SchematicSvgRenderer as LegacySchematicSvgRenderer } from '../src/ui/SchematicSvgRenderer.mjs'
+import { loadHistoricalNativeSource } from '../benchmarks/AltiumConvergenceBenchmark.mjs'
 import { SchematicSvgRenderer } from '../src/extensions.mjs'
+
+const { AltiumParser, SchematicSvgRenderer: LegacySchematicSvgRenderer } =
+    await loadHistoricalNativeSource()
 
 // The sheet names no known format, so its historical size stays.
 const FIXTURE = new TextEncoder().encode(
@@ -93,7 +97,7 @@ test('native convergence renderer never caches mutable rows behind shallow-froze
     assert.match(SchematicSvgRenderer.render(documentModel), />HID1</u)
 })
 
-test('native convergence facade leaves the historical renderer source manifest exact', async () => {
+test('renderer comparisons use the exact historical modules from the pinned package', async () => {
     const manifest = JSON.parse(
         await readFile(
             new URL(
@@ -103,16 +107,29 @@ test('native convergence facade leaves the historical renderer source manifest e
             'utf8'
         )
     )
-    const renderer = manifest.files.find(
-        (row) => row.path === 'src/ui/SchematicSvgRenderer.mjs'
+    const root = new URL(
+        '../',
+        pathToFileURL(
+            createRequire(import.meta.url).resolve('altium-toolkit-baseline')
+        )
     )
-    const source = await readFile(
-        new URL('../src/ui/SchematicSvgRenderer.mjs', import.meta.url)
-    )
-
-    assert.ok(renderer)
-    assert.equal(
-        createHash('sha256').update(source).digest('hex'),
-        renderer.sha256
-    )
+    for (const [path, name, implementation] of [
+        ['src/core/altium/AltiumParser.mjs', 'AltiumParser', AltiumParser],
+        [
+            'src/ui/SchematicSvgRenderer.mjs',
+            'SchematicSvgRenderer',
+            LegacySchematicSvgRenderer
+        ]
+    ]) {
+        const row = manifest.files.find((entry) => entry.path === path)
+        const url = new URL(path, root)
+        assert.ok(row)
+        assert.equal(
+            createHash('sha256')
+                .update(await readFile(url))
+                .digest('hex'),
+            row.sha256
+        )
+        assert.equal((await import(url.href))[name], implementation)
+    }
 })

@@ -727,9 +727,13 @@ import {
 - `SchematicSvgRenderer.render(documentModel, options)` returns schematic SVG
   markup. The extension entrypoint exports a convergence facade that applies
   recovered `schematicDesignatorVisible` semantics without mutating the input,
-  then delegates to the byte-identical historical renderer. The facade adds
+  then delegates to the native renderer. The facade adds
   signal harnesses and draws the sheet entries and the border zones of a sheet
   of known size itself, as described below.
+  With `drawingSheet: 'source'` (the default), `BorderOn` controls the frame
+  and zones and `TitleBlockOn` controls the title block independently.
+  Pass `drawingSheet: 'empty'` to omit both generated elements. The page size,
+  projection, clipping and graphics drawn in the document stay the same.
   Pass `options.projectParameters` to resolve schematic special strings in
   visible text and title-block fields during rendering.
   A model of this library's parser looks the same with
@@ -794,6 +798,12 @@ Their separators cross the margin on all four sides, numbers count the columns
 from the left, and letters count the rows from the top. Content shows up to the
 edge of the sheet, so a drawn template that fills a sheet without a border is
 complete. A drawn title block names a custom size `Custom`.
+
+The built-in title block measures 350 by 80 drawing units at the bottom
+right of the frame. The title occupies the first 30 units, size, number
+and revision the next 30, and each footer line takes 10. Only a smaller
+drawing area scales the block down, uniformly. A template with explicit
+title, revision and number positions keeps its own layout.
 
 No side is drawn shorter than 100 units and no margin narrower than 10. A
 sheet of unknown size keeps the drawing of the historical renderer: the size

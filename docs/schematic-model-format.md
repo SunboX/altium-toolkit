@@ -396,7 +396,7 @@ extension before either is returned.
 Native component records retain `schematicDesignatorVisible`. The
 `SchematicSvgRenderer` convergence facade uses that structural field to
 suppress only hidden fallback labels while preserving the caller-owned native
-model. It delegates SVG generation to the pinned historical renderer, apart
+model. It delegates SVG generation to the native renderer, apart
 from pin labels, signal harnesses, sheet entries, and the border zones of a
 sheet of known size, which it draws itself.
 

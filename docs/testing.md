@@ -46,14 +46,20 @@ including new helpers. It also checks the exact package/subpath layout and runs
 the shared observable toolkit contract against the packed package. A final
 source comparison catches changes made during validation.
 
-The performance check is bound to the immutable 1.1.41 commit, source tree,
-and native-source manifest. It verifies the complete local dependency graph of
-the measured historical parser and schematic renderer, checking each module's
-bytes before following its imports and re-exports. Computed dynamic imports
-are rejected because their full dependency graph cannot be verified statically.
-Source outside that baseline graph can evolve without changing the historical
-manifest. It measures legacy and canonical projections of
-the same synthetic inputs. Default canonical parsing must stay inside both a
+The performance check and the native renderer contract load the historical
+parser and schematic renderer from the development dependency
+`altium-toolkit-baseline`. Run `npm ci` with development dependencies to install
+the exact 1.1.41 release. The candidate runs from the working tree.
+
+Before importing either historical module, the loader checks the package name
+and version against the manifest pinned to the 1.1.41 commit and source tree.
+It verifies the bytes of each local module before following its imports and
+re-exports. It rejects computed dynamic imports because their full dependency
+graph cannot be verified statically. Changes to the candidate leave the
+historical manifest and the measured baseline intact.
+
+The benchmark measures legacy and canonical projections of the same synthetic
+inputs. Default canonical parsing must stay inside both a
 relative budget and a small envelope-construction allowance scaled by actual
 project document count. Direct async execution, metadata/full asset modes, and
 the shared worker-protocol round trip have independent gates. Full and large

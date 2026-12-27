@@ -14,6 +14,19 @@ const {
     projectSchematicY
 } = SchematicSvgUtils
 
+// The built-in title block has a fixed size in schematic units on every
+// paper format. Only a smaller drawing area needs to shrink it.
+const STANDARD_WIDTH = 350
+const STANDARD_HEIGHT = 80
+const STANDARD_DIVIDERS = [
+    [0, 30, STANDARD_WIDTH, 30],
+    [0, 60, STANDARD_WIDTH, 60],
+    [0, 70, STANDARD_WIDTH, 70],
+    [50, 30, 50, 60],
+    [250, 30, 250, 60],
+    [200, 60, 200, STANDARD_HEIGHT]
+]
+
 /**
  * Renders synthesized sheet border, zones, and title-block chrome.
  */
@@ -59,39 +72,48 @@ export class SchematicSheetChromeRenderer {
                 sheet,
                 titleBlock
             )
-        const titleBlockLayout =
-            SchematicSheetChromeRenderer.#resolveSheetTitleBlockLayout(
-                width,
-                height,
-                margin,
-                resolvedTitleBlock
-            )
         const renderedFileName = basename(fileName)
         const renderedDate = resolvedTitleBlock.date || buildCurrentDateValue()
 
-        const titleBlockMarkup =
+        if (
             SchematicSheetChromeRenderer.#shouldUseHintedStandardLayout(
                 sheet,
                 resolvedTitleBlock
             )
-                ? SchematicSheetChromeRenderer.#buildHintedStandardTitleBlockMarkup(
-                      titleBlockLayout,
-                      sheet,
-                      height,
-                      resolvedTitleBlock,
-                      renderedDate,
-                      renderedFileName
-                  )
-                : SchematicSheetChromeRenderer.#buildGenericTitleBlockMarkup(
-                      titleBlockLayout,
-                      sheet,
-                      height,
-                      resolvedTitleBlock,
-                      renderedDate,
-                      renderedFileName
-                  )
+        ) {
+            const layout =
+                SchematicSheetChromeRenderer.#resolveSheetTitleBlockLayout(
+                    width,
+                    height,
+                    margin,
+                    resolvedTitleBlock
+                )
 
-        return markup + titleBlockMarkup
+            return (
+                markup +
+                SchematicSheetChromeRenderer.#buildHintedStandardTitleBlockMarkup(
+                    layout,
+                    sheet,
+                    height,
+                    resolvedTitleBlock,
+                    renderedDate,
+                    renderedFileName
+                )
+            )
+        }
+
+        return (
+            markup +
+            SchematicSheetChromeRenderer.#buildGenericTitleBlockMarkup(
+                width,
+                height,
+                margin,
+                sheet,
+                resolvedTitleBlock,
+                renderedDate,
+                renderedFileName
+            )
+        )
     }
 
     /**
@@ -146,27 +168,9 @@ export class SchematicSheetChromeRenderer {
      * @returns {{ x: number, y: number, width: number, height: number }}
      */
     static #resolveSheetTitleBlockLayout(width, height, margin, titleBlock) {
-        const defaultWidth = Math.min(
-            Math.max(width - margin * 2, 100),
-            Math.max(Math.min(480, width * 0.34), 140)
-        )
-        const defaultHeight = Math.min(
-            Math.max(height - margin * 2, 100),
-            Math.max(Math.min(138, height * 0.18), 102)
-        )
-        const footerHints = Object.values(titleBlock?.footerHints || {})
-
-        if (footerHints.length < 3) {
-            return {
-                x: width - margin - defaultWidth,
-                y: height - margin - defaultHeight,
-                width: defaultWidth,
-                height: defaultHeight
-            }
-        }
+        const footerHints = Object.values(titleBlock.footerHints)
 
         const minX = Math.min(...footerHints.map((hint) => Number(hint.x || 0)))
-        const maxX = Math.max(...footerHints.map((hint) => Number(hint.x || 0)))
         const maxY = Math.max(...footerHints.map((hint) => Number(hint.y || 0)))
         const x = Math.max(minX - 120, margin)
         const titleBlockWidth = Math.max(width - margin - x, 280)
@@ -474,276 +478,120 @@ export class SchematicSheetChromeRenderer {
     }
 
     /**
-     * Builds the generic fallback title-block chrome used when no corrected
-     * footer-hint layout is available.
-     * @param {{ x: number, y: number, width: number, height: number }} layout
-     * @param {{ paperSize?: string }} sheet
-     * @param {number} sheetHeight
-     * @param {{ title?: string, revision?: string, documentNumber?: string, sheetNumber?: string, sheetTotal?: string, footerHints?: Partial<Record<'title' | 'documentNumber' | 'revision' | 'sheetNumber' | 'sheetTotal', { x: number, y: number, color: string, fontSize: number, fontFamily: string, fontWeight: number }>> }} titleBlock
-     * @param {string} renderedDate
-     * @param {string} renderedFileName
-     * @returns {string}
+     * Draws the built-in title block at the bottom right of the frame. The
+     * rows, columns and baselines are measured in native drawing units. A
+     * single transform scales text and rules together on a small custom sheet.
+     * @param {number} width Width of the sheet.
+     * @param {number} height Height of the sheet.
+     * @param {number} margin Distance from the frame to the paper edge.
+     * @param {{ paperSize?: string }} sheet Paper name.
+     * @param {Record<string, any>} titleBlock Title values and any individual field positions.
+     * @param {string} renderedDate Date as printed.
+     * @param {string} renderedFileName File name as printed.
+     * @returns {string} Title block SVG.
      */
     static #buildGenericTitleBlockMarkup(
-        layout,
+        width,
+        height,
+        margin,
         sheet,
-        sheetHeight,
         titleBlock,
         renderedDate,
         renderedFileName
     ) {
-        const titleBlockWidth = layout.width
-        const titleBlockHeight = layout.height
-        const x = layout.x
-        const y = layout.y
-        const headerY = y + titleBlockHeight * 0.16
-        const titleRowY = y + titleBlockHeight * 0.48
-        const labelRowY = y + titleBlockHeight * 0.62
-        const valueRowY = y + titleBlockHeight * 0.78
-        const footerDateY = y + titleBlockHeight * 0.9
-        const footerFileY = y + titleBlockHeight * 0.98
-        const line1Y = y + titleBlockHeight * 0.18
-        const line2Y = y + titleBlockHeight * 0.5
-        const line3Y = y + titleBlockHeight * 0.66
-        const line4Y = y + titleBlockHeight * 0.82
-        const numberX = x + titleBlockWidth * 0.64
-        const revisionX = x + titleBlockWidth * 0.84
-        const sizeX = x + titleBlockWidth * 0.16
-        const sheetX = x + titleBlockWidth * 0.67
-        const drawnByX = x + titleBlockWidth * 0.82
-        const sheetValue =
-            SchematicSheetChromeRenderer.#buildSheetValue(titleBlock)
-        const sheetValueHint =
-            SchematicSheetChromeRenderer.#buildSheetValueFooterHint(titleBlock)
-        const footerValueOptions =
+        const scale = Math.min(
+            1,
+            (width - 2 * margin) / STANDARD_WIDTH,
+            (height - 2 * margin) / STANDARD_HEIGHT
+        )
+        if (!(scale > 0)) return ''
+
+        const left = width - margin - STANDARD_WIDTH * scale
+        const top = height - margin - STANDARD_HEIGHT * scale
+        const x = scale < 1 ? 0 : left
+        const y = scale < 1 ? 0 : top
+        const transform =
+            scale < 1
+                ? ` transform="translate(${formatNumber(left)} ${formatNumber(top)}) scale(${scale})"`
+                : ''
+        const labels =
+            SchematicSheetChromeRenderer.#resolveTitleBlockLabelOptions(
+                titleBlock
+            )
+        const values =
             SchematicSheetChromeRenderer.#resolveTitleBlockFooterValueOptions(
                 titleBlock
             )
+        const rules = STANDARD_DIVIDERS.map(
+            ([x1, y1, x2, y2]) =>
+                `<line x1="${formatNumber(x + x1)}" y1="${formatNumber(y + y1)}" x2="${formatNumber(x + x2)}" y2="${formatNumber(y + y2)}" />`
+        ).join('')
+        const heading = [
+            [5, 8, 'Title'],
+            [5, 38, 'Size'],
+            [55, 38, 'Number'],
+            [255, 38, 'Revision'],
+            [5, 68, 'Date:'],
+            [5, 78, 'File:'],
+            [205, 78, 'Drawn By:']
+        ]
+            .map(([dx, dy, text]) =>
+                SchematicSheetChromeRenderer.#buildTitleBlockLabelMarkup(
+                    x + dx,
+                    y + dy,
+                    text,
+                    { ...labels, fontSize: 9 }
+                )
+            )
+            .join('')
+
+        const hints = titleBlock.footerHints || {}
+        const fields = [
+            [175, 23, titleBlock.title, hints.title],
+            [150, 53, titleBlock.documentNumber, hints.documentNumber],
+            [300, 53, titleBlock.revision, hints.revision]
+        ]
+            .map(([dx, dy, text, hint]) =>
+                SchematicSheetChromeRenderer.#buildTitleBlockValueMarkup(
+                    x + dx,
+                    y + dy,
+                    text || '',
+                    'var(--schematic-default-ink-color)',
+                    scale === 1 ? hint : undefined,
+                    height
+                )
+            )
+            .join('')
+
+        const sheetNumber =
+            SchematicSheetChromeRenderer.#buildSheetValue(titleBlock)
+        const footer = [
+            [10, 53, sheet?.paperSize || 'A4'],
+            [50, 68, renderedDate],
+            [50, 78, renderedFileName],
+            [205, 68, sheetNumber],
+            [260, 78, titleBlock.drawnBy || '']
+        ]
+            .map(([dx, dy, text]) =>
+                createSvgText(
+                    'sheet-title-value',
+                    x + dx,
+                    y + dy,
+                    text,
+                    'var(--schematic-text-color)',
+                    'start',
+                    { ...values, fontSize: 9 }
+                )
+            )
+            .join('')
 
         return (
-            '<g class="sheet-title-block">' +
-            '<rect x="' +
-            formatNumber(x) +
-            '" y="' +
-            formatNumber(y) +
-            '" width="' +
-            formatNumber(titleBlockWidth) +
-            '" height="' +
-            formatNumber(titleBlockHeight) +
-            '" />' +
-            '<line x1="' +
-            formatNumber(x) +
-            '" y1="' +
-            formatNumber(line1Y) +
-            '" x2="' +
-            formatNumber(x + titleBlockWidth) +
-            '" y2="' +
-            formatNumber(line1Y) +
-            '" />' +
-            '<line x1="' +
-            formatNumber(x) +
-            '" y1="' +
-            formatNumber(line2Y) +
-            '" x2="' +
-            formatNumber(x + titleBlockWidth) +
-            '" y2="' +
-            formatNumber(line2Y) +
-            '" />' +
-            '<line x1="' +
-            formatNumber(x) +
-            '" y1="' +
-            formatNumber(line3Y) +
-            '" x2="' +
-            formatNumber(x + titleBlockWidth) +
-            '" y2="' +
-            formatNumber(line3Y) +
-            '" />' +
-            '<line x1="' +
-            formatNumber(x) +
-            '" y1="' +
-            formatNumber(line4Y) +
-            '" x2="' +
-            formatNumber(x + titleBlockWidth) +
-            '" y2="' +
-            formatNumber(line4Y) +
-            '" />' +
-            '<line x1="' +
-            formatNumber(numberX) +
-            '" y1="' +
-            formatNumber(y) +
-            '" x2="' +
-            formatNumber(numberX) +
-            '" y2="' +
-            formatNumber(line2Y) +
-            '" />' +
-            '<line x1="' +
-            formatNumber(revisionX) +
-            '" y1="' +
-            formatNumber(y) +
-            '" x2="' +
-            formatNumber(revisionX) +
-            '" y2="' +
-            formatNumber(line2Y) +
-            '" />' +
-            '<line x1="' +
-            formatNumber(sizeX) +
-            '" y1="' +
-            formatNumber(line2Y) +
-            '" x2="' +
-            formatNumber(sizeX) +
-            '" y2="' +
-            formatNumber(y + titleBlockHeight) +
-            '" />' +
-            '<line x1="' +
-            formatNumber(sheetX) +
-            '" y1="' +
-            formatNumber(line2Y) +
-            '" x2="' +
-            formatNumber(sheetX) +
-            '" y2="' +
-            formatNumber(line4Y) +
-            '" />' +
-            '<line x1="' +
-            formatNumber(drawnByX) +
-            '" y1="' +
-            formatNumber(line4Y) +
-            '" x2="' +
-            formatNumber(drawnByX) +
-            '" y2="' +
-            formatNumber(y + titleBlockHeight) +
-            '" />' +
-            createSvgText(
-                'sheet-title-label',
-                x + titleBlockWidth * 0.03,
-                headerY,
-                'Title',
-                'var(--schematic-sheet-label-color)',
-                'start'
-            ) +
-            createSvgText(
-                'sheet-title-label',
-                numberX + titleBlockWidth * 0.03,
-                headerY,
-                'Number',
-                'var(--schematic-sheet-label-color)',
-                'start'
-            ) +
-            createSvgText(
-                'sheet-title-label',
-                revisionX + titleBlockWidth * 0.02,
-                headerY,
-                'Revision',
-                'var(--schematic-sheet-label-color)',
-                'start'
-            ) +
-            createSvgText(
-                'sheet-title-label',
-                x + titleBlockWidth * 0.05,
-                labelRowY,
-                'Size',
-                'var(--schematic-sheet-label-color)',
-                'start'
-            ) +
-            createSvgText(
-                'sheet-title-label',
-                sizeX + titleBlockWidth * 0.05,
-                labelRowY,
-                'Sheet',
-                'var(--schematic-sheet-label-color)',
-                'start'
-            ) +
-            createSvgText(
-                'sheet-title-label',
-                sizeX + 8,
-                footerDateY,
-                'Date:',
-                'var(--schematic-sheet-label-color)',
-                'start'
-            ) +
-            createSvgText(
-                'sheet-title-label',
-                sizeX + 8,
-                footerFileY,
-                'File:',
-                'var(--schematic-sheet-label-color)',
-                'start'
-            ) +
-            createSvgText(
-                'sheet-title-label',
-                drawnByX + 8,
-                footerFileY,
-                'Drawn By:',
-                'var(--schematic-sheet-label-color)',
-                'start'
-            ) +
-            SchematicSheetChromeRenderer.#buildTitleBlockValueMarkup(
-                x + titleBlockWidth * 0.31,
-                titleRowY,
-                titleBlock.title || '',
-                'var(--schematic-default-ink-color)',
-                titleBlock.footerHints?.title,
-                sheetHeight
-            ) +
-            SchematicSheetChromeRenderer.#buildTitleBlockValueMarkup(
-                x + titleBlockWidth * 0.74,
-                titleRowY,
-                titleBlock.documentNumber || '',
-                'var(--schematic-text-color)',
-                titleBlock.footerHints?.documentNumber,
-                sheetHeight
-            ) +
-            SchematicSheetChromeRenderer.#buildTitleBlockValueMarkup(
-                x + titleBlockWidth * 0.92,
-                titleRowY,
-                titleBlock.revision || '',
-                'var(--schematic-default-ink-color)',
-                titleBlock.footerHints?.revision,
-                sheetHeight
-            ) +
-            createSvgText(
-                'sheet-title-value',
-                x + titleBlockWidth * 0.08,
-                valueRowY,
-                sheet?.paperSize || 'A4',
-                'var(--schematic-text-color)',
-                'middle',
-                footerValueOptions
-            ) +
-            SchematicSheetChromeRenderer.#buildTitleBlockValueMarkup(
-                x + titleBlockWidth * 0.415,
-                valueRowY,
-                sheetValue,
-                'var(--schematic-default-ink-color)',
-                sheetValueHint,
-                sheetHeight
-            ) +
-            createSvgText(
-                'sheet-title-value',
-                sizeX + titleBlockWidth * 0.08,
-                footerDateY,
-                renderedDate,
-                'var(--schematic-text-color)',
-                'start',
-                footerValueOptions
-            ) +
-            createSvgText(
-                'sheet-title-value',
-                sizeX + titleBlockWidth * 0.08,
-                footerFileY,
-                renderedFileName,
-                'var(--schematic-text-color)',
-                'start',
-                footerValueOptions
-            ) +
-            createSvgText(
-                'sheet-title-value',
-                x + titleBlockWidth * 0.93,
-                footerFileY,
-                titleBlock.drawnBy || '',
-                'var(--schematic-default-ink-color)',
-                'middle',
-                footerValueOptions
-            ) +
+            `<g class="sheet-title-block"${transform}>` +
+            `<rect x="${formatNumber(x)}" y="${formatNumber(y)}" width="${STANDARD_WIDTH}" height="${STANDARD_HEIGHT}" />` +
+            rules +
+            heading +
+            fields +
+            footer +
             '</g>'
         )
     }
@@ -907,30 +755,6 @@ export class SchematicSheetChromeRenderer {
     }
 
     /**
-     * Builds one combined sheet-value hint from the recovered sheet-number row.
-     * @param {{ footerHints?: Partial<Record<'sheetNumber' | 'sheetTotal', { x: number, y: number, color: string, fontSize: number, fontFamily: string, fontWeight: number, fontStyle?: string }>> }} titleBlock
-     * @returns {{ x: number, y: number, color: string, fontSize: number, fontFamily: string, fontWeight: number, fontStyle?: string } | undefined}
-     */
-    static #buildSheetValueFooterHint(titleBlock) {
-        const sheetNumberHint = titleBlock?.footerHints?.sheetNumber
-        const sheetTotalHint = titleBlock?.footerHints?.sheetTotal
-
-        if (!sheetNumberHint || !sheetTotalHint) {
-            return undefined
-        }
-
-        return {
-            x: (sheetNumberHint.x + sheetTotalHint.x) / 2,
-            y: Math.max(sheetNumberHint.y, sheetTotalHint.y),
-            color: sheetNumberHint.color,
-            fontSize: sheetNumberHint.fontSize,
-            fontFamily: sheetNumberHint.fontFamily,
-            fontWeight: sheetNumberHint.fontWeight,
-            fontStyle: sheetNumberHint.fontStyle
-        }
-    }
-
-    /**
      * Formats the sheet numbering shown in the title block.
      * @param {{ sheetNumber?: string, sheetTotal?: string }} titleBlock
      * @returns {string}
@@ -939,10 +763,8 @@ export class SchematicSheetChromeRenderer {
         const sheetNumber = String(titleBlock?.sheetNumber || '').trim()
         const sheetTotal = String(titleBlock?.sheetTotal || '').trim()
 
-        if (sheetNumber && sheetTotal) {
-            return 'Sheet ' + sheetNumber + ' of ' + sheetTotal
-        }
-
-        return sheetNumber || sheetTotal || ''
+        return ['Sheet', sheetNumber, 'of', sheetTotal]
+            .filter(Boolean)
+            .join(' ')
     }
 }
