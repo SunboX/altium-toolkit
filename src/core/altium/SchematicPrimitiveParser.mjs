@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { ParserUtils } from './ParserUtils.mjs'
+import { SchematicRectangleCorners } from './SchematicRectangleCorners.mjs'
 
 const {
     getField,
@@ -248,7 +249,7 @@ export class SchematicPrimitiveParser {
     /**
      * Normalizes record-10 rounded rectangle primitives.
      * @param {{ fields: Record<string, string | string[]> }[]} records
-     * @returns {{ x: number, y: number, width: number, height: number, radius: number, color: string, fill: string, isSolid: boolean, transparent: boolean, lineWidth: number, lineStyle: number, renderOrder: number, ownerIndex?: string, recordId?: string }[]}
+     * @returns {{ x: number, y: number, width: number, height: number, radius: number, radiusY?: number, color: string, fill: string, isSolid: boolean, transparent: boolean, lineWidth: number, lineStyle: number, renderOrder: number, ownerIndex?: string, recordId?: string }[]}
      */
     static parseSchematicRoundedRectangles(records) {
         return records
@@ -270,7 +271,7 @@ export class SchematicPrimitiveParser {
                     y: Math.min(y1, y2),
                     width,
                     height,
-                    radius: SchematicPrimitiveParser.#resolveCornerRadius(
+                    ...SchematicRectangleCorners.read(
                         record.fields,
                         width,
                         height
@@ -719,23 +720,6 @@ export class SchematicPrimitiveParser {
                 ([, entryValue]) => entryValue !== undefined
             )
         )
-    }
-
-    /**
-     * Resolves a stable rounded-rectangle corner radius.
-     * @param {Record<string, string | string[]>} fields Source fields.
-     * @param {number} width Width in schematic units.
-     * @param {number} height Height in schematic units.
-     * @returns {number}
-     */
-    static #resolveCornerRadius(fields, width, height) {
-        const radius =
-            parseNumericField(fields, 'CornerRadius') ??
-            parseNumericField(fields, 'Radius') ??
-            parseNumericField(fields, 'CornerRadius.X') ??
-            Math.min(width, height) / 5
-
-        return Math.max(Math.min(radius, width / 2, height / 2), 0)
     }
 
     /**

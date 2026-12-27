@@ -44,9 +44,7 @@ export class SchematicPinLabelRenderer {
         )
         if (!pins.length) return markup
 
-        const font = SchematicTypography.buildViewerSchematicFontOptions(
-            schematic.sheet
-        )
+        const fonts = SchematicPinLabelRenderer.#fonts(schematic.sheet)
         let drawn = 0
 
         return markup.replace(PIN_GROUP, (group) => {
@@ -54,9 +52,32 @@ export class SchematicPinLabelRenderer {
 
             return (
                 SchematicPinLabelRenderer.#stroke(group, pin) +
-                SchematicPinLabelRenderer.#labels(pin, sheetHeight, font)
+                SchematicPinLabelRenderer.#labels(pin, sheetHeight, fonts)
             )
         })
+    }
+
+    /**
+     * Resolves the sheet's fonts once for every pin in the drawing. A missing
+     * reference uses the default font and the regular pin margins.
+     * @param {{ fonts?: Record<string, object> }} sheet Sheet settings.
+     * @returns {{ defaultFont: object, custom: Map<number, object> }} Viewer fonts.
+     */
+    static #fonts(sheet) {
+        const defaultFont =
+            SchematicTypography.buildViewerSchematicFontOptions(sheet)
+        const custom = new Map()
+        for (const [id, source] of Object.entries(sheet?.fonts ?? {})) {
+            if (source) {
+                custom.set(
+                    Number(id),
+                    SchematicTypography.buildViewerSchematicFontOptions({
+                        fonts: { 1: source }
+                    })
+                )
+            }
+        }
+        return { defaultFont, custom }
     }
 
     /**
@@ -78,74 +99,77 @@ export class SchematicPinLabelRenderer {
      * both, as in the historical renderer.
      * @param {Record<string, any>} pin Pin row.
      * @param {number} sheetHeight Height that projects schematic Y coordinates.
-     * @param {{ fontSize?: number, fontFamily: string, fontWeight: number, fontStyle?: string }} font Font of the labels.
+     * @param {{ defaultFont: object, custom: Map<number, object> }} fonts Sheet fonts.
      * @returns {string}
      */
-    static #labels(pin, sheetHeight, font) {
-        const labelMode = pin.labelMode || 'name-and-number'
-        const outward = OUTWARD[pin.orientation]
-        const { ascent, descent } = SchematicFontMetrics.cell(font.fontFamily)
-        const fontSize = Number(font.fontSize || 0)
-        const label = (className, text, along, below, segments) =>
-            SchematicPinLabelRenderer.#label(
-                { className, text, along, below, segments },
-                pin,
-                sheetHeight,
-                font
-            )
-
+    static #labels(pin, sheetHeight, fonts) {
+        const mode = pin.labelMode || 'name-and-number'
+        const number = mode === 'number-only' || mode === 'name-and-number'
+        const name = mode === 'name-only' || mode === 'name-and-number'
         return (
-            (labelMode === 'number-only' || labelMode === 'name-and-number'
-                ? // The text cell of the number stands on the pin.
-                  label(
-                      'schematic-pin-number',
-                      pin.designator,
-                      outward * NUMBER_GAP,
-                      -fontSize * descent
+            (number
+                ? SchematicPinLabelRenderer.#label(
+                      pin,
+                      sheetHeight,
+                      fonts,
+                      'number'
                   )
                 : '') +
-            (labelMode === 'name-only' || labelMode === 'name-and-number'
-                ? // The text cell of the name is centred on the axis.
-                  label(
-                      'schematic-pin-name',
-                      pin.name,
-                      -outward * NAME_GAP,
-                      (fontSize * (ascent - descent)) / 2,
-                      pin.nameSegments
+            (name
+                ? SchematicPinLabelRenderer.#label(
+                      pin,
+                      sheetHeight,
+                      fonts,
+                      'name'
                   )
                 : '')
         )
     }
 
     /**
-     * Builds one label of a pin, which extends away from the end of the pin
-     * on its symbol.
-     * @param {{ className: string, text: string | undefined, along: number, below: number, segments?: { text: string, overline: boolean }[] }} label Label with the place of its near edge along the reading direction and of its baseline below the axis of the pin.
+     * Positions one label using its own font metrics. The number sits on the
+     * pin and the name straddles the axis inside the symbol. The editor's
+     * global margins are not in the file. Limit the viewer's standard gap
+     * to one em for small custom faces so the gap does not dwarf the text.
      * @param {Record<string, any>} pin Pin row.
      * @param {number} sheetHeight Height that projects schematic Y coordinates.
-     * @param {{ fontSize?: number, fontFamily: string, fontWeight: number, fontStyle?: string }} font Font of the label.
+     * @param {{ defaultFont: object, custom: Map<number, object> }} fonts Sheet fonts.
+     * @param {'name' | 'number'} kind Label to draw.
      * @returns {string}
      */
-    static #label(label, pin, sheetHeight, font) {
+    static #label(pin, sheetHeight, fonts, kind) {
+        const isName = kind === 'name'
+        const custom = fonts.custom.get(
+            isName ? pin.nameFontId : pin.designatorFontId
+        )
+        const font = custom ?? fonts.defaultFont
+        const color = isName ? pin.nameColor : pin.designatorColor
+        const { ascent, descent } = SchematicFontMetrics.cell(font.fontFamily)
+        const size = Number(font.fontSize || 0)
+        const gap = isName ? NAME_GAP : NUMBER_GAP
+        const margin = custom ? Math.min(size, gap) : gap
+        const along = OUTWARD[pin.orientation] * (isName ? -margin : margin)
+        const below = isName ? (size * (ascent - descent)) / 2 : -size * descent
         const isUpright = UPRIGHT_SIDES.includes(pin.orientation)
 
         return createSvgText(
-            label.className,
-            pin.x + (isUpright ? label.below : label.along),
+            'schematic-pin-' + kind,
+            pin.x + (isUpright ? below : along),
             projectSchematicY(
                 sheetHeight,
-                pin.y + (isUpright ? label.along : -label.below)
+                pin.y + (isUpright ? along : -below)
             ),
-            label.text,
+            isName ? pin.name : pin.designator,
             SchematicColorResolver.resolveColor(
-                pin.labelColor || pin.color,
-                '--schematic-text-color'
+                color || pin.labelColor || pin.color,
+                '--schematic-text-color',
+                Boolean(color)
             ),
-            label.along > 0 ? 'start' : 'end',
+            along > 0 ? 'start' : 'end',
             {
                 ...font,
                 ...(isUpright ? { rotation: -90 } : {}),
-                segments: label.segments
+                segments: isName ? pin.nameSegments : undefined
             }
         )
     }

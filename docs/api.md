@@ -1013,14 +1013,15 @@ labels. The facade settles the labels for the drawing too, so a model of the
 historical parser, which guesses them from the number, the names, and the sides
 of the pins of a part, is drawn the same way.
 
-The facade writes these labels itself, into the group of their pin. The number
-stands on the pin, 8 units from the end of the pin on the symbol, and leads away
-from the symbol. The name starts 7 units inside the symbol and leads into it,
-with the middle of its text cell on the axis of the pin. On the top and bottom
-side both read from bottom to top. The length and the marker of a pin and the
-texts and shapes around it neither move a label nor leave it out. The historical
-renderer on its own keeps moving pin labels by the symbol and the texts around
-them, and leaves some of them out.
+The facade writes both labels into the group of their pin. The number starts
+8 units from the symbol and leads away from it. The name starts 7 units inside
+the symbol and leads into it, with the middle of its text cell on the pin axis.
+On the top and bottom both read from bottom to top. Each label uses its own
+enabled font and colour. Like other viewer text it is drawn one unit smaller
+than the stored font size. The editor's global margins are local preferences.
+For a custom font the viewer limits the gap to one em of that label so small
+text stays close to the symbol. Pin length, markers and nearby text leave
+the label positions unchanged.
 
 PCB SVG output includes stable semantic `data-*` attributes on recovered board,
 copper, pad, via, component, text, and dimension elements. The embedded

@@ -594,41 +594,46 @@ export class CircuitJsonSchematicGraphicBuilder {
         const y = Primitives.number(rectangle?.y, 0) || 0
         const width = Math.abs(Primitives.number(rectangle?.width, 0) || 0)
         const height = Math.abs(Primitives.number(rectangle?.height, 0) || 0)
-        const radius = Math.max(
-            Math.min(
-                Math.abs(Primitives.number(rectangle?.radius, 0) || 0),
-                width / 2,
-                height / 2
+        const radius = Math.max(0, Primitives.number(rectangle?.radius, 0))
+        const rx = Math.min(radius, width / 2)
+        const ry = Math.min(
+            Math.max(
+                0,
+                Primitives.number(rectangle?.radiusY ?? radius, radius)
             ),
-            0
+            height / 2
         )
-        if (radius === 0) {
+
+        // Unfilled paths render as polylines, so close the perimeter explicitly.
+        if (rx === 0 || ry === 0) {
             return [
                 Primitives.point(x, y),
                 Primitives.point(x + width, y),
                 Primitives.point(x + width, y + height),
-                Primitives.point(x, y + height)
+                Primitives.point(x, y + height),
+                Primitives.point(x, y)
             ]
         }
         const points = []
         const corners = [
-            { x: x + width - radius, y: y + radius, start: -90 },
-            { x: x + width - radius, y: y + height - radius, start: 0 },
-            { x: x + radius, y: y + height - radius, start: 90 },
-            { x: x + radius, y: y + radius, start: 180 }
+            { x: x + width - rx, y: y + ry, start: -90 },
+            { x: x + width - rx, y: y + height - ry, start: 0 },
+            { x: x + rx, y: y + height - ry, start: 90 },
+            { x: x + rx, y: y + ry, start: 180 }
         ]
-        for (const [cornerIndex, corner] of corners.entries()) {
+        for (const corner of corners) {
+            // Each arc starts after a straight edge, at its own tangent point.
             for (let step = 0; step <= 8; step += 1) {
-                if (cornerIndex > 0 && step === 0) continue
                 const angle = ((corner.start + (step / 8) * 90) * Math.PI) / 180
                 points.push(
                     Primitives.point(
-                        corner.x + radius * Math.cos(angle),
-                        corner.y + radius * Math.sin(angle)
+                        corner.x + rx * Math.cos(angle),
+                        corner.y + ry * Math.sin(angle)
                     )
                 )
             }
         }
+        points.push({ ...points[0] })
         return points
     }
 

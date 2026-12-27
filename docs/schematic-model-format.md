@@ -163,6 +163,13 @@ typed local maps. Hyperlink records are exposed as first-class
 `schematic.hyperlinks` entries with URL, display text, location, font/color, and
 owner/source metadata.
 
+Each entry in `schematic.roundedRectangles` uses `radius` for the horizontal
+corner radius and for both axes when they are equal. A different vertical
+radius is stored in `radiusY`. The two fields `CornerXRadius` and
+`CornerYRadius` in record 10 take precedence over a shared radius. A zero
+on either axis gives square corners. A single radius describes circular
+corners. SVG and the closed CircuitJSON outline use the same radii.
+
 `schematic.qa.fieldCoverage` provides a parser-development coverage sidecar for
 additive native fields that are not in the toolkit's current schematic field
 catalog. It groups unrecognized field names by record type and stable record
@@ -446,6 +453,13 @@ rules below. A net of wires that gains such a pin keeps its name or its number,
 and one without a name can take its `autoName` and more `aliasCandidates` from
 the pin. A pin without a length connects at its own place. A hidden pin has no
 row and is on no net, unless its part shows its hidden pins.
+
+The two pin labels may have separate styles. Bit 0x10 of
+`PinName_PositionConglomerate` and `PinDesignator_PositionConglomerate`
+enables the custom font and colour of the respective label. A pin row can
+then carry `nameFontId`, `nameColor`, `designatorFontId` and `designatorColor`.
+The identifiers refer to `schematic.sheet.fonts`. A missing or unknown font
+falls back to the first font of the sheet.
 
 Objects are connected by their place. The canonical SchDoc import puts an
 object on the net of the wire that runs through one of its connection points,

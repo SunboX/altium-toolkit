@@ -286,12 +286,13 @@ export class SchematicShapeRenderer {
 
     /**
      * Builds one schematic rounded-rectangle primitive.
-     * @param {{ x: number, y: number, width: number, height: number, radius?: number, color: string, fill: string, isSolid: boolean, transparent: boolean, lineWidth: number, lineStyle?: number, ownerIndex?: string }} rectangle
+     * @param {{ x: number, y: number, width: number, height: number, radius?: number, radiusY?: number, color: string, fill: string, isSolid: boolean, transparent: boolean, lineWidth: number, lineStyle?: number, ownerIndex?: string }} rectangle
      * @param {number} sheetHeight
      * @returns {string}
      */
     static buildRoundedRectangleMarkup(rectangle, sheetHeight) {
         const radius = Math.max(Number(rectangle.radius || 0), 0)
+        const radiusY = Math.max(Number(rectangle.radiusY ?? radius), 0)
         const preserveSourceColors =
             SchematicShapeRenderer.#isOwnerColorStrip(rectangle)
         const fill = SchematicShapeRenderer.#resolveSchematicRectangleFill(
@@ -313,7 +314,7 @@ export class SchematicShapeRenderer {
             '" rx="' +
             formatNumber(radius) +
             '" ry="' +
-            formatNumber(radius) +
+            formatNumber(radiusY) +
             '" fill="' +
             escapeHtml(
                 preserveSourceColors
