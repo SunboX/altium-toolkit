@@ -6,6 +6,8 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 # Altium Toolkit
 
+[![AI-assisted PRs welcome](https://img.shields.io/badge/AI--assisted_PRs-welcome-brightgreen)](https://github.com/SunboX/altium-toolkit/blob/main/AI_POLICY.md)
+
 Altium Toolkit is the native Altium decoder in the common ECAD toolkit family.
 It parses Altium files into immutable CircuitJSON document envelopes and common
 project envelopes, and exposes the same parser, renderer, interaction, query,
