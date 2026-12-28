@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { PcbScene3dPlacementSideResolver } from './PcbScene3dPlacementSideResolver.mjs'
+import { PcbScene3dPartKey } from './PcbScene3dPartKey.mjs'
 import { PcbScene3dStaticBodyOwnerPromotion } from './PcbScene3dStaticBodyOwnerPromotion.mjs'
 import { PcbScene3dStaticBodyRecovery } from './PcbScene3dStaticBodyRecovery.mjs'
 import { PcbScene3dStaticBodySelectionKeyBuilder } from './PcbScene3dStaticBodySelectionKeyBuilder.mjs'
@@ -188,6 +189,7 @@ export class PcbScene3dStaticBodyPlacementBuilder {
                 mountSide
             )
         const ownerLocked =
+            PcbScene3dPartKey.hasOwner(componentBody, matchedComponent) ||
             PcbScene3dStaticBodyPlacementBuilder.#hasLockedOwner(
                 componentBody,
                 matchedComponent

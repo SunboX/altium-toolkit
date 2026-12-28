@@ -5,6 +5,7 @@
 import { CircuitJsonModelSchema } from './CircuitJsonModelSchema.mjs'
 import { CircuitJsonModelAdapterPrimitives } from './CircuitJsonModelAdapterPrimitives.mjs'
 import { CircuitJsonModelAdapterPcbElements } from './CircuitJsonModelAdapterPcbElements.mjs'
+import { AltiumPcbPartIds } from '../../convergence/AltiumPcbPartIds.mjs'
 
 const Primitives = CircuitJsonModelAdapterPrimitives
 const PcbElements = CircuitJsonModelAdapterPcbElements
@@ -335,7 +336,7 @@ export class CircuitJsonModelAdapter {
      */
     static #appendPcb(circuitJson, model, idScope) {
         const pcb = model.pcb || {}
-        const componentRefs = new Map()
+        const componentRefs = AltiumPcbPartIds.byKey(idScope, pcb)
         const sourceNetIds = new Map()
         const boardId = Primitives.id(idScope, ['pcb_board'])
 
@@ -369,20 +370,8 @@ export class CircuitJsonModelAdapter {
         for (const [componentIndex, component] of Primitives.array(
             pcb.components
         ).entries()) {
-            const sourceComponentId = Primitives.id(idScope, [
-                'source_component',
-                component.designator || component.name || componentIndex
-            ])
-            const pcbComponentId = Primitives.id(idScope, [
-                'pcb_component',
-                component.designator || component.name || componentIndex
-            ])
-            componentRefs.set(
-                Primitives.componentKey(component, componentIndex),
-                {
-                    pcbComponentId,
-                    sourceComponentId
-                }
+            const { sourceComponentId, pcbComponentId } = componentRefs.get(
+                Primitives.componentKey(component, componentIndex)
             )
             circuitJson.push(
                 CircuitJsonModelAdapter.#sourceComponent(

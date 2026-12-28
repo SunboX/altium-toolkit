@@ -1,3 +1,4 @@
+import { PcbScene3dPartKey } from './PcbScene3dPartKey.mjs'
 import { PcbScene3dPackageDimensionResolver } from './PcbScene3dPackageDimensionResolver.mjs'
 import { AltiumScene3dRepeatedFullFootprintBodyCollapse } from './AltiumScene3dRepeatedFullFootprintBodyCollapse.mjs'
 
@@ -64,7 +65,7 @@ export class AltiumScene3dRepeatedModelOwnerRepair {
 
         const componentByDesignator = new Map(
             components.map((component) => [
-                String(component?.designator || ''),
+                PcbScene3dPartKey.of(component),
                 component
             ])
         )
@@ -77,7 +78,7 @@ export class AltiumScene3dRepeatedModelOwnerRepair {
         const placements = collapsedPlacements.map((placement) =>
             AltiumScene3dRepeatedModelOwnerRepair.#withSingleOwnerCenter(
                 placement,
-                componentByDesignator.get(String(placement?.designator || '')),
+                componentByDesignator.get(PcbScene3dPartKey.of(placement)),
                 sceneDescription.board
             )
         )
@@ -154,6 +155,7 @@ export class AltiumScene3dRepeatedModelOwnerRepair {
      */
     static #isRepairablePlacement(placement, componentByDesignator) {
         if (
+            placement?.ownerLocked ||
             String(placement?.projection?.source || '') !==
                 'model-anchor-fallback' ||
             !placement?.bodyPositionMil ||
@@ -164,7 +166,7 @@ export class AltiumScene3dRepeatedModelOwnerRepair {
         }
 
         const component = componentByDesignator.get(
-            String(placement?.designator || '')
+            PcbScene3dPartKey.of(placement)
         )
         if (!component) {
             return true
@@ -770,6 +772,7 @@ export class AltiumScene3dRepeatedModelOwnerRepair {
 
         return {
             ...placement,
+            ...PcbScene3dPartKey.fields(component, placement),
             designator: String(component?.designator || placement.designator),
             mountSide,
             rotationDeg,

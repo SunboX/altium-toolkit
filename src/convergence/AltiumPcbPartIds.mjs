@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit-json/CircuitJsonModelAdapterPrimitives.mjs'
+import { CircuitJsonDistinctIds } from '../core/circuit-json/CircuitJsonDistinctIds.mjs'
 
 /**
  * A part of the board and the ids of its rows.
@@ -14,25 +15,34 @@ import { CircuitJsonModelAdapterPrimitives as Primitives } from '../core/circuit
  */
 export class AltiumPcbPartIds {
     /**
-     * Lists the parts with the ids that the historical adapter gives them.
+     * Lists the parts with the same ids in the adapter and the projection.
+     * Reserve all original ids before numbering repetitions, including any
+     * names that become equal when punctuation is normalized.
      * @param {string} idScope Document id scope.
      * @param {Record<string, any>} pcb Native board.
      * @returns {Map<string, PcbPart>} Parts by component key.
      */
     static byKey(idScope, pcb) {
-        const id = (type, component, index) =>
-            Primitives.id(idScope, [
-                type,
-                component.designator || component.name || index
-            ])
+        const components = Primitives.array(pcb.components)
+        const ids = (type) =>
+            CircuitJsonDistinctIds.assign(
+                components.map((component, index) => [
+                    Primitives.id(idScope, [
+                        type,
+                        component.designator || component.name || index
+                    ])
+                ])
+            )
+        const pcbIds = ids('pcb_component')
+        const sourceIds = ids('source_component')
 
         return new Map(
-            Primitives.array(pcb.components).map((component, index) => [
+            components.map((component, index) => [
                 Primitives.componentKey(component, index),
                 {
                     component,
-                    pcbComponentId: id('pcb_component', component, index),
-                    sourceComponentId: id('source_component', component, index)
+                    pcbComponentId: pcbIds[index],
+                    sourceComponentId: sourceIds[index]
                 }
             ])
         )

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumExtensionResolver } from './AltiumExtensionResolver.mjs'
 import { PcbScene3dBuilder } from './PcbScene3dBuilder.mjs'
 import { PcbScene3dModelRegistry } from './PcbScene3dModelRegistry.mjs'
 
@@ -15,12 +16,14 @@ export class PcbScene3dScenePreparator {
      * @returns {Promise<object>}
      */
     static async prepare(documentModel, options = {}) {
+        const native =
+            AltiumExtensionResolver.nativeModel(documentModel) || documentModel
         const modelRegistry =
             options.modelRegistry ||
             PcbScene3dModelRegistry.create(
                 options.sessionAssets || [],
-                Array.isArray(documentModel?.pcb?.embeddedModels)
-                    ? documentModel.pcb.embeddedModels
+                Array.isArray(native?.pcb?.embeddedModels)
+                    ? native.pcb.embeddedModels
                     : []
             )
         const buildScene =

@@ -1,3 +1,4 @@
+import { PcbScene3dPartKey } from './PcbScene3dPartKey.mjs'
 import { PcbScene3dComponentGeometryResolver } from './PcbScene3dComponentGeometryResolver.mjs'
 import { PcbScene3dPadLocalSpanResolver } from './PcbScene3dPadLocalSpanResolver.mjs'
 
@@ -40,7 +41,7 @@ export class AltiumScene3dComponentBodyAdapter {
         )
         const sourceByDesignator = new Map(
             sourceComponents.map((component) => [
-                String(component?.designator || ''),
+                PcbScene3dPartKey.of(component),
                 component
             ])
         )
@@ -50,7 +51,7 @@ export class AltiumScene3dComponentBodyAdapter {
             components: sceneDescription.components.map((component) =>
                 AltiumScene3dComponentBodyAdapter.#refineComponent(
                     component,
-                    sourceByDesignator.get(String(component?.designator || '')),
+                    sourceByDesignator.get(PcbScene3dPartKey.of(component)),
                     componentGeometry
                 )
             )

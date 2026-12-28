@@ -1,3 +1,4 @@
+import { PcbScene3dPartKey } from './PcbScene3dPartKey.mjs'
 import { PcbScene3dPadLocalSpanResolver } from './PcbScene3dPadLocalSpanResolver.mjs'
 
 const PASSIVE_BODY_PATTERN =
@@ -32,7 +33,7 @@ export class AltiumScene3dRepeatedFullFootprintBodyCollapse {
         groups.forEach((records) => {
             const representativePlacement = records[0]?.placement
             const component = componentByDesignator.get(
-                String(representativePlacement?.designator || '')
+                PcbScene3dPartKey.of(representativePlacement)
             )
             if (
                 !AltiumScene3dRepeatedFullFootprintBodyCollapse.#shouldCollapse(
@@ -131,7 +132,7 @@ export class AltiumScene3dRepeatedFullFootprintBodyCollapse {
             Boolean(placement?.positionMil) &&
             Boolean(placement?.bodyPositionMil) &&
             Boolean(placement?.projection?.boundsMil) &&
-            componentByDesignator.has(String(placement?.designator || ''))
+            componentByDesignator.has(PcbScene3dPartKey.of(placement))
         )
     }
 
@@ -141,7 +142,7 @@ export class AltiumScene3dRepeatedFullFootprintBodyCollapse {
      * @returns {string}
      */
     static #groupKey(placement) {
-        const designator = String(placement?.designator || '').trim()
+        const designator = PcbScene3dPartKey.of(placement).trim()
         const model = placement?.externalModel || {}
         const modelParts = [
             model?.origin,

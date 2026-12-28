@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { CircuitJsonPcbPrimitiveBuilder } from 'circuitjson-toolkit/extensions'
+
 const DOCUMENT_SCHEMA = 'ecad-toolkit.document.v1'
 
 /** Resolves explicit Altium source extensions without changing document shape. */
@@ -43,6 +45,47 @@ export class AltiumExtensionResolver {
      */
     static hasNativeModel(document) {
         return AltiumExtensionResolver.nativeModel(document) !== null
+    }
+
+    /**
+     * Gives every part a stable key in native board order. The canonical
+     * adapter emits PCB rows in that same order. On native-only boards the
+     * shared allocator reserves unique references before numbering repeats.
+     * @param {object} document Canonical document or native renderer model.
+     * @returns {string[]} Keys for matching components and their placements.
+     */
+    static componentKeys(document) {
+        const native = AltiumExtensionResolver.nativeModel(document) || document
+        const components = native?.pcb?.components
+        if (!Array.isArray(components) || !components.length) return []
+
+        if (native !== document && Array.isArray(document?.model)) {
+            const parts = []
+            const sources = []
+            for (const row of document.model) {
+                if (row?.type === 'pcb_component') parts.push(row)
+                if (row?.type === 'source_component') sources.push(row)
+            }
+            if (parts.length === components.length) {
+                return CircuitJsonPcbPrimitiveBuilder.resolveComponentKeys(
+                    parts,
+                    sources
+                ).map(({ key }) => key)
+            }
+        }
+
+        return CircuitJsonPcbPrimitiveBuilder.distinctComponentKeys(
+            components.map((part, index) => ({
+                reference:
+                    String(
+                        part?.designator ??
+                            part?.reference ??
+                            part?.refdes ??
+                            part?.name ??
+                            ''
+                    ).trim() || 'Component ' + (index + 1)
+            }))
+        )
     }
 
     /**

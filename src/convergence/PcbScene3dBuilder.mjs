@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AltiumExtensionResolver } from './AltiumExtensionResolver.mjs'
 import { AltiumPcbArcSweep } from './AltiumPcbArcSweep.mjs'
 import { AltiumPcbContourArcs } from './AltiumPcbContourArcs.mjs'
 import { AltiumPcbKeepouts } from './AltiumPcbKeepouts.mjs'
@@ -28,11 +29,12 @@ export class PcbScene3dBuilder {
      * Pads and their holes turn in board axes on both sides.
      * Texts on the outer copper layers stand in `detail.copperTexts`.
      * Inverted texts in outline fonts state their filled area.
-     * @param {object} documentModel Parsed Altium document model.
+     * @param {object} document Canonical document or native Altium model.
      * @param {object} [options] Native scene-builder options.
      * @returns {object}
      */
-    static build(documentModel, options = {}) {
+    static build(document, options = {}) {
+        const documentModel = PcbScene3dBuilder.#sceneDocument(document)
         const scene = AltiumScene3dNativeBodyPlacements.build(
             AltiumPcbKeepouts.replaceOnCopper(documentModel, () => []),
             {
@@ -58,6 +60,34 @@ export class PcbScene3dBuilder {
             )
         }
         return AltiumScene3dVrmlUnits.apply(scene)
+    }
+
+    /**
+     * Supply keys before ownership is resolved, while the component order
+     * still agrees with the document. The displayed designators never change.
+     * @param {object} document Canonical document or native Altium model.
+     * @returns {object} Native document, with a copy of each repeated part.
+     */
+    static #sceneDocument(document) {
+        const native = AltiumExtensionResolver.nativeModel(document) || document
+        const parts = native?.pcb?.components
+        if (!Array.isArray(parts)) return native
+
+        const seen = new Set()
+        const repeated = new Set()
+        for (const part of parts) {
+            const name = String(part?.designator || '').trim()
+            if (name && seen.has(name)) repeated.add(name)
+            seen.add(name)
+        }
+        if (!repeated.size) return native
+        const keys = AltiumExtensionResolver.componentKeys(document)
+        const components = parts.map((part, index) =>
+            repeated.has(String(part?.designator || '').trim())
+                ? { ...part, componentKey: keys[index] }
+                : part
+        )
+        return { ...native, pcb: { ...native.pcb, components } }
     }
 
     /**

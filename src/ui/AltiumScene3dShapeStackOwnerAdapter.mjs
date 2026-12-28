@@ -1,3 +1,4 @@
+import { PcbScene3dPartKey } from './PcbScene3dPartKey.mjs'
 import { AltiumScene3dShapeStackOwnerConflictPolicy } from './AltiumScene3dShapeStackOwnerConflictPolicy.mjs'
 
 /**
@@ -47,7 +48,7 @@ export class AltiumScene3dShapeStackOwnerAdapter {
 
         const ownerGroupKeys = new Map(
             assignments.map((assignment) => [
-                String(assignment.owner.designator || ''),
+                PcbScene3dPartKey.of(assignment.owner),
                 assignment.groupKey
             ])
         )
@@ -85,12 +86,12 @@ export class AltiumScene3dShapeStackOwnerAdapter {
      */
     static #markComponents(components, ownerGroupKeys) {
         return (Array.isArray(components) ? components : []).map((component) =>
-            ownerGroupKeys.has(String(component?.designator || ''))
+            ownerGroupKeys.has(PcbScene3dPartKey.of(component))
                 ? {
                       ...component,
                       renderFallbackBody: false,
                       coLocatedVariantGroupKey: ownerGroupKeys.get(
-                          String(component?.designator || '')
+                          PcbScene3dPartKey.of(component)
                       )
                   }
                 : component
@@ -205,7 +206,10 @@ export class AltiumScene3dShapeStackOwnerAdapter {
         return {
             ...sidePlacement,
             designator: ownerDesignator,
-            selectionKey: ownerDesignator || sidePlacement.selectionKey,
+            ...PcbScene3dPartKey.fields(assignment.owner, sidePlacement),
+            selectionKey:
+                PcbScene3dPartKey.of(assignment.owner) ||
+                sidePlacement.selectionKey,
             positionMil: AltiumScene3dShapeStackOwnerAdapter.#withOwnerAnchor(
                 sidePlacement?.positionMil,
                 assignment.owner,
@@ -638,6 +642,7 @@ export class AltiumScene3dShapeStackOwnerAdapter {
 
         return {
             ...placement,
+            ...PcbScene3dPartKey.fields(owner, placement),
             designator: String(owner?.designator || placement.designator),
             mountSide,
             rotationDeg,

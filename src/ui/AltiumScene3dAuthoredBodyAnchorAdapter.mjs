@@ -1,3 +1,5 @@
+import { PcbScene3dPartKey } from './PcbScene3dPartKey.mjs'
+
 /**
  * Preserves Altium component-body anchors that intentionally differ from the
  * resolved footprint owner origin.
@@ -46,7 +48,7 @@ export class AltiumScene3dAuthoredBodyAnchorAdapter {
         const externalPlacements = sceneDescription.externalPlacements.map(
             (placement) => {
                 const component = componentByDesignator.get(
-                    String(placement?.designator || '')
+                    PcbScene3dPartKey.of(placement)
                 )
                 if (
                     !AltiumScene3dAuthoredBodyAnchorAdapter.#shouldMarkPlacement(
@@ -92,7 +94,7 @@ export class AltiumScene3dAuthoredBodyAnchorAdapter {
         return new Map(
             (Array.isArray(components) ? components : [])
                 .map((component) => [
-                    String(component?.designator || ''),
+                    PcbScene3dPartKey.of(component),
                     component
                 ])
                 .filter(([designator]) => designator)
@@ -133,7 +135,7 @@ export class AltiumScene3dAuthoredBodyAnchorAdapter {
      * @returns {string}
      */
     static #placementIdentityKey(placement) {
-        const designator = String(placement?.designator || '').trim()
+        const designator = PcbScene3dPartKey.of(placement).trim()
         const model = placement?.externalModel || {}
         const modelParts = [
             model?.origin,

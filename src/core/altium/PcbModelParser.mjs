@@ -88,19 +88,29 @@ export class PcbModelParser {
                     ) > 0
             )
         const rawTextPrimitives = pcbExtraction?.binaryPrimitives?.texts || []
+        const selected = PcbModelParser.#selectComponentRecords(records)
         const rawComponentRecords =
             PcbComponentAnnotationNormalizer.enrichComponents(
-                PcbModelParser.#normalizeComponentRecords(
-                    PcbModelParser.#selectComponentRecords(records)
-                ),
+                PcbModelParser.#normalizeComponentRecords(selected),
                 rawTextPrimitives,
                 pcbExtraction?.primitiveParameters
             )
-        const componentRecords = dedupeByDesignator(
-            rawComponentRecords.map((component) =>
-                PcbModelParser.#publicComponentRecord(component)
-            )
+        const parts = rawComponentRecords.map(
+            PcbModelParser.#publicComponentRecord
         )
+        // Each indexed placement owns its own pads and bodies, even when
+        // several of them show the same reference. Only the fallback scan
+        // across unrelated streams may report the same placement repeatedly.
+        const componentRecords =
+            selected[0]?.sourceStream === 'Components6/Data'
+                ? parts.sort((left, right) =>
+                      left.designator.localeCompare(
+                          right.designator,
+                          undefined,
+                          { numeric: true }
+                      )
+                  )
+                : dedupeByDesignator(parts)
         const fallbackBoardOutline = AltiumLayoutParser.parseBoardOutline(
             boardRecord?.fields || {}
         )

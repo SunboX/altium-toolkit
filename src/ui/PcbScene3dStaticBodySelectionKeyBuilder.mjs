@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { PcbScene3dPartKey } from './PcbScene3dPartKey.mjs'
+
 /**
  * Assigns selectable keys to static 3D body placements.
  */
@@ -14,7 +16,10 @@ export class PcbScene3dStaticBodySelectionKeyBuilder {
      * @returns {{ designator: string, selectionKey: string }[]}
      */
     static assign(placementRows) {
-        const placements = placementRows.map((row) => ({ ...row.placement }))
+        const placements = placementRows.map((row) => ({
+            ...row.placement,
+            ...PcbScene3dPartKey.fields(row.matchedComponent)
+        }))
         const sourceGroups = new Map()
 
         placementRows.forEach((row, index) => {
@@ -193,7 +198,7 @@ export class PcbScene3dStaticBodySelectionKeyBuilder {
      * @returns {string}
      */
     static #matchedDesignator(row) {
-        return String(row?.matchedComponent?.designator || '').trim()
+        return PcbScene3dPartKey.of(row?.matchedComponent).trim()
     }
 
     /**

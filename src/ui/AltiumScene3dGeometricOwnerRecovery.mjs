@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { PcbScene3dPartKey } from './PcbScene3dPartKey.mjs'
 import { AltiumScene3dRecoverySpatialIndex } from './AltiumScene3dRecoverySpatialIndex.mjs'
 
 /**
@@ -45,7 +46,7 @@ export class AltiumScene3dGeometricOwnerRecovery {
 
         const componentsByDesignator = new Map(
             components.map((component) => [
-                String(component?.designator || ''),
+                PcbScene3dPartKey.of(component),
                 component
             ])
         )
@@ -107,7 +108,7 @@ export class AltiumScene3dGeometricOwnerRecovery {
         if (!body) return placement
 
         const currentOwner = context.componentsByDesignator.get(
-            String(placement?.designator || '')
+            PcbScene3dPartKey.of(placement)
         )
         if (currentOwner) return placement
 
@@ -596,6 +597,7 @@ export class AltiumScene3dGeometricOwnerRecovery {
 
         return {
             ...placement,
+            ...PcbScene3dPartKey.fields(component, placement),
             designator: String(component?.designator || placement.designator),
             mountSide,
             positionMil: {

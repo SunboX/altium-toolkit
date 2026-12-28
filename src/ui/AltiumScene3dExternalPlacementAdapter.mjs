@@ -1,3 +1,4 @@
+import { PcbScene3dPartKey } from './PcbScene3dPartKey.mjs'
 import { AltiumScene3dBodyPlacementIndex } from './AltiumScene3dBodyPlacementIndex.mjs'
 import { AltiumScene3dIdentityTokens } from './AltiumScene3dIdentityTokens.mjs'
 import { AltiumScene3dAuthoredConnectorYawPolicy } from './AltiumScene3dAuthoredConnectorYawPolicy.mjs'
@@ -55,7 +56,7 @@ export class AltiumScene3dExternalPlacementAdapter {
 
         const componentByDesignator = new Map(
             components.map((component) => [
-                String(component?.designator || ''),
+                PcbScene3dPartKey.of(component),
                 component
             ])
         )
@@ -105,7 +106,7 @@ export class AltiumScene3dExternalPlacementAdapter {
 
         const componentBody = bodyIndex.resolve(placement)
         const currentComponent = componentByDesignator.get(
-            String(placement?.designator || '')
+            PcbScene3dPartKey.of(placement)
         )
         const currentDistance = currentComponent
             ? AltiumScene3dExternalPlacementAdapter.#distanceToBody(
@@ -144,16 +145,17 @@ export class AltiumScene3dExternalPlacementAdapter {
                     componentBody
                 )
             )
-        const exactComponent =
-            AltiumScene3dExternalPlacementAdapter.#resolveAnchorComponent(
-                placement,
-                currentComponent,
-                components,
-                currentHasMetadataAffinity,
-                currentHasPartCodeAffinity,
-                componentBody,
-                pads
-            )
+        const exactComponent = placement.ownerLocked
+            ? currentComponent
+            : AltiumScene3dExternalPlacementAdapter.#resolveAnchorComponent(
+                  placement,
+                  currentComponent,
+                  components,
+                  currentHasMetadataAffinity,
+                  currentHasPartCodeAffinity,
+                  componentBody,
+                  pads
+              )
         const isExactAnchoredOwner =
             (currentComponent &&
                 currentDistance <=
@@ -217,6 +219,7 @@ export class AltiumScene3dExternalPlacementAdapter {
             exactComponent || metadataComponent
                 ? {
                       ...placement,
+                      ...PcbScene3dPartKey.fields(resolvedComponent, placement),
                       designator: String(
                           resolvedComponent?.designator || placement.designator
                       ),

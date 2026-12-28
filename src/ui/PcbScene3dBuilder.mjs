@@ -13,6 +13,7 @@ import { AltiumScene3dShapeStackOwnerAdapter } from './AltiumScene3dShapeStackOw
 import { PcbFootprintPrimitiveSelector } from './PcbFootprintPrimitiveSelector.mjs'
 import { PcbScene3dComponentGeometryResolver } from './PcbScene3dComponentGeometryResolver.mjs'
 import { PcbScene3dPackages } from './PcbScene3dPackages.mjs'
+import { PcbScene3dPartKey } from './PcbScene3dPartKey.mjs'
 import { PcbScene3dPlacementSideResolver } from './PcbScene3dPlacementSideResolver.mjs'
 import { PcbScene3dStaticBodyPlacementBuilder } from './PcbScene3dStaticBodyPlacementBuilder.mjs'
 import { PcbScene3dTextBoxLayoutResolver } from './PcbScene3dTextBoxLayoutResolver.mjs'
@@ -135,6 +136,7 @@ export class PcbScene3dBuilder {
             components,
             componentBodyModels
         )
+        PcbScene3dPartKey.retainOwners(componentBodies, components, bodyMatches)
         // Drills go through the whole board. Both sides share their contours, so
         // a message between threads contains them once.
         const drillCutouts = PcbScene3dDrillCutoutBuilder.buildCutouts(
@@ -301,6 +303,7 @@ export class PcbScene3dBuilder {
                 ? Number(component.componentIndex)
                 : null,
             designator: component.designator,
+            ...PcbScene3dPartKey.fields(component),
             // Altium keeps the value of a PCB component in its comment.
             value: String(component.value || component.comment || ''),
             mountSide,
@@ -366,16 +369,15 @@ export class PcbScene3dBuilder {
     ) {
         const sourceByDesignator = new Map(
             (Array.isArray(sourceComponents) ? sourceComponents : []).map(
-                (component) => [String(component?.designator || ''), component]
+                (component) => [PcbScene3dPartKey.of(component), component]
             )
         )
 
         return (Array.isArray(sceneComponents) ? sceneComponents : []).map(
             (component) =>
                 PcbScene3dBuilder.#hasExternalPlacementPadCoverage(
-                    sourceByDesignator.get(
-                        String(component?.designator || '')
-                    ) || component,
+                    sourceByDesignator.get(PcbScene3dPartKey.of(component)) ||
+                        component,
                     component,
                     externalPlacements,
                     componentGeometry
@@ -403,7 +405,7 @@ export class PcbScene3dBuilder {
             return false
         }
 
-        const designator = String(sceneComponent?.designator || '')
+        const ownerKey = PcbScene3dPartKey.of(sceneComponent)
         const componentPads = componentGeometry
             .componentPads(sourceComponent)
             .filter((pad) =>
@@ -415,9 +417,7 @@ export class PcbScene3dBuilder {
 
         const placements = (
             Array.isArray(externalPlacements) ? externalPlacements : []
-        ).filter(
-            (placement) => String(placement?.designator || '') === designator
-        )
+        ).filter((placement) => PcbScene3dPartKey.of(placement) === ownerKey)
         if (placements.length < componentPads.length) {
             return false
         }
@@ -606,6 +606,13 @@ export class PcbScene3dBuilder {
         )
 
         return {
+            ...PcbScene3dPartKey.fields(resolvedMatchedComponent),
+            ...(PcbScene3dPartKey.hasOwner(
+                componentBody,
+                resolvedMatchedComponent
+            )
+                ? { ownerLocked: true }
+                : {}),
             designator:
                 resolvedMatchedComponent?.designator ||
                 String(

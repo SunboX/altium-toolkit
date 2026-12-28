@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { PcbScene3dPartKey } from './PcbScene3dPartKey.mjs'
 import { PcbScene3dStaticBodySymmetricOwnerPromotion } from './PcbScene3dStaticBodySymmetricOwnerPromotion.mjs'
 import { PcbScene3dStaticBodyPadOwnerPromotion } from './PcbScene3dStaticBodyPadOwnerPromotion.mjs'
 
@@ -633,7 +634,7 @@ export class PcbScene3dStaticBodyOwnerPromotion {
             .filter((row) => row.matchedComponent)
         const designators = new Set(
             owners.map((row) =>
-                String(row.matchedComponent?.designator || '').trim()
+                PcbScene3dPartKey.of(row.matchedComponent).trim()
             )
         )
 

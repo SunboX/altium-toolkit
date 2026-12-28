@@ -84,6 +84,9 @@ export class AltiumScene3dNativeBodyPlacements {
             const sign = bottom ? -1 : 1
             const position = body.positionMil
             const placement = {
+                ...(owner?.componentKey
+                    ? { componentKey: owner.componentKey }
+                    : {}),
                 designator:
                     owner?.designator ||
                     body.identifier ||
@@ -132,7 +135,8 @@ export class AltiumScene3dNativeBodyPlacements {
                 scene.staticBodyPlacements.push({
                     ...placement,
                     rotationDeg: 0,
-                    selectionKey: placement.designator,
+                    selectionKey:
+                        placement.componentKey || placement.designator,
                     sourceIdentityKey: body.modelId,
                     ownerLocked: true,
                     mountSideLocked: true,
