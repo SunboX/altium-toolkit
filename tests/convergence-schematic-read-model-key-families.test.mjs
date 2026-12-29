@@ -415,7 +415,8 @@ test('canonical parser names every harness connector once', () => {
         'recordId record-9 names 2'
     ])
     assert.deepEqual(Probe.looseReferences(historical), [
-        'harnesses.bundleLinks.connectorKey harness-connector-9 names 2'
+        'harnesses.bundleLinks.connectorKey harness-connector-9 names 2',
+        'connectivityQa.findings.connectorKey harness-connector-9 names 2'
     ])
 })
 

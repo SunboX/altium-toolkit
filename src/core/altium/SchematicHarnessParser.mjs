@@ -54,18 +54,18 @@ export class SchematicHarnessParser {
      * @returns {object}
      */
     static #connector(record, records) {
-        const ownerKeys = new Set(SchematicHarnessParser.#ownerKeys(record))
+        const owns = SchematicHarnessParser.#ownerMatcher(record, records)
         const entries = (records || [])
             .filter(
                 (candidate) =>
                     getField(candidate.fields, 'RECORD') === '216' &&
-                    ownerKeys.has(getField(candidate.fields, 'OwnerIndex'))
+                    owns(candidate)
             )
             .map((entry) => SchematicHarnessParser.#entry(entry))
         const typeLabelRecord = (records || []).find(
             (candidate) =>
                 getField(candidate.fields, 'RECORD') === '217' &&
-                ownerKeys.has(getField(candidate.fields, 'OwnerIndex'))
+                owns(candidate)
         )
         const indexInSheet = parseNumericField(record.fields, 'IndexInSheet')
         const connectorKey =
@@ -243,6 +243,65 @@ export class SchematicHarnessParser {
             return 'short'
         }
         return 'full'
+    }
+
+    /**
+     * Builds a predicate that tells whether a child record belongs to a connector.
+     * Children flagged OwnerIndexAdditionalList=T count OwnerIndex from the first
+     * record after the Additional stream header, and omit OwnerIndex when it is 0.
+     * Other children keep the existing owner key matching.
+     * @param {object} record Connector record.
+     * @param {object[]} records All records.
+     * @returns {(candidate: object) => boolean}
+     */
+    static #ownerMatcher(record, records) {
+        const ownerKeys = new Set(SchematicHarnessParser.#ownerKeys(record))
+        const positions = SchematicHarnessParser.#additionalPositions(records)
+        const connectorPosition = positions.get(record)
+
+        return (candidate) => {
+            const ownerIndex = getField(candidate.fields, 'OwnerIndex')
+            if (
+                connectorPosition !== undefined &&
+                getField(candidate.fields, 'OwnerIndexAdditionalList') === 'T'
+            ) {
+                const childPosition = positions.get(candidate)
+                if (childPosition === undefined) {
+                    return false
+                }
+                const owner =
+                    ownerIndex === '' || ownerIndex === undefined
+                        ? 0
+                        : Number(ownerIndex)
+                return owner === connectorPosition
+            }
+            return ownerKeys.has(ownerIndex)
+        }
+    }
+
+    /**
+     * Maps each record of the Additional stream to its position after the
+     * stream header. Records without stream information are left out.
+     * @param {object[]} records All records.
+     * @returns {Map<object, number>}
+     */
+    static #additionalPositions(records) {
+        const positions = new Map()
+        const counts = new Map()
+
+        for (const record of records || []) {
+            const stream = record?.sourceStream
+            if (typeof stream !== 'string') {
+                continue
+            }
+            const index = counts.get(stream) ?? 0
+            counts.set(stream, index + 1)
+            if (stream.split('/').at(-1) === 'Additional') {
+                positions.set(record, index - 1)
+            }
+        }
+
+        return positions
     }
 
     /**
