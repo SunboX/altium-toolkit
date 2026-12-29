@@ -210,7 +210,8 @@ export class AltiumSymbolRecords {
     }
 
     /**
-     * Builds a rectangle.
+     * Builds a rectangle. Altium Designer has a kind of its own for those with
+     * round corners.
      * @param {object} box Rectangle with its lower left corner.
      * @returns {Record<string, unknown> | null}
      */
@@ -224,8 +225,26 @@ export class AltiumSymbolRecords {
             box.cornerY ?? box.y2 ?? y + AltiumSymbolRecords.#number(box.height)
         )
         if (x === right && y === top) return null
+        const radius = Math.min(
+            AltiumSymbolRecords.#number(box.cornerRadius),
+            Math.abs(right - x) / 2,
+            Math.abs(top - y) / 2
+        )
+        const corners =
+            radius > 0
+                ? {
+                      ...AltiumSymbolRecords.#coordinate(
+                          'CornerXRadius',
+                          radius
+                      ),
+                      ...AltiumSymbolRecords.#coordinate(
+                          'CornerYRadius',
+                          radius
+                      )
+                  }
+                : {}
         return {
-            RECORD: 14,
+            RECORD: radius > 0 ? 10 : 14,
             ...AltiumSymbolRecords.#place(
                 'Location',
                 Math.min(x, right),
@@ -236,6 +255,7 @@ export class AltiumSymbolRecords {
                 Math.max(x, right),
                 Math.max(y, top)
             ),
+            ...corners,
             ...AltiumSymbolRecords.#stroke(box.lineWidth, COLORS.outline, box),
             ...AltiumSymbolRecords.#fill(
                 box,

@@ -196,6 +196,67 @@ test('symbols hold every kind of drawing', () => {
     assert.equal(text.Justification, '4')
 })
 
+test('rectangles with round corners are drawings of their own kind', () => {
+    const shapeOf = (fields) => {
+        const { records } = symbolOf(
+            part({
+                pins: [{ number: '1', x: 0, y: 0 }],
+                primitives: [
+                    {
+                        type: 'rectangle',
+                        x: -20,
+                        y: -10,
+                        width: 40,
+                        height: 20,
+                        color: '#28a03c',
+                        fillColor: '#ffffb0',
+                        filled: true,
+                        ...fields
+                    }
+                ]
+            })
+        )
+        return records.find(({ RECORD }) => ['10', '14'].includes(RECORD))
+    }
+    const cornersOf = (fields) => {
+        const shape = shapeOf(fields)
+        return [
+            shape.RECORD,
+            ...['X', 'Y'].flatMap((axis) => [
+                shape[`Corner${axis}Radius`],
+                shape[`Corner${axis}Radius_Frac`]
+            ])
+        ]
+    }
+    const none = undefined
+
+    assert.deepEqual(shapeOf({ cornerRadius: 4 }), {
+        ...shapeOf({}),
+        RECORD: '10',
+        CornerXRadius: '4',
+        CornerYRadius: '4'
+    })
+    assert.deepEqual(cornersOf({ cornerRadius: 2.5 }), [
+        '10',
+        ...['2', '50000', '2', '50000']
+    ])
+    assert.deepEqual(cornersOf({ cornerRadius: 0.5 }), [
+        '10',
+        ...[none, '50000', none, '50000']
+    ])
+    // A radius reaches at most to the middle of the shorter side.
+    assert.deepEqual(cornersOf({ cornerRadius: 30 }), [
+        '10',
+        ...['10', none, '10', none]
+    ])
+    for (const cornerRadius of [0, -3, none, null, 'round']) {
+        assert.deepEqual(cornersOf({ cornerRadius }), [
+            '14',
+            ...[none, none, none, none]
+        ])
+    }
+})
+
 test('areas of symbols keep their fill', () => {
     const points = [
         { x: 0, y: 0 },

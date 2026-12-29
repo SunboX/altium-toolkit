@@ -642,7 +642,8 @@ The exporter surface is local-first and host-controlled:
   `AltiumPcbLibExporter.export(bundles)` write `.SchLib` and `.PcbLib` byte
   arrays in the binary format that Altium Designer opens. Symbols count in steps
   of 10 mil, footprints in mil, both with `y` counting up. Drawings of symbols take a
-  `color` for their line. Rectangles, ellipses, and polygons with `filled: true` take
+  `color` for their line. Rectangles take a `cornerRadius` for round corners, which
+  reaches at most to the middle of the shorter side. Rectangles, ellipses, and polygons with `filled: true` take
   a `fillColor` (`#rrggbb` or a number of Altium Designer), or a `fillStyle`: `body`
   is the color of symbol bodies, `line` the one of their own line. Drawings and texts
   without a `color` look like the outline of the symbol. Names that repeat get
