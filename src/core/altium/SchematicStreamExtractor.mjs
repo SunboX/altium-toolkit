@@ -80,9 +80,17 @@ export class SchematicStreamExtractor {
                 streamName
             )
         )
+        const tagStream = (streamRecords, streamName) =>
+            streamRecords.map((record, streamIndex) => ({
+                ...record,
+                sourceStream: streamName,
+                streamIndex
+            }))
         const records = [
-            ...fileHeaderParse.records,
-            ...auxiliaryParses.flatMap((entry) => entry.records)
+            ...tagStream(fileHeaderParse.records, 'FileHeader'),
+            ...auxiliaryParses.flatMap((entry, index) =>
+                tagStream(entry.records, auxiliaryStreamNames[index])
+            )
         ]
         const opaqueRecords = [
             ...fileHeaderParse.opaqueRecords,

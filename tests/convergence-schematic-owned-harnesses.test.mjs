@@ -122,11 +122,11 @@ test('canonical parser hands harness connectors the records they own', () => {
         }
     ])
     assert.deepEqual(harnesses.signalHarnesses, historical.signalHarnesses)
-    // The historical lookup finds no connector for an owner number that
-    // counts the objects of the auxiliary stream.
+    // The historical parser resolves owner numbers that count the objects
+    // of the auxiliary stream the same way.
     assert.deepEqual(connectorContents(historical), [
-        [[], undefined],
-        [[], undefined]
+        [['LANE_A', 'LANE_C'], 'BUS_A'],
+        [['LANE_B'], 'BUS_B']
     ])
 })
 
@@ -244,9 +244,11 @@ test('canonical parser reports harness findings of the owned records', () => {
         connectivityQa.findings.filter(
             (finding) => !finding.code.includes('.harness-')
         ),
-        historical.findings
+        historical.findings.filter(
+            (finding) => !finding.code.includes('.harness-')
+        )
     )
-    assert.deepEqual(harnessFindings(historical), [])
+    assert.deepEqual(harnessFindings(historical), [[TYPE_MISMATCH, 'LANE_B']])
 })
 
 /**
