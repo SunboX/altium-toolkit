@@ -4,6 +4,8 @@
 import { SfntLetters } from './SfntLetters.mjs'
 
 const DEFAULT_FAMILY = 'Arial'
+/** Font size in parts of the text height when no font states it. */
+const DEFAULT_SCALE = 0.895
 const MONOSPACE =
     /^(?:consolas|courier|courier new|menlo|monaco|liberation mono)$/iu
 const ARIAL = /^arial\b/iu
@@ -83,6 +85,21 @@ export class PcbTextLetters {
      */
     get scale() {
         return Number(this.#face?.font.metrics?.emScaleFromPcbHeight) || null
+    }
+
+    /**
+     * Resolves the font size in parts of the text height as the drawing does.
+     * @param {Record<string, any>} text Text whose letters these are.
+     * @returns {number}
+     */
+    scaleOf(text) {
+        return Number(
+            [
+                text.trueTypeFontScale,
+                text.fontMetrics?.emScaleFromPcbHeight,
+                this.scale
+            ].find((scale) => Number(scale) > 0) ?? DEFAULT_SCALE
+        )
     }
 
     /**

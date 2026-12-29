@@ -11,6 +11,7 @@ import { AltiumScene3dHoleAngles } from './AltiumScene3dHoleAngles.mjs'
 import { AltiumScene3dNativeBodyPlacements } from './AltiumScene3dNativeBodyPlacements.mjs'
 import { AltiumScene3dTexts } from './AltiumScene3dTexts.mjs'
 import { AltiumScene3dVrmlUnits } from './AltiumScene3dVrmlUnits.mjs'
+import { PcbPlainTextPlaces } from './PcbPlainTextPlaces.mjs'
 import { AltiumScene3dBottomPadRotationAdapter } from '../ui/AltiumScene3dBottomPadRotationAdapter.mjs'
 import { AltiumScene3dGeometricOwnerRecovery } from '../ui/AltiumScene3dGeometricOwnerRecovery.mjs'
 
@@ -28,13 +29,16 @@ export class PcbScene3dBuilder {
      * Arcs whose angles do not tell their way state it as `sweepAngle`.
      * Pads and their holes turn in board axes on both sides.
      * Texts on the outer copper layers stand in `detail.copperTexts`.
-     * Inverted texts in outline fonts state their filled area.
+     * Inverted texts in outline fonts state their filled area. Plain ones
+     * start with the visible edge of their first letter.
      * @param {object} document Canonical document or native Altium model.
      * @param {object} [options] Native scene-builder options.
      * @returns {object}
      */
     static build(document, options = {}) {
-        const documentModel = PcbScene3dBuilder.#sceneDocument(document)
+        const documentModel = PcbPlainTextPlaces.apply(
+            PcbScene3dBuilder.#sceneDocument(document)
+        )
         const scene = AltiumScene3dNativeBodyPlacements.build(
             AltiumPcbKeepouts.replaceOnCopper(documentModel, () => []),
             {

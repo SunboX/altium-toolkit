@@ -7,6 +7,7 @@ import { PcbCopperTextComposite } from './PcbCopperTextComposite.mjs'
 import { PcbDrawingTextComposite } from './PcbDrawingTextComposite.mjs'
 import { PcbInvertedTextComposite } from './PcbInvertedTextComposite.mjs'
 import { PcbKeepoutComposite } from './PcbKeepoutComposite.mjs'
+import { PcbPlainTextPlaces } from './PcbPlainTextPlaces.mjs'
 import { PcbTextFontComposite } from './PcbTextFontComposite.mjs'
 import { PcbTurnedFillComposite } from './PcbTurnedFillComposite.mjs'
 import { PcbVisibleLayerViewport } from './PcbVisibleLayerViewport.mjs'
@@ -28,7 +29,9 @@ export class PcbSvgRenderer {
      * @returns {string} Rendered SVG panel markup.
      */
     static render(documentModel, options = {}) {
-        const board = PcbTextFontComposite.withoutOutlineStyle(documentModel)
+        const board = PcbPlainTextPlaces.apply(
+            PcbTextFontComposite.withoutOutlineStyle(documentModel)
+        )
         const historicalMarkup = PcbArcComposite.render(
             PcbCopperTextComposite.withoutCopperTexts(board, options),
             (turned) =>
@@ -92,7 +95,9 @@ export class PcbSvgRenderer {
      * @returns {{ layerId?: number, layerKey: string, displayName: string, role: string, svg: string }[]}
      */
     static renderLayerSvgs(documentModel) {
-        const board = PcbTextFontComposite.withoutOutlineStyle(documentModel)
+        const board = PcbPlainTextPlaces.apply(
+            PcbTextFontComposite.withoutOutlineStyle(documentModel)
+        )
         return PcbArcComposite.render(
             board,
             (turned) =>

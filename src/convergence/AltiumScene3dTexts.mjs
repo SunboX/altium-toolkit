@@ -12,8 +12,6 @@ const COPPER_SIDES = new Map([
     [32, 'bottom']
 ])
 const STROKE_FONT = 0
-/** Font size in parts of the text height when no font states it. */
-const DEFAULT_FONT_SCALE = 0.895
 
 /**
  * States the texts of a 3D scene the way that its viewers draw them.
@@ -117,8 +115,7 @@ export class AltiumScene3dTexts {
      */
     static #invertedArea(text, embeddedFonts) {
         const letters = new PcbTextLetters(text, embeddedFonts)
-        const fontSize =
-            text.sizeX * AltiumScene3dTexts.#fontScale(text, letters)
+        const fontSize = text.sizeX * letters.scaleOf(text)
         const { lines, place } = PcbInvertedTextArea.resolve(
             text,
             letters,
@@ -140,22 +137,6 @@ export class AltiumScene3dTexts {
                 }))
                 .filter(({ width }) => width > 0)
         }
-    }
-
-    /**
-     * Resolves the font size in parts of the text height as the drawing does.
-     * @param {Record<string, any>} text Text that belongs to the scene.
-     * @param {PcbTextLetters} letters Letters of the text.
-     * @returns {number}
-     */
-    static #fontScale(text, letters) {
-        return Number(
-            [
-                text.trueTypeFontScale,
-                text.fontMetrics?.emScaleFromPcbHeight,
-                letters.scale
-            ].find((scale) => Number(scale) > 0) ?? DEFAULT_FONT_SCALE
-        )
     }
 
     /**

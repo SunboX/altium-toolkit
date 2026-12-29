@@ -1063,7 +1063,9 @@ import {
 - `PcbScene3dBuilder.build(documentModel, options)` returns procedural board,
   placement, copper, silkscreen, and external-model scene-description data.
   Texts on the outer copper layers are in `detail.copperTexts`. Inverted texts in
-  TrueType fonts state their filled area in `invertedArea`. Pads state
+  TrueType fonts state their filled area in `invertedArea`. Plain ones have the
+  place where a viewer has to start writing, so that the visible edge of their first
+  letter lies on the place that the file states. Drawings do the same. Pads state
   `rotation` and `holeRotation` in the axes of the board on both sides, while the
   native document counts the angle of a slot or a square hole from its pad.
   It includes refined board-region outlines when a recovered outline is a

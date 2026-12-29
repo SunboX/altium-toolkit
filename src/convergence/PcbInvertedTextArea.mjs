@@ -17,11 +17,19 @@ export class PcbInvertedTextArea {
      * @returns {boolean}
      */
     static isFilled(text) {
-        return Boolean(
-            text?.isInverted &&
-            (text.isTrueType === true ||
-                Number(text.fontType) === 1 ||
-                /truetype/iu.test(text.fontTypeName))
+        return Boolean(text?.isInverted && PcbInvertedTextArea.isOutline(text))
+    }
+
+    /**
+     * Tells whether a text is written in an outline font.
+     * @param {Record<string, any> | null | undefined} text Native text.
+     * @returns {boolean}
+     */
+    static isOutline(text) {
+        return (
+            text?.isTrueType === true ||
+            Number(text?.fontType) === 1 ||
+            /truetype/iu.test(text?.fontTypeName)
         )
     }
 

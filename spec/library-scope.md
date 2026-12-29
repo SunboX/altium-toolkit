@@ -50,6 +50,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
 - Filled areas of inverted TrueType texts that fit their letters from the first drawing
   on, also in fonts that come with the board. Texts in stroke fonts are lines without an
   area, as in Altium Designer. 3D scenes state the same areas as the drawing
+- Plain TrueType texts that start with the visible edge of their first letter, as in
+  Altium Designer, in drawings and in 3D scenes
 - A model for viewers without the reports that they do not show, which are not even built,
   and the model of one chosen document before the rest of its project is read
 - Board drawings that join neighboring tracks and arcs into fewer elements on request
