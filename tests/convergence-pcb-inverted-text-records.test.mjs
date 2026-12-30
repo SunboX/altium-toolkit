@@ -35,7 +35,7 @@ function inverted(
     FakeFontBoard.writeLengths(fields, 124, 400, 200)
     fields[132] = UPPER_LEFT
     if (size >= 137) FakeFontBoard.writeLengths(fields, 133, distance)
-    if (size >= 240) {
+    if (size >= 232) {
         fields[230] = Number(isFrame)
         fields[231] = 1
     }
@@ -100,5 +100,20 @@ test('records state how far letters keep away from the edges', () => {
     assert.deepEqual(
         draw(native).map(({ start }) => start),
         ['-6 -130', '2 -122', '2 -122', '2 -122']
+    )
+})
+
+test('the shortest records with a text frame flag state it as well', () => {
+    const native = FakeFontBoard.parse(
+        // Records of 230 bytes end right before the flag.
+        inverted('WI', 230, { isFrame: true }),
+        inverted('WI', 232, { isFrame: true }),
+        inverted('WI', 232),
+        inverted('WI', 240, { isFrame: true })
+    )
+
+    assert.deepEqual(
+        native.pcb.texts.map(({ isFrame }) => isFrame),
+        [undefined, true, false, true]
     )
 })

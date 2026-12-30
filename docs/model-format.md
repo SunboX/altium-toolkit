@@ -826,7 +826,17 @@ of the texts on the silkscreen: `text`, `x`, `y`, `rotation`, `rotationFrame: 'b
 `mirrored`, `sizeX`, `sizeY`, `thickness`, the font, `layerId`, and `side`. `x` and `y`
 are the point that holds the text, `hAlign` and `vAlign` say how the text lies around it.
 A text without a frame starts at its place on its first baseline (`left`, `baseline`). A
-text frame holds its text at one of nine points. Inner layers cannot be seen and stay
+text frame holds its text at one of nine points.
+
+Texts in a stroke font are stated line by line, on the silkscreen as on the copper. `x`
+and `y` are the place of the first stroke and of the feet of the letters, always with
+`left` and `baseline`, and `strokeSpanMil` is the distance from the middle of the first
+stroke to the middle of the last one. That is how Altium Designer draws them: a plain text
+starts exactly at its place, a text frame keeps its letters one pen width away from its
+edges and breaks lines that are too wide for it, and lines are 1.2 times the height with a
+pen on both ends apart. The widths come from the grid of the font. The one that the file
+states only counts for letters whose width is not known, since files keep the old one when
+a text changes. Inner layers cannot be seen and stay
 out, as do hidden and empty texts. pcb-scene3d-viewer draws all of them from 1.3.34 on,
 earlier versions only the ones in the stroke font.
 

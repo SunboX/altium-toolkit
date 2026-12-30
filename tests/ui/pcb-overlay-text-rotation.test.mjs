@@ -42,8 +42,9 @@ test('overlay angles keep their board frame on either face and with either mirro
 })
 
 test('only an automatic single-line stroke envelope supplies a measured glyph span', () => {
+    // The width of these letters is not known, so the stated one counts.
     const label = {
-        text: 'AA',
+        text: 'ΩΩ',
         layerId: 33,
         x: 30,
         y: 30,
@@ -59,8 +60,8 @@ test('only an automatic single-line stroke envelope supplies a measured glyph sp
         { isFrame: true },
         { isFrame: undefined },
         { fontType: 1 },
-        { text: 'AA\nAA' },
-        { text: ' AA' },
+        { text: 'ΩΩ\nΩΩ' },
+        { text: ' ΩΩ' },
         { textboxRectWidth: 0 }
     ]
     const { detail } = PcbScene3dBuilder.build({
@@ -70,8 +71,8 @@ test('only an automatic single-line stroke envelope supplies a measured glyph sp
             texts: variants.map((variant) => ({ ...label, ...variant }))
         }
     })
-    const [measured, ...others] = detail.silkscreen.top.texts
-    assert.equal(measured.strokeSpanMil, 33)
-    assert.equal(others.length, variants.length - 1)
-    assert.ok(others.every((text) => text.strokeSpanMil === undefined))
+    assert.deepEqual(
+        detail.silkscreen.top.texts.map((text) => text.strokeSpanMil),
+        [33, 20, 20, undefined, 20, 20, 20, 20]
+    )
 })

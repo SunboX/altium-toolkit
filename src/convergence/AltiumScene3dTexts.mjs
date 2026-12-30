@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { AltiumPcbTextAnchor } from './AltiumPcbTextAnchor.mjs'
+import { AltiumStrokeTextLines } from './AltiumStrokeTextLines.mjs'
 import { PcbInvertedTextArea } from './PcbInvertedTextArea.mjs'
 import { PcbTextLetters } from './PcbTextLetters.mjs'
 import { PcbScene3dTextBoxLayoutResolver } from '../ui/PcbScene3dTextBoxLayoutResolver.mjs'
@@ -11,7 +12,6 @@ const COPPER_SIDES = new Map([
     [1, 'top'],
     [32, 'bottom']
 ])
-const STROKE_FONT = 0
 
 /**
  * States the texts of a 3D scene the way that its viewers draw them.
@@ -26,7 +26,7 @@ export class AltiumScene3dTexts {
     static copper(pcb) {
         return (Array.isArray(pcb?.texts) ? pcb.texts : [])
             .filter(AltiumScene3dTexts.#isShownOnCopper)
-            .map((text) =>
+            .flatMap((text) =>
                 AltiumScene3dTexts.state(
                     AltiumScene3dTexts.#row(text),
                     pcb.embeddedFonts
@@ -35,22 +35,47 @@ export class AltiumScene3dTexts {
     }
 
     /**
-     * Completes one text of the scene.
+     * Completes one text of the scene. A text in a stroke font becomes a row
+     * per line, which starts at the place of its feet and states its width.
      * @param {Record<string, any>} text Text that belongs to the scene.
      * @param {Record<string, any>[]} [embeddedFonts] Fonts that come with the board.
-     * @returns {Record<string, any>} The same text.
+     * @returns {Record<string, any>[]}
      */
     static state(text, embeddedFonts) {
         // The angles are relative to the board, even if the glyphs are mirrored.
         text.rotationFrame = 'board'
-        AltiumScene3dTexts.#applyMeasuredStrokeSpan(text)
+        if (AltiumStrokeTextLines.isStroke(text)) {
+            return AltiumScene3dTexts.#strokeRows(text)
+        }
         if (PcbInvertedTextArea.isFilled(text)) {
             text.invertedArea = AltiumScene3dTexts.#invertedArea(
                 text,
                 embeddedFonts
             )
         }
-        return text
+        return [text]
+    }
+
+    /**
+     * States the lines of a text in a stroke font. Angles of the scene run
+     * counter-clockwise, native angles clockwise.
+     * @param {Record<string, any>} text Text that belongs to the scene.
+     * @returns {Record<string, any>[]}
+     */
+    static #strokeRows(text) {
+        return AltiumStrokeTextLines.resolve({
+            ...text,
+            rotation: -(Number(text.rotation) || 0)
+        }).map(({ text: value, x, y, width }) => ({
+            ...text,
+            text: value,
+            value,
+            x,
+            y,
+            hAlign: 'left',
+            vAlign: 'baseline',
+            strokeSpanMil: width
+        }))
     }
 
     /**
@@ -72,7 +97,8 @@ export class AltiumScene3dTexts {
      * native angles run clockwise, angles of the scene run counter-clockwise.
      * Altium puts the first baseline on the place of a text. Only a text frame
      * can hold its text at the center or at the top. An inverted one keeps its
-     * place, since its area is counted from there.
+     * place, since its area is counted from there, and so does one in a stroke
+     * font, whose lines find their own.
      * @param {Record<string, any>} text Native text.
      * @returns {Record<string, any>}
      */
@@ -81,7 +107,8 @@ export class AltiumScene3dTexts {
         const textBox = PcbScene3dTextBoxLayoutResolver.resolve(text)
         const value = String(text.text)
         const anchor = AltiumPcbTextAnchor.resolve(
-            PcbInvertedTextArea.isFilled(text)
+            PcbInvertedTextArea.isFilled(text) ||
+                AltiumStrokeTextLines.isStroke(text)
                 ? { ...text, isFrame: false }
                 : text
         )
@@ -136,34 +163,6 @@ export class AltiumScene3dTexts {
                     width: right - left
                 }))
                 .filter(({ width }) => width > 0)
-        }
-    }
-
-    /**
-     * Transfers an auto-sized single-line envelope onto the stroke glyph run.
-     * Each end includes the border and one pen width outside its centerlines.
-     * @param {Record<string, any>} text Text that belongs to the scene.
-     */
-    static #applyMeasuredStrokeSpan(text) {
-        if (
-            text.isFrame !== false ||
-            text.fontType !== STROKE_FONT ||
-            text.isInverted ||
-            text.useInvertedRectangle ||
-            text.isPlaceholder ||
-            !(
-                text.textboxRectWidth > 0 &&
-                text.strokeWidth > 0 &&
-                text.textBorderMil >= 0
-            ) ||
-            /^\s|\s$|[\r\n]/u.test(text.text)
-        ) {
-            return
-        }
-        const span =
-            text.textboxRectWidth - 2 * (text.strokeWidth + text.textBorderMil)
-        if (Number.isFinite(span) && span >= 0) {
-            text.strokeSpanMil = span
         }
     }
 }

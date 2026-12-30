@@ -30,7 +30,8 @@ export class PcbScene3dBuilder {
      * Pads and their holes turn in board axes on both sides.
      * Texts on the outer copper layers stand in `detail.copperTexts`.
      * Inverted texts in outline fonts state their filled area. Plain ones
-     * start with the visible edge of their first letter.
+     * start with the visible edge of their first letter, and lines in stroke
+     * fonts with the middle of their first stroke.
      * @param {object} document Canonical document or native Altium model.
      * @param {object} [options] Native scene-builder options.
      * @returns {object}
@@ -52,9 +53,10 @@ export class PcbScene3dBuilder {
         const silk = scene.detail?.silkscreen
         PcbScene3dBuilder.#stateArcs(scene)
         for (const side of [silk?.top, silk?.bottom]) {
-            for (const text of side?.texts ?? []) {
+            if (!side?.texts) continue
+            side.texts = side.texts.flatMap((text) =>
                 AltiumScene3dTexts.state(text, documentModel.pcb.embeddedFonts)
-            }
+            )
         }
         if (scene.detail) {
             scene.detail.pads = AltiumScene3dHoleAngles.state(scene.detail.pads)

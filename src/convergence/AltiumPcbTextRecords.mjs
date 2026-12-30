@@ -130,8 +130,9 @@ export class AltiumPcbTextRecords {
             result.textOffsetMil = view.getInt32(start + 133, true) / 10000
         }
         // The extended Texts6 tail distinguishes an automatic string envelope
-        // from the user-sized rectangle of a text frame.
-        if (size >= 240) {
+        // from the user-sized rectangle of a text frame. The shortest records
+        // with this tail end right behind it.
+        if (size >= 232) {
             result.isFrame = view.getUint8(start + 230) !== 0
             result.textBorderMil = view.getUint8(start + 231)
                 ? view.getInt32(start + 133, true) / 10000

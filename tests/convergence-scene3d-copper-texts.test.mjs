@@ -168,8 +168,10 @@ test('copper texts keep their font and the measured width of their strokes', () 
     })
 })
 
-test('text frames on copper hold their text at one of nine points', () => {
+test('text frames on copper hold outline texts at one of nine points', () => {
     const frame = {
+        fontType: 1,
+        fontName: 'Arial',
         isFrame: true,
         textboxRectWidth: 200,
         textboxRectHeight: 80
@@ -180,14 +182,23 @@ test('text frames on copper hold their text at one of nine points', () => {
             ['x', 'y', 'hAlign', 'vAlign']
         )
 
+    // Texts on the left also move by the room before their first letter.
     assert.deepEqual(
-        [1, 2, 3, 4, 5, 6, 7, 8, 9].map((textboxRectJustification) =>
+        [1, 2, 3].map((textboxRectJustification) => {
+            const { y, hAlign, vAlign } = place({ textboxRectJustification })
+            return [y, hAlign, vAlign]
+        }),
+        [
+            [220, 'left', 'top'],
+            [260, 'left', 'center'],
+            [300, 'left', 'baseline']
+        ]
+    )
+    assert.deepEqual(
+        [4, 5, 6, 7, 8, 9].map((textboxRectJustification) =>
             Object.values(place({ textboxRectJustification }))
         ),
         [
-            [200, 220, 'left', 'top'],
-            [200, 260, 'left', 'center'],
-            [200, 300, 'left', 'baseline'],
             [300, 220, 'center', 'top'],
             [300, 260, 'center', 'center'],
             [300, 300, 'center', 'baseline'],
