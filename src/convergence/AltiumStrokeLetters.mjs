@@ -75,15 +75,17 @@ const SANS_WIDTHS = [
     14,
     [0, 'Il|'],
     [2, '.,:;'],
+    [4, 'i'],
     [5, '1'],
+    [6, 'j'],
     [7, '()'],
     [8, 'frt'],
     [10, 'J'],
-    [11, 'hknsu'],
-    [12, 'Labcdegpq'],
+    [11, 'hknsuxz'],
+    [12, 'Labcdegpqv'],
     [13, '69EFoy'],
     [15, '4CG'],
-    [16, 'AMOQVw'],
+    [16, 'AMOQVYw_'],
     [18, '+-='],
     [20, 'W'],
     [22, 'm']
@@ -116,38 +118,36 @@ export class AltiumStrokeLetters {
      * @returns {number}
      */
     static width(text, height, font = DEFAULT_FONT) {
-        if (font === SANS_SERIF) {
-            return AltiumStrokeLetters.#sansWidth(text, height)
-        }
-        const letters = [...text]
-        const last = letters.pop()
+        const last = [...text].at(-1)
         if (last === undefined) return 0
-        const start = letters.reduce(
-            (sum, letter) => sum + (OTHER_ADVANCES.get(letter) ?? ADVANCE),
-            0
-        )
-        const steps = start + (OTHER_WIDTHS.get(last) ?? WIDTH)
-        return (steps / STEPS) * height
+
+        const start = AltiumStrokeLetters.starts(text, height, font).at(-1)
+        const share =
+            font === SANS_SERIF
+                ? AltiumStrokeLetters.#steps(SANS_WIDTHS, last) / SANS_STEPS
+                : (OTHER_WIDTHS.get(last) ?? WIDTH) / STEPS
+        return start + share * height
     }
 
     /**
-     * Returns the width of a text in Sans Serif.
+     * Returns where the letters of a text start.
      * @param {string} text Text in one line.
      * @param {number} height Height of the text.
-     * @returns {number}
+     * @param {number} [font] Number of the stroke font in the record.
+     * @returns {number[]} Distance from the start of the text per letter.
      */
-    static #sansWidth(text, height) {
-        const letters = [...text]
-        const last = letters.pop()
-        if (last === undefined) return 0
-        const start = letters.reduce(
-            (sum, letter) =>
-                sum + AltiumStrokeLetters.#steps(SANS_ADVANCES, letter),
-            0
-        )
-        const steps =
-            start * SANS_SPREAD + AltiumStrokeLetters.#steps(SANS_WIDTHS, last)
-        return (steps / SANS_STEPS) * height
+    static starts(text, height, font = DEFAULT_FONT) {
+        const isSans = font === SANS_SERIF
+        const scale = height / (isSans ? SANS_STEPS : STEPS)
+        let steps = 0
+        return [...text].map((letter) => {
+            const start = steps * scale
+            steps += isSans
+                ? AltiumStrokeLetters.#steps(SANS_ADVANCES, letter) *
+                  SANS_SPREAD
+                : (OTHER_ADVANCES.get(letter) ?? ADVANCE)
+            return start
+        })
     }
 
     /**

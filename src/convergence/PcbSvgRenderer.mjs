@@ -8,6 +8,7 @@ import { PcbDrawingTextComposite } from './PcbDrawingTextComposite.mjs'
 import { PcbInvertedTextComposite } from './PcbInvertedTextComposite.mjs'
 import { PcbKeepoutComposite } from './PcbKeepoutComposite.mjs'
 import { PcbPlainTextPlaces } from './PcbPlainTextPlaces.mjs'
+import { PcbStrokeTextComposite } from './PcbStrokeTextComposite.mjs'
 import { PcbTextFontComposite } from './PcbTextFontComposite.mjs'
 import { PcbTurnedFillComposite } from './PcbTurnedFillComposite.mjs'
 import { PcbVisibleLayerViewport } from './PcbVisibleLayerViewport.mjs'
@@ -42,7 +43,7 @@ export class PcbSvgRenderer {
                 ),
             (markup, finish) => finish(markup)
         )
-        const drawingMarkup = PcbTextFontComposite.apply(
+        const textMarkup = PcbTextFontComposite.apply(
             PcbCopperTextComposite.apply(
                 PcbDrawingTextComposite.apply(
                     PcbInvertedTextComposite.apply(
@@ -62,6 +63,9 @@ export class PcbSvgRenderer {
             ),
             board
         )
+        const drawingMarkup = PcbStrokeTextComposite.apply(textMarkup, board, {
+            layerView: options?.layerView
+        })
         const markup = SvgXmlCharacters.clean(
             PcbVisibleLayerViewport.apply(
                 drawingMarkup,
@@ -90,7 +94,7 @@ export class PcbSvgRenderer {
      * Renders one deterministic SVG entry per physical or primitive layer.
      * Layer exports intentionally preserve the historical layer-only output,
      * apart from keepouts, long arcs, the fills that lie at an angle, the
-     * areas of inverted texts, and the letters of outline fonts.
+     * areas of inverted texts, and the letters of all fonts.
      * @param {Record<string, any>} documentModel Native renderer document.
      * @returns {{ layerId?: number, layerKey: string, displayName: string, role: string, svg: string }[]}
      */
@@ -115,13 +119,21 @@ export class PcbSvgRenderer {
         ).map((layer) => ({
             ...layer,
             svg: SvgXmlCharacters.clean(
-                PcbTextFontComposite.apply(
-                    PcbInvertedTextComposite.apply(
-                        PcbTurnedFillComposite.apply(layer.svg, board, layer),
-                        board,
-                        layer
+                PcbStrokeTextComposite.apply(
+                    PcbTextFontComposite.apply(
+                        PcbInvertedTextComposite.apply(
+                            PcbTurnedFillComposite.apply(
+                                layer.svg,
+                                board,
+                                layer
+                            ),
+                            board,
+                            layer
+                        ),
+                        board
                     ),
-                    board
+                    board,
+                    { layerView: layer }
                 )
             )
         }))

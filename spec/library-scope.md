@@ -52,6 +52,8 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
   area, as in Altium Designer. 3D scenes state the same areas as the drawing
 - Plain TrueType texts that start with the visible edge of their first letter, as in
   Altium Designer, in drawings and in 3D scenes
+- Texts in stroke fonts of board drawings with the strokes, the pen, and the place of Altium
+  Designer, for the fonts Default and Sans Serif; other letters in a system font of the same size
 - Texts in stroke fonts of 3D scenes line by line, at the place and as wide as Altium
   Designer draws them, also in text frames
 - A model for viewers without the reports that they do not show, which are not even built,

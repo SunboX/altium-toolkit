@@ -848,8 +848,12 @@ overlay has its usual name showed them only in the view of a single layer before
 attributes. They come from the file and from the font inside it. In CSS, every rule wins
 over an attribute, so a style sheet must not set the font and the size of `.pcb-text`
 without a condition. The weight also stands in the style of the text, which wins over such
-rules. Texts in a stroke font and barcodes state none, since their letters are lines. The
-supplied style sheet draws them bold. All letters follow each other by their widths alone,
+rules. Texts in a stroke font and barcodes state none, since their letters are lines.
+Board drawings hold a text in a stroke font as one `<path class="pcb-text pcb-text--stroke">`
+with the strokes that Altium Designer draws, as wide as the pen of the file, and its
+characters as `<title>`. The color is the attribute `stroke`, so a style sheet may set it. A
+text that has letters without a known shape stays a `<text>` in the size of the others. The
+supplied style sheet draws such letters bold. All letters follow each other by their widths alone,
 since Altium Designer does not move single pairs of letters together.
 
 `PcbSvgRenderer` draws an inverted text in a TrueType font as Altium Designer does, as a

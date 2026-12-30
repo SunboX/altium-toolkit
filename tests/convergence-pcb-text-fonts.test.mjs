@@ -44,7 +44,7 @@ function prepare(native) {
 function textsOf(markup) {
     const texts = []
     for (const [, tag, content] of markup.matchAll(
-        /(<text class="pcb-text [^>]*>)(.*?)<\/text>/gu
+        /(<(?:text|path) class="pcb-text [^>]*>)(.*?)<\/(?:text|path)>/gu
     )) {
         const attributes = Object.fromEntries(
             [...tag.matchAll(/ ([\w:-]+)="([^"]*)"/gu)].map((match) =>
@@ -219,7 +219,7 @@ test('letters of outline texts stand apart by their widths alone', () => {
     }
 })
 
-test('texts without an outline font leave their look to the style sheet', () => {
+test('texts without an outline font are drawn with strokes of one width', () => {
     const drawing = (isBold) =>
         draw(
             FakeFontBoard.text('WI', { kind: STROKES, isBold }),
@@ -234,7 +234,7 @@ test('texts without an outline font leave their look to the style sheet', () => 
     for (const text of texts) {
         assert.equal(text['font-weight'], undefined)
         assert.equal(text['xml:space'], undefined)
-        assert.equal(text.style, undefined)
+        assert.equal(text.content, '<title>WI</title>')
     }
     // The record of a stroke text states a weight, but its lines have none.
     assert.deepEqual(drawing(true), texts)

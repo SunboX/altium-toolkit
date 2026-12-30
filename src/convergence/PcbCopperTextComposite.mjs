@@ -6,6 +6,7 @@ import { PcbTextPrimitiveRenderer } from '../ui/PcbTextPrimitiveRenderer.mjs'
 import { AltiumPcbTextAnchor } from './AltiumPcbTextAnchor.mjs'
 import { PcbDrawingTextComposite } from './PcbDrawingTextComposite.mjs'
 import { PcbInvertedTextComposite } from './PcbInvertedTextComposite.mjs'
+import { PcbStrokeTextComposite } from './PcbStrokeTextComposite.mjs'
 
 const SURFACE_GROUP = '<g class="pcb-copper pcb-copper--surface">'
 const TEXT_GROUP = /<g class="pcb-texts"[^>]*>/u
@@ -69,11 +70,15 @@ export class PcbCopperTextComposite {
         const transform =
             TRANSFORM.exec(TEXT_GROUP.exec(markup)?.[0] || '')?.[0] || ''
         const context = PcbDrawingTextComposite.semanticContext(documentModel)
-        const drawn = PcbInvertedTextComposite.apply(
-            texts
-                .map((text) => PcbCopperTextComposite.#draw(text, context))
-                .join(''),
-            documentModel
+        const drawn = PcbStrokeTextComposite.apply(
+            PcbInvertedTextComposite.apply(
+                texts
+                    .map((text) => PcbCopperTextComposite.#draw(text, context))
+                    .join(''),
+                documentModel
+            ),
+            documentModel,
+            { isCopper: true }
         )
 
         return markup.replace(

@@ -95,7 +95,7 @@ function textsOf(markup, name) {
 
     return [
         ...group.matchAll(
-            /<text [^>]*data-element-key="pcb-text-(\d+)"[^>]*>(.*?)<\/text>/gu
+            /<path [^>]*data-element-key="pcb-text-(\d+)"[^>]*>(.*?)<\/path>/gu
         )
     ].map(
         ([, index, content]) => `${index} ${content.replace(/<[^>]*>/gu, '')}`
@@ -125,8 +125,8 @@ test('copper texts are placed like texts of the silkscreen', () => {
     const at = { x: 420, y: 130, rotation: 330 }
     const transform = (markup, group) =>
         new RegExp(
-            `<g class="${group}"[^>]*?( transform="[^"]*")?><text [^>]*?` +
-                'transform="([^"]*)" font-size="([^"]*)"',
+            `<g class="${group}"[^>]*?( transform="[^"]*")?><path [^>]*?` +
+                'transform="([^"]*)" d="([^"]*)"',
             'u'
         )
             .exec(markup)
@@ -214,28 +214,49 @@ test('a text frame on copper holds its text at its point', () => {
     const markup = draw(
         boardWith([
             { ...frame, text: 'CENTER', textboxRectJustification: 5 },
-            { ...frame, text: 'TOP RIGHT', textboxRectJustification: 7 },
-            { ...frame, text: 'BOTTOM LEFT', textboxRectJustification: 3 },
+            { ...frame, text: 'TOP', textboxRectJustification: 7 },
+            { ...frame, text: 'BOTTOM', textboxRectJustification: 3 },
             { ...frame, text: 'A\nB\nC', textboxRectJustification: 5 }
         ]),
         'top'
     )
-    const placed = [
+    // Left, right, upper, and lower edge of the strokes on the board. The frame
+    // reaches from 300 to 700 and from 100 to 200.
+    const edges = [
         ...markup.matchAll(
-            /translate\(([^)]*)\)[^>]*text-anchor="(\w+)" dominant-baseline="(\w+)"[^>]*data-element-key="([^"]*)"/gu
+            /<path [^>]*translate\(300 200\) rotate\(0\)" d="([^"]*)"/gu
         )
-    ].map((match) => match.slice(1))
+    ].map(([, path]) => {
+        const values = path.match(/-?[\d.]+/gu).map(Number)
+        const x = values.filter((_, index) => index % 2 === 0)
+        const y = values.filter((_, index) => index % 2 === 1)
+        return [
+            300 + Math.min(...x),
+            300 + Math.max(...x),
+            200 + Math.min(...y),
+            200 + Math.max(...y)
+        ].map(Math.round)
+    })
 
-    assert.deepEqual(placed, [
-        ['500 150', 'middle', 'central', 'pcb-text-0'],
-        ['700 100', 'end', 'hanging', 'pcb-text-1'],
-        ['300 200', 'start', 'alphabetic', 'pcb-text-2'],
-        ['500 150', 'middle', 'central', 'pcb-text-3']
+    assert.deepEqual(edges, [
+        // Six letters are 340 wide and 60 high.
+        [330, 670, 120, 180],
+        [540, 700, 100, 160],
+        [300, 640, 140, 200],
+        // Three lines, 72 apart.
+        [480, 520, 48, 252]
     ])
-    assert.deepEqual(
-        [...markup.matchAll(/<tspan x="0" dy="([^"]*)">/gu)].map(
-            ([, dy]) => dy
-        ),
-        ['-60', '60', '60']
+})
+
+test('texts with letters of unknown shape stay readable in their size', () => {
+    const markup = draw(
+        boardWith([{ text: 'CAF\u00c9', layerId: 1, strokeWidth: 8 }]),
+        'top'
     )
+
+    assert.match(
+        markup,
+        /<text class="pcb-text [^>]*translate\(300 200\) rotate\(0\)" font-size="83.80"[^>]*><tspan x="0" y="0">CAF\u00c9<\/tspan><\/text>/u
+    )
+    assert.doesNotMatch(markup, /pcb-text--stroke/u)
 })

@@ -386,8 +386,10 @@
 }
 
 /*
- * The weight is for texts in stroke fonts and for barcodes. Texts in outline
- * fonts state their own as a style, which wins over this rule.
+ * The weight is for letters that no stroke font knows and for barcodes. Texts
+ * in outline fonts state their own as a style, which wins over this rule. The
+ * strokes of stroke fonts state their color themselves, and that they have no
+ * filling.
  */
 .pcb-text {
     fill: var(--pcb-footprint-track-color);
