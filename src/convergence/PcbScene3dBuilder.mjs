@@ -8,6 +8,7 @@ import { AltiumPcbKeepouts } from './AltiumPcbKeepouts.mjs'
 import { AltiumPcbStackThickness } from './AltiumPcbStackThickness.mjs'
 import { PcbScene3dBuilder as HistoricalPcbScene3dBuilder } from '../ui/PcbScene3dBuilder.mjs'
 import { AltiumScene3dHoleAngles } from './AltiumScene3dHoleAngles.mjs'
+import { AltiumScene3dMaskOpenings } from './AltiumScene3dMaskOpenings.mjs'
 import { AltiumScene3dNativeBodyPlacements } from './AltiumScene3dNativeBodyPlacements.mjs'
 import { AltiumScene3dTexts } from './AltiumScene3dTexts.mjs'
 import { AltiumScene3dVrmlUnits } from './AltiumScene3dVrmlUnits.mjs'
@@ -28,7 +29,8 @@ export class PcbScene3dBuilder {
      * Keepouts on copper layers are no copper and stay out of the scene.
      * Arcs whose angles do not tell their way state it as `sweepAngle`.
      * Pads and their holes turn in board axes on both sides.
-     * Texts on the outer copper layers stand in `detail.copperTexts`.
+     * Texts on the outer copper layers stand in `detail.copperTexts`, and what
+     * the solder mask layers draw in `detail.maskOpenings`.
      * Inverted texts in outline fonts state their filled area. Plain ones
      * start with the visible edge of their first letter, and lines in stroke
      * fonts with the middle of their first stroke.
@@ -63,6 +65,10 @@ export class PcbScene3dBuilder {
             // The native builder knows the texts of the overlays only.
             scene.detail.copperTexts = AltiumScene3dTexts.copper(
                 documentModel?.pcb
+            )
+            Object.assign(
+                scene.detail,
+                AltiumScene3dMaskOpenings.detail(documentModel?.pcb)
             )
         }
         return AltiumScene3dVrmlUnits.apply(scene)
