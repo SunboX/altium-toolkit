@@ -30,7 +30,8 @@ export class PcbScene3dBuilder {
      * Arcs whose angles do not tell their way state it as `sweepAngle`.
      * Pads and their holes turn in board axes on both sides.
      * Texts on the outer copper layers stand in `detail.copperTexts`, and what
-     * the solder mask layers draw in `detail.maskOpenings`.
+     * the solder mask layers draw and write in `detail.maskOpenings` and in
+     * `detail.maskTexts`.
      * Inverted texts in outline fonts state their filled area. Plain ones
      * start with the visible edge of their first letter, and lines in stroke
      * fonts with the middle of their first stroke.
@@ -68,7 +69,8 @@ export class PcbScene3dBuilder {
             )
             Object.assign(
                 scene.detail,
-                AltiumScene3dMaskOpenings.detail(documentModel?.pcb)
+                AltiumScene3dMaskOpenings.detail(documentModel?.pcb),
+                AltiumScene3dTexts.maskDetail(documentModel?.pcb)
             )
         }
         return AltiumScene3dVrmlUnits.apply(scene)

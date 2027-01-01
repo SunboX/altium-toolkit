@@ -78,7 +78,7 @@ toolkit API. Canonical results use CircuitJSON; source-only facts and historical
 - The size of a board with the arcs of its outline
 - The stored outline of a board, and a recovered one only where none is usable
 - Lines, arcs, fills, and regions on the solder mask layers as openings of the mask in
-  3D scenes
+  3D scenes, and the texts there as rows whose letters open it
 - Lines, arcs, fills, and regions of parts on layers without copper as the
   drawing of their footprint, and regions in the footprint libraries that the
   toolkit writes

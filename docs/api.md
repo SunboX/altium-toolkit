@@ -1062,7 +1062,8 @@ import {
 
 - `PcbScene3dBuilder.build(documentModel, options)` returns procedural board,
   placement, copper, silkscreen, and external-model scene-description data.
-  What the board draws on its solder mask layers is in `detail.maskOpenings`.
+  What the board draws on its solder mask layers is in `detail.maskOpenings`, what it
+  writes there in `detail.maskTexts`.
   Texts on the outer copper layers are in `detail.copperTexts`. Inverted texts in
   TrueType fonts state their filled area in `invertedArea`. Plain ones have the
   place where a viewer has to start writing, so that the visible edge of their first

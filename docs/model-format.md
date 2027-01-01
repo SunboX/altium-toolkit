@@ -824,9 +824,13 @@ for that: earlier versions turned the bottom face the wrong way, so scenes up to
 `scene.detail.maskOpenings` holds the tracks, arcs, fills, and regions on both solder mask
 layers, of the board itself and of its parts. These layers are inverted, so each of them
 opens the mask. An entry has its `side`, its `points` in the axes of the scene, `isFilled`
-for areas, and the `width` of lines. Keepouts and cutouts are left out, and texts as well.
-Boards without such a drawing do not have the field. pcb-scene3d-viewer shows these
-openings since 2.2.32.
+for areas, and the `width` of lines. Keepouts and cutouts are left out. Boards without
+such a drawing do not have the field. pcb-scene3d-viewer shows these openings since 2.2.32.
+
+`scene.detail.maskTexts` holds the texts on both solder mask layers, with the fields of
+`scene.detail.copperTexts`. Their letters open the mask, and inverted texts open the area
+around their letters. Boards without such a text do not have the field. pcb-scene3d-viewer
+shows these openings since 2.2.33.
 
 `scene.detail.copperTexts` holds the texts on both outer copper layers, with the fields
 of the texts on the silkscreen: `text`, `x`, `y`, `rotation`, `rotationFrame: 'board'`,

@@ -13,6 +13,12 @@ const COPPER_SIDES = new Map([
     [32, 'bottom']
 ])
 
+/** Sides of the solder mask layers by their Altium number. */
+const MASK_SIDES = new Map([
+    [37, 'top'],
+    [38, 'bottom']
+])
+
 /**
  * States the texts of a 3D scene the way that its viewers draw them.
  */
@@ -24,11 +30,39 @@ export class AltiumScene3dTexts {
      * @returns {Record<string, any>[]}
      */
     static copper(pcb) {
+        return AltiumScene3dTexts.#onLayers(pcb, COPPER_SIDES)
+    }
+
+    /**
+     * Builds the field of a scene detail with the texts on both solder mask
+     * layers. These layers are stored inverted, so letters open the mask.
+     * @param {Record<string, any> | null | undefined} pcb Native board.
+     * @returns {{ maskTexts?: Record<string, any>[] }} Rows like those of copper texts. Nothing for boards without such a text.
+     */
+    static maskDetail(pcb) {
+        const maskTexts = AltiumScene3dTexts.#onLayers(pcb, MASK_SIDES)
+        return maskTexts.length ? { maskTexts } : {}
+    }
+
+    /**
+     * Builds the texts that show something on two layers.
+     * @param {Record<string, any> | null | undefined} pcb Native board.
+     * @param {Map<number, 'top' | 'bottom'>} sides Side of each layer.
+     * @returns {Record<string, any>[]}
+     */
+    static #onLayers(pcb, sides) {
         return (Array.isArray(pcb?.texts) ? pcb.texts : [])
-            .filter(AltiumScene3dTexts.#isShownOnCopper)
+            .filter(
+                (text) =>
+                    sides.has(Number(text?.layerId)) &&
+                    AltiumScene3dTexts.#isShown(text)
+            )
             .flatMap((text) =>
                 AltiumScene3dTexts.state(
-                    AltiumScene3dTexts.#row(text),
+                    AltiumScene3dTexts.#row(
+                        text,
+                        sides.get(Number(text.layerId))
+                    ),
                     pcb.embeddedFonts
                 )
             )
@@ -79,13 +113,12 @@ export class AltiumScene3dTexts {
     }
 
     /**
-     * Tells whether a text shows something on an outer copper layer.
-     * @param {Record<string, any> | null | undefined} text Native text.
+     * Tells whether a text shows something.
+     * @param {Record<string, any>} text Native text.
      * @returns {boolean}
      */
-    static #isShownOnCopper(text) {
+    static #isShown(text) {
         return (
-            COPPER_SIDES.has(Number(text?.layerId)) &&
             text.visible !== false &&
             text.isPlaceholder !== true &&
             String(text.text ?? '').trim() !== ''
@@ -93,16 +126,17 @@ export class AltiumScene3dTexts {
     }
 
     /**
-     * Builds the row of one copper text. Native places count `y` down and
+     * Builds the row of one text. Native places count `y` down and
      * native angles run clockwise, angles of the scene run counter-clockwise.
      * Altium puts the first baseline on the place of a text. Only a text frame
      * can hold its text at the center or at the top. An inverted one keeps its
      * place, since its area is counted from there, and so does one in a stroke
      * font, whose lines find their own.
      * @param {Record<string, any>} text Native text.
+     * @param {'top' | 'bottom'} side Board side.
      * @returns {Record<string, any>}
      */
-    static #row(text) {
+    static #row(text, side) {
         const height = Math.max(Number(text.height) || 0, 1)
         const textBox = PcbScene3dTextBoxLayoutResolver.resolve(text)
         const value = String(text.text)
@@ -126,7 +160,7 @@ export class AltiumScene3dTexts {
             hAlign: anchor.column,
             vAlign: anchor.row === 'bottom' ? 'baseline' : anchor.row,
             mirrored: text.mirrored === true,
-            side: COPPER_SIDES.get(Number(text.layerId)),
+            side,
             rotation: (((360 - (Number(text.rotation) || 0)) % 360) + 360) % 360
         }
     }
